@@ -1,0 +1,1225 @@
+﻿// Dev-only headless verifier (not loaded by index.html).
+// Boots the app against a DOM stub, then checks runtime/codegen/trace/persist.
+// Run: node tools/verify.mjs
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { execFileSync } from "node:child_process";
+
+const PYTHON = (() => {
+  for (const cmd of ["python", "python3", "py"]) {
+    try {
+      execFileSync(cmd, ["--version"], { stdio: "ignore" });
+      return cmd;
+    } catch {
+      /* try next */
+    }
+  }
+  return null;
+})();
+
+function runPython(code) {
+  if (!PYTHON) return { skipped: true, out: "", err: null };
+  try {
+    return {
+      skipped: false,
+      out: execFileSync(PYTHON, ["-c", code], {
+        encoding: "utf8",
+        timeout: 20000,
+        env: { ...process.env, PYTHONIOENCODING: "utf-8" },
+      }).replace(/\r/g, ""),
+      err: null,
+    };
+  } catch (e) {
+    return { skipped: false, out: null, err: e };
+  }
+}
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const ORDER = [
+  "util.js",
+  "settings.js",
+  "variables.js",
+  "nodes.js",
+  "functions.js",
+  "codegen-targets.js",
+  "codegen.js",
+  "mathnotation.js",
+  "formula-parser.js",
+  "equation-studio.js",
+  "trace.js",
+  "complexity.js",
+  "runtime.js",
+  "tests.js",
+  "persist.js",
+  "node-reference.js",
+  "presets.js",
+  "panels.js",
+  "main.js",
+];
+
+class ClassList {
+  constructor() {
+    this.s = new Set();
+  }
+  add(...c) {
+    c.forEach((x) => this.s.add(x));
+  }
+  remove(...c) {
+    c.forEach((x) => this.s.delete(x));
+  }
+  toggle(c, force) {
+    const on = force === undefined ? !this.s.has(c) : !!force;
+    if (on) this.s.add(c);
+    else this.s.delete(c);
+    return on;
+  }
+  contains(c) {
+    return this.s.has(c);
+  }
+}
+
+function makeCtx() {
+  const target = {
+    measureText: () => ({ width: 10 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+  };
+  return new Proxy(target, {
+    get(t, p) {
+      if (p in t) return t[p];
+      return () => {};
+    },
+    set(t, p, v) {
+      t[p] = v;
+      return true;
+    },
+  });
+}
+
+const ctx2d = makeCtx();
+const elements = new Map();
+
+class El {
+  constructor(tag) {
+    this.tagName = String(tag || "div").toUpperCase();
+    this.children = [];
+    this.classList = new ClassList();
+    this.style = {};
+    this.dataset = {};
+    this.value = "";
+    this.checked = false;
+    this.disabled = false;
+    this.files = [];
+    this.offsetWidth = 200;
+    this.offsetHeight = 100;
+    this.clientWidth = 800;
+    this.clientHeight = 600;
+    this._text = "";
+    this._html = "";
+    this.parentElement = null;
+    this.parentNode = null;
+  }
+  appendChild(c) {
+    c.parentElement = this;
+    c.parentNode = this;
+    this.children.push(c);
+    return c;
+  }
+  append(...cs) {
+    cs.forEach((c) => this.appendChild(c));
+  }
+  insertBefore(c) {
+    return this.appendChild(c);
+  }
+  removeChild(c) {
+    const i = this.children.indexOf(c);
+    if (i >= 0) this.children.splice(i, 1);
+    return c;
+  }
+  remove() {}
+  set innerHTML(v) {
+    this._html = String(v);
+    if (this._html === "") this.children = [];
+  }
+  get innerHTML() {
+    return this._html;
+  }
+  set textContent(v) {
+    this._text = String(v);
+  }
+  get textContent() {
+    return this._text;
+  }
+  addEventListener() {}
+  removeEventListener() {}
+  querySelector() {
+    return null;
+  }
+  querySelectorAll() {
+    return [];
+  }
+  getContext() {
+    return ctx2d;
+  }
+  getBoundingClientRect() {
+    return { left: 0, top: 0, width: 800, height: 600 };
+  }
+  focus() {}
+  blur() {}
+  click() {}
+  setAttribute() {}
+  getAttribute() {
+    return null;
+  }
+  closest() {
+    return null;
+  }
+}
+
+function el(id) {
+  if (!elements.has(id)) {
+    const e = new El(id.includes("canvas") ? "canvas" : "div");
+    e.id = id;
+    elements.set(id, e);
+  }
+  return elements.get(id);
+}
+
+const documentObj = {
+  getElementById: el,
+  createElement: (tag) => new El(tag),
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  addEventListener() {},
+  removeEventListener() {},
+  body: new El("body"),
+  documentElement: new El("html"),
+  activeElement: null,
+};
+
+const store = new Map();
+const localStorageObj = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: (k) => store.delete(k),
+};
+
+const sandbox = {
+  console,
+  document: documentObj,
+  localStorage: localStorageObj,
+  sessionStorage: localStorageObj,
+  navigator: { clipboard: { writeText: () => Promise.resolve() } },
+  devicePixelRatio: 1,
+  innerWidth: 1280,
+  innerHeight: 800,
+  addEventListener() {},
+  removeEventListener() {},
+  requestAnimationFrame: () => 0,
+  cancelAnimationFrame() {},
+  setTimeout: (fn, ms) => {
+    const t = setTimeout(fn, ms);
+    if (t.unref) t.unref();
+    return t;
+  },
+  clearTimeout: (t) => clearTimeout(t),
+  setInterval: () => 0,
+  clearInterval: () => {},
+  alert() {},
+  confirm: () => true,
+  prompt: () => "",
+  performance,
+  URL: Object.assign(Object.create(URL), {
+    createObjectURL: () => "blob:stub",
+    revokeObjectURL: () => {},
+  }),
+  Blob,
+  Promise,
+  Math,
+  JSON,
+  Date,
+  Set,
+  Map,
+  Array,
+  Object,
+  Number,
+  String,
+  Boolean,
+  Error,
+  isFinite,
+  parseInt,
+  parseFloat,
+};
+sandbox.window = sandbox;
+sandbox.globalThis = sandbox;
+sandbox.self = sandbox;
+
+const ctx = vm.createContext(sandbox);
+
+let failures = 0;
+function ok(cond, label) {
+  if (cond) console.log("PASS  " + label);
+  else {
+    failures++;
+    console.log("FAIL  " + label);
+  }
+}
+
+// ---- boot ----
+for (const file of ORDER) {
+  const code = fs.readFileSync(path.join(ROOT, "src/js", file), "utf8");
+  try {
+    vm.runInContext(code, ctx, { filename: file });
+  } catch (e) {
+    failures++;
+    console.log("BOOT FAIL in " + file + ": " + (e && e.stack ? e.stack : e));
+  }
+}
+ok(failures === 0, "all scripts boot without throwing");
+
+if (failures === 0) {
+  const run = (code) => vm.runInContext(code, ctx);
+  const asyncRun = (code) =>
+    vm.runInContext("(async () => {" + code + "})()", ctx);
+
+  // ---- build: entry -> set_variable(value = add(2,3)) ----
+  run(`
+    variables.length = 0;
+    variables.push({ id: 1, name: "result", type: "number", defaultValue: 0 });
+    functions.clear();
+    mainGraph.nodes.length = 0;
+    mainGraph.connections.length = 0;
+    setCurrentGraph(mainGraph);
+    const entry = new GNode("entry", 0, 0);
+    const add = new GNode("add", 200, 0);
+    add.inputDefaults.a = 2;
+    add.inputDefaults.b = 3;
+    const setv = new GNode("set_variable", 400, 0, { varId: 1 });
+    mainGraph.nodes.push(entry, add, setv);
+    mainGraph.connections.push(new GConnection(entry.id, 0, setv.id, 0));
+    mainGraph.connections.push(new GConnection(add.id, 0, setv.id, 1));
+    globalThis.__ids = { entry: entry.id, add: add.id, setv: setv.id };
+  `);
+
+  let result = await asyncRun(`
+    const r = await rtExecute({ graph: mainGraph, animate: false, silent: true, captureTrace: true });
+    globalThis.__run1 = r;
+    return r;
+  `);
+  ok(result.status === "done", "rtExecute finishes a simple graph");
+  ok(
+    result.env.vars.result === 5,
+    "runtime computes add(2,3) = 5 (got " + result.env.vars.result + ")",
+  );
+  ok(
+    result.trace && result.trace.steps.length >= 1,
+    "trace records exec steps (" +
+      (result.trace ? result.trace.steps.length : 0) +
+      ")",
+  );
+  ok(
+    result.trace && result.trace.counts[run("__ids.add")] >= 1,
+    "trace counts the add node",
+  );
+
+  // ---- codegen equivalence ----
+  const js = run("generateCode('javascript')");
+  ok(js.includes("2 + 3"), "JS codegen emits the add expression");
+  ok(js.includes("result"), "JS codegen emits the set_variable statement");
+
+  // ---- bypass ----
+  run("getNodeById(__ids.add).fields.disabled = true;");
+  result = await asyncRun(`
+    return await rtExecute({ graph: mainGraph, animate: false, silent: true, captureTrace: false });
+  `);
+  ok(
+    result.env.vars.result === 2,
+    "bypassed add passes 'a' through (got " + result.env.vars.result + ")",
+  );
+  run("delete getNodeById(__ids.add).fields.disabled;");
+
+  // ---- persist round-trip ----
+  const persisted = run("JSON.stringify(exportGraph())");
+  ok(JSON.parse(persisted).version === 2, "exportGraph writes schema v2");
+  run("importGraph(JSON.parse(" + JSON.stringify(persisted) + "));");
+  ok(run("mainGraph.nodes.length") === 3, "importGraph restores nodes");
+
+  // ---- custom preset storage round-trip ----
+  const customPresetResult = run(`
+    (function () {
+      const key = "nodegroid:custom-presets:v1";
+      const previous = localStorage.getItem(key);
+      try {
+        localStorage.setItem(key, "[]");
+        const saved = saveCustomPreset("Verifier preset", "temporary", exportGraph());
+        const exported = exportCustomPresetsJSON();
+        const importedCount = importCustomPresetsData(exported);
+        const presets = getCustomPresets();
+        const imported = presets.find((preset) => preset.id !== saved.id);
+        deleteCustomPreset(saved.id);
+        if (imported) deleteCustomPreset(imported.id);
+        return importedCount === 1 && presets.length === 2 &&
+          presets.every((preset) => preset.data.mainGraph);
+      } finally {
+        if (previous === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, previous);
+      }
+    })()
+  `);
+  ok(customPresetResult, "custom presets save, export, import and delete");
+
+  // ---- Plot Data input formats ----
+  const plottedData = await asyncRun(`
+    const graph = { id: "plot-data-check", name: "Plot Data check", nodes: [], connections: [] };
+    const entry = new GNode("entry", 0, 0);
+    const data = new GNode("plot_data", 200, 0);
+    data.inputDefaults.data = [{ x: 2, y: 4 }, [3, 9], 5, "invalid"];
+    graph.nodes.push(entry, data);
+    graph.connections.push(new GConnection(entry.id, 0, data.id, 0));
+    graphSeries.clear();
+    const execution = await rtExecute({
+      graph,
+      animate: false,
+      silent: false,
+      captureTrace: false,
+    });
+    const series = graphSeries.get(data.id);
+    return {
+      status: execution.status,
+      points: series ? series.points : [],
+      style: series && series.style,
+    };
+  `);
+  ok(
+    plottedData.status === "done" &&
+      plottedData.points.length === 3 &&
+      plottedData.points[0].x === 2 &&
+      plottedData.points[0].y === 4 &&
+      plottedData.points[1].x === 3 &&
+      plottedData.points[1].y === 9 &&
+      plottedData.points[2].x === 2 &&
+      plottedData.points[2].y === 5,
+    "Plot Data converts coordinate objects, pairs and values; skips invalid items",
+  );
+
+  // ---- Plot panel auto-open brings a buried Plot tab forward ----
+  const plotPanelShow = await asyncRun(`
+    const graph = { id: "plot-panel-check", name: "Plot panel check", nodes: [], connections: [] };
+    const entry = new GNode("entry", 0, 0);
+    const plot = new GNode("plot_graph", 200, 0);
+    graph.nodes.push(entry, plot);
+    graph.connections.push(new GConnection(entry.id, 0, plot.id, 0));
+    document.getElementById("graphpanel").classList.remove("hidden");
+    // Plot is "visible" but its bottom tab is buried and the dock collapsed.
+    panelLayout.panels.graphpanel = { dock: "bottom", visible: true, collapsed: false, float: null };
+    panelLayout.docks.bottom.active = "outputpanel";
+    panelLayout.docks.bottom.collapsed = true;
+    const calls = [];
+    const realPanelShow = panelShow;
+    globalThis.panelShow = (id) => {
+      calls.push(id);
+      return true;
+    };
+    try {
+      await rtExecute({ graph, animate: false, silent: false, captureTrace: false });
+      const buriedCalls = calls.length;
+      // Once the Plot tab is in front, further plots must not re-show it.
+      panelLayout.docks.bottom.active = "graphpanel";
+      panelLayout.docks.bottom.collapsed = false;
+      await rtExecute({ graph, animate: false, silent: false, captureTrace: false });
+      return { calls, buriedCalls, foregroundCalls: calls.length };
+    } finally {
+      globalThis.panelShow = realPanelShow;
+    }
+  `);
+  ok(
+    plotPanelShow.buriedCalls === 1 &&
+      plotPanelShow.calls[0] === "graphpanel" &&
+      plotPanelShow.foregroundCalls === 1,
+    "Plot nodes bring a buried Plot tab to the front once, then leave it alone",
+  );
+
+  // ---- System log lines must not steal the tab a plot just revealed ----
+  const logFocus = run(`
+    (function () {
+      const calls = [];
+      const realPanelShow = panelShow;
+      globalThis.panelShow = (id) => {
+        calls.push(id);
+        return true;
+      };
+      try {
+        panelLayout.panels.outputpanel = { dock: "bottom", visible: true, collapsed: false, float: null };
+        panelLayout.docks.bottom.active = "graphpanel";
+        panelLayout.docks.bottom.collapsed = false;
+        rtLog("system chatter", "sys");
+        const sysCalls = calls.length;
+        rtLog("user print");
+        return { sysCalls, totalCalls: calls.length, last: calls[calls.length - 1] };
+      } finally {
+        globalThis.panelShow = realPanelShow;
+      }
+    })()
+  `);
+  ok(
+    logFocus.sysCalls === 0 &&
+      logFocus.totalCalls === 1 &&
+      logFocus.last === "outputpanel",
+    "System log lines leave the Plot tab in front; print nodes still reveal Terminal",
+  );
+
+  // ---- node reference schema (AI export) ----
+  const ref = JSON.parse(run("nodeReferenceJSONText()"));
+  const refByType = new Map(ref.nodeTypes.map((e) => [e.type, e]));
+  const requestedRefTypes = [
+    "time",
+    "mouse_position",
+    "whileloop",
+    "sequence",
+    "do_once",
+    "branch",
+    "array_push",
+    "array_slice",
+    "array_length",
+    "plot_series",
+    "plot_data",
+    "plot_graph",
+    "set_variable",
+  ];
+  ok(
+    requestedRefTypes.every((t) => refByType.has(t)),
+    "node reference lists every requested type",
+  );
+  ok(
+    !refByType.has("array_average"),
+    "node reference does not invent an array_average type",
+  );
+  ok(
+    refByType.get("array_slice").inputs.map((p) => p.name).join(",") ===
+      "array,start,end",
+    "array_slice documents array/start/end at indices 0/1/2",
+  );
+  ok(
+    refByType.get("plot_graph").inputs[1].name === "x" &&
+      refByType.get("plot_graph").inputs[2].type === "series",
+    "plot_graph documents exec,x,series pins",
+  );
+  const seqOut = JSON.parse(
+    run(
+      "JSON.stringify(getNodeDef({ type: 'sequence', fields: { count: 8 } }).out.map(p => p.name))",
+    ),
+  );
+  ok(
+    seqOut.join(",") === "0,1,2,3,4,5,6,7",
+    "sequence count 8 yields outputs 0..7",
+  );
+  ok(
+    ref.notes.some((n) => n.includes("array_average")),
+    "node reference explains the array_average fallback",
+  );
+  const exampleProblems = run(`
+    (function () {
+      const ref = buildNodeReference();
+      const savedVars = variables.slice();
+      variables.length = 0;
+      for (const v of ref.examples.variables) variables.push(Object.assign({}, v));
+      const byId = new Map(ref.examples.nodes.map((n) => [n.id, n]));
+      const problems = [];
+      for (const n of ref.examples.nodes) {
+        if (!NODE_DEFS[n.type]) problems.push("unknown type " + n.type);
+        else if (!getNodeDef(n)) problems.push("no def for " + n.type);
+      }
+      for (const c of ref.examples.connections) {
+        const from = byId.get(c.fromNodeId);
+        const to = byId.get(c.toNodeId);
+        if (!from || !to) { problems.push("missing node " + JSON.stringify(c)); continue; }
+        const fromDef = getNodeDef(from);
+        const toDef = getNodeDef(to);
+        const out = fromDef.out[c.fromPin];
+        const inp = toDef.in[c.toPin];
+        if (!out || !inp) problems.push("bad pin index " + JSON.stringify(c));
+        else if (!pinTypesCompatible(out.type, inp.type))
+          problems.push("incompatible " + out.type + "->" + inp.type + " " + JSON.stringify(c));
+      }
+      variables.length = 0;
+      for (const v of savedVars) variables.push(v);
+      return problems;
+    })()
+  `);
+  ok(
+    exampleProblems.length === 0,
+    "node reference examples wire with compatible pins" +
+      (exampleProblems.length ? ": " + exampleProblems.join("; ") : ""),
+  );
+
+  // ---- trace table + seek ----
+  ok(
+    run("typeof traceTableData === 'function' && !!traceTableData(false)"),
+    "trace table builds data",
+  );
+  ok(
+    (() => {
+      try {
+        run("traceSeek(0)");
+        return true;
+      } catch (e) {
+        console.log(e);
+        return false;
+      }
+    })(),
+    "traceSeek(0) does not throw",
+  );
+
+  // ---- math notation still works ----
+  const mml = run("mathNotationForNode(getNodeById(__ids.add), mainGraph)");
+  ok(
+    typeof mml === "string" && mml.includes("<math"),
+    "math notation renders MathML",
+  );
+
+  // ---- every preset: interpreter output must equal generated-JS output ----
+  const presetIds = JSON.parse(run("JSON.stringify(PRESETS.map(p => p.id))"));
+  for (const id of presetIds) {
+    await asyncRun(`
+      loadPresetById(${JSON.stringify(id)});
+      return await rtExecute({ graph: mainGraph, animate: false, silent: true, captureTrace: true });
+    `);
+    const runtimeLines = run(`
+      (function () {
+        const r = traceGetRun();
+        if (!r) return [];
+        return r.steps
+          .filter((s) => s.log && s.log.kind !== "sys")
+          .map((s) => (s.log.kind ? s.log.kind + ":" : "") + s.log.text);
+      })()
+    `);
+    const code = run("generateCode('javascript')");
+    const jsLines = [];
+    const jsCtx = vm.createContext({
+      console: {
+        log: (...a) => jsLines.push(a.map(String).join(" ")),
+        warn: (...a) => jsLines.push("warn:" + a.map(String).join(" ")),
+        error: (...a) => jsLines.push("err:" + a.map(String).join(" ")),
+        clear: () => {},
+      },
+      performance,
+      Math,
+      Number,
+      String,
+      Boolean,
+      JSON,
+      Array,
+      Object,
+      isNaN,
+      parseInt,
+      parseFloat,
+      undefined,
+    });
+    let jsError = null;
+    try {
+      vm.runInContext(code, jsCtx, { filename: "generated-" + id + ".js" });
+    } catch (e) {
+      jsError = e;
+    }
+    if (id === "sum") {
+      const loops = run("traceGetRun() && traceGetRun().loops");
+      ok(
+        Array.isArray(loops) &&
+          loops.length === 1 &&
+          loops[0].iterations === 10,
+        "sum preset: loop instrumentation records 10 iterations",
+      );
+    }
+    ok(!jsError, "preset '" + id + "': generated JS runs");
+    ok(
+      !jsError && JSON.stringify(runtimeLines) === JSON.stringify(jsLines),
+      "preset '" + id + "': runtime output matches generated JS",
+    );
+    if (!jsError && JSON.stringify(runtimeLines) !== JSON.stringify(jsLines)) {
+      console.log("  runtime:", JSON.stringify(runtimeLines));
+      console.log("  genjs  :", JSON.stringify(jsLines));
+    }
+
+    // ---- Python / pseudocode / C++ ----
+    const pyCode = run("generateCode('python')");
+    const pyRes = runPython(pyCode);
+    if (pyRes.skipped) {
+      console.log("SKIP  preset '" + id + "': Python not installed");
+    } else {
+      ok(!pyRes.err, "preset '" + id + "': generated Python runs");
+      if (!pyRes.err) {
+        const pyLines = pyRes.out.split("\n");
+        if (pyLines.length && pyLines[pyLines.length - 1] === "") pyLines.pop();
+        ok(
+          JSON.stringify(pyLines) === JSON.stringify(runtimeLines),
+          "preset '" + id + "': Python output matches runtime",
+        );
+        if (JSON.stringify(pyLines) !== JSON.stringify(runtimeLines)) {
+          console.log("  runtime:", JSON.stringify(runtimeLines));
+          console.log("  python :", JSON.stringify(pyLines));
+        }
+      } else if (pyRes.err && pyRes.err.stderr) {
+        console.log("  python stderr:", String(pyRes.err.stderr).slice(0, 800));
+      }
+    }
+    const pseudo = run("generateCode('pseudocode')");
+    ok(
+      pseudo.length > 20 && pseudo.indexOf("Unsupported language") === -1,
+      "preset '" + id + "': pseudocode generated",
+    );
+  const cpp = run("generateCode('cpp')");
+  ok(
+    cpp.indexOf("int main") !== -1 && cpp.indexOf("Unsupported language") === -1,
+    "preset '" + id + "': C++ generated",
+  );
+  const braceBalance =
+    (cpp.match(/{/g) || []).length - (cpp.match(/}/g) || []).length;
+  ok(braceBalance === 0, "preset '" + id + "': C++ braces balanced");
+  }
+
+  // ---- synthetic graph: foreach / while / sequence / switch / do_once ----
+  run(`
+    (function () {
+    variables.length = 0;
+    variables.push({ id: 1, name: "acc", type: "number", defaultValue: 0 });
+    functions.clear();
+    mainGraph.nodes.length = 0;
+    mainGraph.connections.length = 0;
+    setCurrentGraph(mainGraph);
+    const mk = (t, f) => { const n = new GNode(t, 0, 0); if (f) { n.fields = Object.assign(n.fields, f); n.layout(); } mainGraph.nodes.push(n); return n; };
+    const e = mk("entry");
+    const fe = mk("foreach");
+    const arr = mk("array_create");
+    const pr1 = mk("print");
+    const up = mk("to_upper");
+    const str = mk("string_literal", { value: "héllo" });
+    const wl = mk("whileloop");
+    const bf = mk("bool_literal", { value: false });
+    const seq = mk("sequence", { count: 3 });
+    const dop = mk("do_once");
+    const pr2 = mk("print");
+    const ts = mk("to_string");
+    const len = mk("array_length");
+    const arr2 = mk("array_create");
+    const one = mk("number_literal", { value: 1 });
+    const add = mk("add");
+    const sw = mk("switch", { count: 2 });
+    const z = mk("number_literal", { value: 0 });
+    const pr3 = mk("print");
+    const sz = mk("string_literal", { value: "zero" });
+    const setv = mk("set_variable", {});
+    const len2 = mk("array_length");
+    const arr3 = mk("array_create");
+    const five = mk("number_literal", { value: 5 });
+    const add2 = mk("add");
+    setv.varId = 1;
+    const wire = (a, ap, b, bp) => mainGraph.connections.push(new GConnection(a.id, ap, b.id, bp));
+    wire(e, 0, fe, 0);
+    wire(arr, 0, fe, 1);
+    wire(fe, 0, pr1, 0);
+    wire(up, 0, pr1, 1);
+    wire(str, 0, up, 0);
+    wire(fe, 3, wl, 0);
+    wire(bf, 0, wl, 1);
+    wire(wl, 0, pr1, 0);
+    wire(wl, 1, seq, 0);
+    wire(seq, 0, dop, 0);
+    wire(dop, 0, pr2, 0);
+    wire(ts, 0, pr2, 1);
+    wire(add, 0, ts, 0);
+    wire(len, 0, add, 0);
+    wire(one, 0, add, 1);
+    wire(arr2, 0, len, 0);
+    wire(seq, 1, sw, 0);
+    wire(z, 0, sw, 1);
+    wire(sw, 0, pr3, 0);
+    wire(sz, 0, pr3, 1);
+    wire(seq, 2, setv, 0);
+    wire(add2, 0, setv, 1);
+    wire(len2, 0, add2, 0);
+    wire(five, 0, add2, 1);
+    wire(arr3, 0, len2, 0);
+    })();
+  `);
+  const synPy = run("generateCode('python')");
+  const synRes = runPython(synPy);
+  if (synRes.skipped) {
+    console.log("SKIP  synthetic graph: Python not installed");
+  } else {
+    ok(!synRes.err, "synthetic graph: Python runs");
+    if (synRes.err) {
+      console.log(
+        "  synthetic python stderr:",
+        String(synRes.err.stderr || synRes.err).slice(0, 1200),
+      );
+    } else {
+      const lines = synRes.out.split("\n");
+      if (lines.length && lines[lines.length - 1] === "") lines.pop();
+      ok(
+        JSON.stringify(lines) === JSON.stringify(["1", "zero"]),
+        "synthetic graph: Python output is 1/zero (got " +
+          JSON.stringify(lines) +
+          ")",
+      );
+    }
+  }
+  const synPseudo = run("generateCode('pseudocode')");
+  ok(
+    synPseudo.indexOf("FOR EACH") !== -1 &&
+      synPseudo.indexOf("WHILE") !== -1 &&
+      synPseudo.indexOf("END IF") !== -1,
+    "synthetic graph: pseudocode covers loops and branches",
+  );
+  const synCpp = run("generateCode('cpp')");
+  const synBrace =
+    (synCpp.match(/{/g) || []).length - (synCpp.match(/}/g) || []).length;
+  ok(synBrace === 0, "synthetic graph: C++ braces balanced");
+
+  // ---- complexity fitting on the Sum preset (linear growth) ----
+  run('loadPresetById("sum");');
+  const pts = [];
+  for (const n of [4, 8, 16, 32]) {
+    await asyncRun(`
+      return await rtExecute({ graph: mainGraph, animate: false, silent: true,
+        captureTrace: true, vars: { n: ${n} } });
+    `);
+    pts.push({
+      n,
+      ops: run(
+        "Object.keys(traceGetRun().counts).reduce((s,k)=>s+traceGetRun().counts[k],0)",
+      ),
+    });
+  }
+  const fit = JSON.parse(
+    run("JSON.stringify(fitComplexity(" + JSON.stringify(pts) + "))"),
+  );
+  ok(
+    fit && fit.name === "O(n)",
+    "complexity fit reports O(n) for Sum preset (got " +
+      (fit ? fit.name : "null") +
+      ")",
+  );
+  run('setSetting("showHeatmap", true);');
+  const heat = run(
+    "nodeHeatColor(Number(Object.keys(traceGetRun().counts)[0]))",
+  );
+  ok(
+    typeof heat === "string" && heat.indexOf("rgba") === 0,
+    "heatmap returns a colour when enabled",
+  );
+  run('setSetting("showHeatmap", false);');
+
+  // ---- Test Bench: function distance(0,0,3,4) = 5 ----
+  run('loadPresetById("distance");');
+  const fnId = run(
+    '(function(){ const f=[...functions.values()].find(x=>x.name==="distance"); return f?f.id:null; })()',
+  );
+  ok(fnId !== null, "distance preset registers a user function");
+  const passRes = JSON.parse(
+    JSON.stringify(
+      await asyncRun(`
+      return await runTest(getFunctionById(${fnId}), {
+        id: 1, name: "t", enabled: true, tolerance: null,
+        inputs: { x1: 0, y1: 0, x2: 3, y2: 4 },
+        expected: { value: 5 },
+      });
+    `),
+    ),
+  );
+  ok(passRes.status === "pass", "Test Bench passes distance(0,0,3,4)=5");
+  const failRes = JSON.parse(
+    JSON.stringify(
+      await asyncRun(`
+      return await runTest(getFunctionById(${fnId}), {
+        id: 2, name: "t", enabled: true, tolerance: null,
+        inputs: { x1: 0, y1: 0, x2: 3, y2: 4 },
+        expected: { value: 4 },
+      });
+    `),
+    ),
+  );
+  ok(failRes.status === "fail", "Test Bench detects a wrong expectation");
+  ok(run("RUNTIME.silent") === false, "Test Bench restores RUNTIME.silent");
+
+  // ---- Universal data-type registry: colors, shapes, gradients ----
+  const typeRegistry = JSON.parse(
+    run(`
+      JSON.stringify({
+        colors: Object.keys(PIN_COLOR).length,
+        number: pinColorFor({ type: "number" }),
+        numberArray: pinColorFor({ type: "number", container: "array" }),
+        numberSet: pinColorFor({ type: "number", container: "set" }),
+        numberMap: pinColorFor({ type: "number", container: "map" }),
+        shapes: [
+          pinShapeFor({ type: "number" }),
+          pinShapeFor({ type: "number", container: "array" }),
+          pinShapeFor({ type: "number", container: "set" }),
+          pinShapeFor({ type: "number", container: "map" })
+        ],
+        castPaint: wirePaintForPins({ type: "number" }, { type: "string" }),
+        samePaint: wirePaintForPins({ type: "number" }, { type: "number" }),
+      })
+    `),
+  );
+  ok(typeRegistry.colors >= 8, "type registry exposes a color for every pin type");
+  const containerColors = [
+    typeRegistry.number,
+    typeRegistry.numberArray,
+    typeRegistry.numberSet,
+    typeRegistry.numberMap,
+  ];
+  ok(
+    new Set(containerColors).size === 4,
+    "each container variant of a type gets a distinct color",
+  );
+  ok(
+    new Set(typeRegistry.shapes).size === 4 &&
+      typeRegistry.shapes[0] === "circle" &&
+      typeRegistry.shapes[1] === "square" &&
+      typeRegistry.shapes[2] === "diamond" &&
+      typeRegistry.shapes[3] === "hex",
+    "container types map to distinct pin shapes",
+  );
+  ok(
+    typeof typeRegistry.castPaint === "object" &&
+      typeRegistry.castPaint.from &&
+      typeRegistry.castPaint.to &&
+      typeRegistry.castPaint.from !== typeRegistry.castPaint.to,
+    "conversion edges request a source→target gradient",
+  );
+  ok(
+    typeof typeRegistry.samePaint === "string",
+    "same-type edges stay a solid color",
+  );
+
+  // ---- Real-time conversion compatibility + runtime/codegen parity ----
+  const compat = JSON.parse(
+    run(`
+      JSON.stringify({
+        numberString: pinTypesCompatible({ type: "number" }, { type: "string" }),
+        numberSeries: pinTypesCompatible({ type: "number" }, { type: "series" }),
+        execNumber: pinTypesCompatible({ type: "exec" }, { type: "number" }),
+        arraySet: pinTypesCompatible({ type: "array" }, { type: "number", container: "set" }),
+        singleArray: pinTypesCompatible({ type: "number" }, { type: "number", container: "array" }),
+        arrayToSetKind: pinConnectionInfo(
+          { type: "array" },
+          { type: "number", container: "set" },
+        ).kind,
+      })
+    `),
+  );
+  ok(compat.numberString, "number→string is auto-convertible");
+  ok(!compat.numberSeries, "number→series is rejected");
+  ok(!compat.execNumber, "exec does not connect to data pins");
+  ok(compat.arraySet && compat.arrayToSetKind === "array-set", "array→set converts");
+  ok(!compat.singleArray, "single→array is rejected");
+
+  const converted = await asyncRun(`
+    variables.length = 0;
+    variables.push({ id: 1, name: "converted", type: "number", container: "single",
+      defaultValue: 0, scope: "global", graphId: null });
+    functions.clear();
+    mainGraph.nodes.length = 0;
+    mainGraph.connections.length = 0;
+    setCurrentGraph(mainGraph);
+    const entry = new GNode("entry", 0, 0);
+    const text = new GNode("string_literal", 200, 0);
+    text.fields.value = "42";
+    const setv = new GNode("set_variable", 400, 0, { varId: 1 });
+    mainGraph.nodes.push(entry, text, setv);
+    const wiredExec = tryConnect(entry.id, "out", 0, setv.id, "in", 0);
+    const wiredValue = tryConnect(text.id, "out", 0, setv.id, "in", 1);
+    const outType = text.def().out[0].type;
+    const inType = setv.def().in[1].type;
+    const varRec = getVariableById(1);
+    const r = await rtExecute({ graph: mainGraph, animate: false, silent: true });
+    return { wiredExec, wiredValue, outType, inType, varRec, result: r.env.vars.converted, status: r.status, conns: mainGraph.connections.length };
+  `);
+  ok(
+    converted.wiredExec && converted.wiredValue,
+    "dragging a string pin onto a number input is accepted",
+  );
+  ok(
+    converted.result === 42,
+    "runtime coerces string→number on conversion edges (got " +
+      converted.result +
+      ")",
+  );
+  const convertedJs = run("generateCode('javascript')");
+  ok(
+    convertedJs.includes("Number(") && convertedJs.includes("converted"),
+    "codegen emits the same string→number conversion",
+  );
+
+  // ---- Container type propagation across bound nodes ----
+  const containerSync = JSON.parse(
+    run(`
+      JSON.stringify((function () {
+        variables.length = 0;
+        variables.push({ id: 1, name: "bucket", type: "number", container: "single",
+          defaultValue: 0, scope: "global", graphId: null });
+        functions.clear();
+        mainGraph.nodes.length = 0;
+        mainGraph.connections.length = 0;
+        setCurrentGraph(mainGraph);
+        const entry = new GNode("entry", 0, 0);
+        const arr = new GNode("array_create", 200, 0);
+        const setv = new GNode("set_variable", 400, 0, { varId: 1 });
+        mainGraph.nodes.push(entry, arr, setv);
+        tryConnect(entry.id, "out", 0, setv.id, "in", 0);
+        setVariableContainer(1, "array");
+        const setDefAfterArray = setv.def().in[1];
+        const wiredArray = tryConnect(arr.id, "out", 0, setv.id, "in", 1);
+        setVariableContainer(1, "set");
+        const stillWiredAfterSet = mainGraph.connections.some(
+          (c) => c.toNodeId === setv.id && c.toPin === 1,
+        );
+        const setDefAfterSet = setv.def().in[1];
+        setVariableContainer(1, "map");
+        const stillWiredAfterMap = mainGraph.connections.some(
+          (c) => c.toNodeId === setv.id && c.toPin === 1,
+        );
+        return {
+          arrayContainer: setDefAfterArray.container,
+          setContainer: setDefAfterSet.container,
+          wiredArray,
+          stillWiredAfterSet,
+          stillWiredAfterMap,
+          varContainer: getVariableById(1).container,
+        };
+      })())
+    `),
+  );
+  ok(
+    containerSync.arrayContainer === "array" &&
+      containerSync.setContainer === "set" &&
+      containerSync.varContainer === "map",
+    "variable container changes propagate into bound node pin defs",
+  );
+  ok(
+    containerSync.wiredArray && containerSync.stillWiredAfterSet,
+    "array→set conversion keeps compatible connections alive",
+  );
+  ok(
+    !containerSync.stillWiredAfterMap,
+    "switching to an incompatible container severs wired connections",
+  );
+
+  const containerRuntime = await asyncRun(`
+    variables.length = 0;
+    variables.push({ id: 1, name: "items", type: "number", container: "array",
+      defaultValue: [1, 2, 2], scope: "global", graphId: null });
+    variables.push({ id: 2, name: "bucket", type: "number", container: "set",
+      defaultValue: new Set(), scope: "global", graphId: null });
+    mainGraph.nodes.length = 0;
+    mainGraph.connections.length = 0;
+    setCurrentGraph(mainGraph);
+    const entry = new GNode("entry", 0, 0);
+    const get = new GNode("get_variable", 200, 0, { varId: 1 });
+    const setv = new GNode("set_variable", 500, 0, { varId: 2 });
+    mainGraph.nodes.push(entry, get, setv);
+    tryConnect(entry.id, "out", 0, setv.id, "in", 0);
+    tryConnect(get.id, "out", 0, setv.id, "in", 1);
+    const r = await rtExecute({ graph: mainGraph, animate: false, silent: true });
+    const v = r.env.vars.bucket;
+    return { isSet: v instanceof Set, size: v && v.size, status: r.status };
+  `);
+  ok(
+    containerRuntime.isSet && containerRuntime.size === 2,
+    "runtime converts an array value into a set-container variable",
+  );
+  const containerJs = run("generateCode('javascript')");
+  ok(
+    containerJs.includes("new Set("),
+    "codegen emits a Set initializer/conversion for set containers",
+  );
+
+  // ---- Is Valid node ----
+  const validGraph = `
+    (function () {
+    mainGraph.nodes.length = 0;
+    mainGraph.connections.length = 0;
+    variables.length = 0;
+    variables.push({ id: 1, name: "maybe", type: "any", container: "single",
+      defaultValue: null, scope: "global", graphId: null });
+    variables.push({ id: 2, name: "ok", type: "boolean", container: "single",
+      defaultValue: false, scope: "global", graphId: null });
+    setCurrentGraph(mainGraph);
+    const entry = new GNode("entry", 0, 0);
+    const get = new GNode("get_variable", 200, 0, { varId: 1 });
+    const valid = new GNode("is_valid", 400, 0);
+    const setv = new GNode("set_variable", 600, 0, { varId: 2 });
+    mainGraph.nodes.push(entry, get, valid, setv);
+    tryConnect(entry.id, "out", 0, setv.id, "in", 0);
+    tryConnect(get.id, "out", 0, valid.id, "in", 0);
+    tryConnect(valid.id, "out", 0, setv.id, "in", 1);
+    })()
+  `;
+  run(validGraph);
+  let validNull = await asyncRun(
+    `const r = await rtExecute({ graph: mainGraph, animate: false, silent: true, vars: { maybe: null } }); return r.env.vars.ok;`,
+  );
+  ok(validNull === false, "Is Valid returns false for null");
+  let validNumber = await asyncRun(
+    `const r = await rtExecute({ graph: mainGraph, animate: false, silent: true, vars: { maybe: 5 } }); return r.env.vars.ok;`,
+  );
+  ok(validNumber === true, "Is Valid returns true for a value");
+  let validNaN = await asyncRun(
+    `const r = await rtExecute({ graph: mainGraph, animate: false, silent: true, vars: { maybe: NaN } }); return r.env.vars.ok;`,
+  );
+  ok(validNaN === false, "Is Valid returns false for NaN");
+  const validJs = run("generateCode('javascript')");
+  ok(
+    validJs.includes("__v !== null") && validJs.includes("is_valid") === false,
+    "Is Valid codegen guards null/undefined/NaN",
+  );
+
+  // ---- Local variables: scope, runtime isolation, persistence, clipboard ----
+  const localGraph = {
+    id: "local-graph",
+    name: "local-graph",
+    nodes: [],
+    connections: [],
+  };
+  run(`
+    variables.length = 0;
+    variables.push({ id: 1, name: "tmp", type: "number", container: "single",
+      defaultValue: 100, scope: "global", graphId: null });
+    variables.push({ id: 2, name: "tmp", type: "number", container: "single",
+      defaultValue: 7, scope: "graph", graphId: "local-graph" });
+  `);
+  const localRun = await asyncRun(`
+    const g = { id: "local-graph", name: "local-graph", nodes: [], connections: [] };
+    const entry = new GNode("entry", 0, 0);
+    const lit = new GNode("number_literal", 200, 0);
+    lit.fields.value = 3;
+    const setv = new GNode("set_variable", 400, 0, { varId: 2 });
+    g.nodes.push(entry, lit, setv);
+    g.connections.push(new GConnection(entry.id, 0, setv.id, 0));
+    g.connections.push(new GConnection(lit.id, 0, setv.id, 1));
+    const r = await rtExecute({ graph: g, animate: false, silent: true });
+    return {
+      local: r.env.locals ? r.env.locals.tmp : undefined,
+      global: r.env.vars.tmp,
+      status: r.status,
+    };
+  `);
+  ok(
+    localRun.local === 3 && localRun.global === 100,
+    "local variables are isolated from same-named globals",
+  );
+
+  const outOfScope = await asyncRun(`
+    const g = { id: "other-graph", name: "other-graph", nodes: [], connections: [] };
+    const entry = new GNode("entry", 0, 0);
+    const lit = new GNode("number_literal", 200, 0);
+    lit.fields.value = 3;
+    const setv = new GNode("set_variable", 400, 0, { varId: 2 });
+    g.nodes.push(entry, lit, setv);
+    g.connections.push(new GConnection(entry.id, 0, setv.id, 0));
+    g.connections.push(new GConnection(lit.id, 0, setv.id, 1));
+    const r = await rtExecute({ graph: g, animate: false, silent: true });
+    return { local: r.env.locals ? r.env.locals.tmp : undefined, status: r.status };
+  `);
+  ok(
+    outOfScope.status === "done" && outOfScope.local === undefined,
+    "local variables cannot be written from another graph",
+  );
+
+  const localPersist = JSON.parse(
+    run(`
+      JSON.stringify((function () {
+        const data = exportGraph();
+        importGraph(JSON.parse(JSON.stringify(data)));
+        const restored = getVariableById(2);
+        return {
+          container: restored.container,
+          scope: restored.scope,
+          graphId: restored.graphId,
+          defaultValue: restored.defaultValue,
+        };
+      })())
+    `),
+  );
+  ok(
+    localPersist.scope === "graph" &&
+      localPersist.graphId === "local-graph" &&
+      localPersist.container === "single" &&
+      localPersist.defaultValue === 7,
+    "local variables round-trip through export/import",
+  );
+
+  const clipboardScope = JSON.parse(
+    run(`
+      JSON.stringify((function () {
+        setCurrentGraph(mainGraph);
+        const before = mainGraph.nodes.length;
+        clipboard = {
+          nodes: [{ id: 900, type: "get_variable", x: 0, y: 0, varId: 2 }],
+          connections: [],
+          minX: 0,
+          minY: 0,
+        };
+        pasteFromClipboard(10, 10);
+        return { before, after: mainGraph.nodes.length };
+      })())
+    `),
+  );
+  ok(
+    clipboardScope.after === clipboardScope.before,
+    "pasting a node that references another graph's local is skipped",
+  );
+
+  const localLifecycle = JSON.parse(
+    run(`
+      JSON.stringify((function () {
+        const fn = new FunctionRec(99, "locals_fn");
+        functions.set(fn.id, fn);
+        variables.push({ id: 50, name: "inside", type: "number", container: "single",
+          defaultValue: 1, scope: "graph", graphId: fn.graph.id });
+        const before = localVariablesForGraph(fn.graph).length;
+        deleteFunction(fn.id);
+        return { before, after: localVariablesForGraph(fn.graph).length };
+      })())
+    `),
+  );
+  ok(
+    localLifecycle.before === 1 && localLifecycle.after === 0,
+    "deleting a function removes its local variables",
+  );
+
+  const inUse = JSON.parse(
+    run(`
+      JSON.stringify((function () {
+        variables.length = 0;
+        variables.push({ id: 1, name: "used", type: "number", container: "single",
+          defaultValue: 0, scope: "global", graphId: null });
+        mainGraph.nodes.length = 0;
+        mainGraph.connections.length = 0;
+        setCurrentGraph(mainGraph);
+        const get = new GNode("get_variable", 0, 0, { varId: 1 });
+        mainGraph.nodes.push(get);
+        deleteVariable(1);
+        return { nodes: mainGraph.nodes.length, vars: variables.length };
+      })())
+    `),
+  );
+  ok(
+    inUse.nodes === 0 && inUse.vars === 0,
+    "deleting a variable in use removes its nodes",
+  );
+
+  // ---- Node reference documents the new type system ----
+  const refJson = JSON.parse(run("nodeReferenceJSONText()"));
+  ok(
+    refJson.nodeTypes.some((n) => n.type === "is_valid") &&
+      (refJson.pinContainers || []).indexOf("set") !== -1 &&
+      refJson.graphFormat.variable.container.indexOf("array") !== -1,
+    "node reference exports Is Valid and container metadata",
+  );
+}
+
+console.log(
+  failures === 0 ? "\nALL CHECKS PASSED" : "\n" + failures + " CHECK(S) FAILED",
+);
+process.exit(failures === 0 ? 0 : 1);

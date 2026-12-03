@@ -1,0 +1,29 @@
+## [Unreleased]
+
+### Added
+- Added a universal data-type + container registry in `src/js/nodes.js` (`DATA_TYPE_REGISTRY`/`PIN_COLOR`, `CONTAINER_TYPES`, `pinColorFor`, `pinShapeFor`, `pinConnectionInfo`, `convertPinValue`) shared by pins, variable nodes, inspector badges and wires.
+- Added gradient conversion wires: connections that bridge different data types render with a source→target color gradient, and the in-progress drag previews the same gradient (or a red dashed guard for incompatible targets) without mutating the graph.
+- Added UE5-style container types (`single`, `array`, `set`, `map`) to variables and dynamic pins, with instant propagation into every bound variable node and automatic severing of newly incompatible connections.
+- Added real-time implicit conversions (number/string/boolean casts and array↔set) applied identically in `runtime.js` and `codegen.js`/`codegen-targets.js`.
+- Added the `is_valid` (“Is Valid”) validation node (pure boolean, null/undefined/NaN safe) plus Python/C++/pseudocode emitters.
+- Added graph-scoped **local variables** (`scope: "graph"`, `graphId`) with a Local Variables inspector section, scope-safe runtime frames, clipboard guards, function-deletion cleanup and persistence.
+- Added verified coverage to `tools/verify.mjs` for type colors/shapes/gradients, conversion compatibility and runtime/codegen parity, container propagation, `Is Valid`, and local variable lifecycle.
+
+### Changed
+- Variable nodes now display a data-type/container badge and accent strip derived from the central registry; pins use container-specific shapes and colors.
+- The Variables panel exposes a container selector, scope chip and container-aware default editor; the node inspector can edit the referenced variable's type/container with instant graph-wide propagation.
+- Node reference export (`nodegroid-node-reference.json`/`.md`) and `AGENT_INTEGRATION.md` now document containers, conversion rules, `is_valid`, and local-variable scope.
+- Generated JavaScript/Python/C++ declare globals at module scope so user functions can read/write them.
+
+- Added `AGENT_INTEGRATION.md`: the complete LLM graph-authoring contract (save-file schema, pin/connection model, execution semantics, variables/functions, generated node catalogue, pre-flight checklist, six importable examples and copy/paste prompt templates).
+- Added `nodegroid-node-reference.json`, the generated machine-readable node schema companion for AI tooling (produced from `NODE_DEFS` via `tools/export-node-reference.mjs`).
+- Added a synchronized numeric input for execution speed in `index.html` and `main.js`.
+- Added dockable, floatable, collapsible panels and workspace import/export/autosave in `src/js/panels.js`.
+- Added a safe command terminal, custom preset import/export, and advanced chart controls and `Plot Data` support across `src/js/main.js`, `src/js/presets.js`, `src/js/nodes.js`, and `src/js/runtime.js`.
+
+### Fixed
+- Plot nodes now reliably bring the Plot panel on screen while playing: `rtShowGraphPanel` in `src/js/main.js` reveals the panel when its bottom tab is buried behind another tab or the dock is collapsed (and falls back to the floating popup if the panel system is unavailable). Terminal logging no longer steals the bottom tab from a visible panel for system messages, so `✔ Done.` can no longer hide the plot that just ran (`rtLog` in `src/js/runtime.js`, `panelNeedsOpen`/`panelNeedsReveal` in `src/js/panels.js`).
+- Floating panels now use responsive drag and resize controls with persisted geometry in `src/js/panels.js`.
+- Toggling the bottom dock (View > Toggle Bottom Panel, `Ctrl+J`, or the expand/collapse arrow) now always renders a panel instead of leaving an empty bar: the external-visibility `MutationObserver` no longer treats `bottom-inactive`/`panel-collapsed` class churn as a show/hide event and re-activates the previous tab, and the toggle re-docks and shows the active (or fallback) panel when none is visible (`showBottomPanel`, `toggleBottomPanel` in `src/js/panels.js`).
+- Docked panel headers now use the styled `dock-panel-header` class instead of the unstyled `panel-dock-header` in `src/js/panels.js`.
+- The Terminal's own close button now hides `outputpanel` (it used the non-existent `output` id) in `src/js/main.js`, and View > Show Terminal re-docks the panel to the bottom dock.

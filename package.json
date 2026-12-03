@@ -1,0 +1,17 @@
+{
+  "devDependencies": {
+    "prettier": "^3.8.3"
+  },
+  "name": "002-web-game-nodegroid",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "verify": "node tools/verify.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}

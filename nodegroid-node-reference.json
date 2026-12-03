@@ -1,0 +1,3212 @@
+{
+  "format": "nodegroid-node-reference",
+  "version": 1,
+  "saveFileVersion": 2,
+  "generatedAt": "2026-12-03T00:36:09.383Z",
+  "instructions": [
+    "Return exactly one JSON object that the Nodegroid web app can import via File ▸ Open Graph….",
+    "Use only the node `type` strings listed in nodeTypes.",
+    "fromPin is a zero-based index into the source node's `out` array; toPin is a zero-based index into the target node's `in` array. Exec pins are included in those arrays.",
+    "Exec pins must connect only to exec pins. Data pins connect to the same type, to `any`, or across an implicit conversion (number/string/boolean, array<->set).",
+    "Connections that bridge different data types render as a gradient and are coerced automatically by the runtime and codegen.",
+    "For unconnected data inputs, put values in `inputDefaults` keyed by the pin name (not by index).",
+    "Literal nodes keep their value in `fields.value`.",
+    "Dynamic nodes take their pin counts from `fields`: Sequence/Switch use `fields.count`, Plot Graph uses `fields.seriesCount`.",
+    "Variable nodes must set `varId` to an id in the top-level `variables` array.",
+    "Make every node id unique, and set nextNodeId/nextVariableId/nextFunctionId above the largest id used."
+  ],
+  "pinTypes": [
+    "exec",
+    "number",
+    "string",
+    "boolean",
+    "array",
+    "object",
+    "series",
+    "any"
+  ],
+  "pinContainers": [
+    "single",
+    "array",
+    "set",
+    "map"
+  ],
+  "graphFormat": {
+    "topLevel": {
+      "version": "save-file version; currently 2",
+      "activeGraphId": "\"main\" unless you are editing a function graph",
+      "nextNodeId": "integer greater than every node id",
+      "nextVariableId": "integer greater than every variable id",
+      "nextFunctionId": "integer greater than every function id",
+      "variables": "array of { id, name, type, container, defaultValue, scope, graphId }",
+      "functions": "array of function records; use [] when there are none",
+      "mainGraph": "{ nodes: [...], connections: [...] }"
+    },
+    "variable": {
+      "id": "unique integer",
+      "name": "unique identifier used by codegen",
+      "type": "number | string | boolean | any",
+      "container": "single | array | set | map (default single)",
+      "defaultValue": "value used before the first Set; arrays are lists, sets are unique lists, maps are JSON objects",
+      "scope": "global (default) or graph for function/event-local variables",
+      "graphId": "owning graph id for scope=graph (function graph id or \"main\"); null for globals"
+    },
+    "node": {
+      "id": "unique integer within its graph",
+      "type": "one of the nodeTypes[].type strings",
+      "x": "integer canvas position",
+      "y": "integer canvas position",
+      "fields": "literal values and dynamic settings, keyed by field name",
+      "inputDefaults": "values for unconnected data pins, keyed by pin name",
+      "varId": "variable id (variable nodes only)",
+      "funcId": "function id (function nodes only)",
+      "locked": "optional boolean; blocks editing"
+    },
+    "connection": {
+      "fromNodeId": "source node id",
+      "fromPin": "zero-based index into source.out",
+      "toNodeId": "target node id",
+      "toPin": "zero-based index into target.in"
+    },
+    "rules": [
+      "Exactly one `entry` node drives each graph's exec chain.",
+      "Every exec chain must start at an exec output and end where no further exec pin is wired.",
+      "Data flows backwards from a target input pin to the source output pin; cycles in data pins are not allowed.",
+      "Do not wire output pins to output pins or input pins to input pins.",
+      "`return_` (note the trailing underscore) ends a user function; `entry` starts the main graph."
+    ]
+  },
+  "nodeTypes": [
+    {
+      "type": "entry",
+      "title": "Entry",
+      "category": "Flow",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "return_",
+      "title": "Return",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "value",
+          "type": "any",
+          "default": null
+        }
+      ],
+      "outputs": []
+    },
+    {
+      "type": "branch",
+      "title": "Branch (if)",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "condition",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "true",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "false",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "forloop",
+      "title": "For Loop",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "first",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 2,
+          "name": "last",
+          "type": "number",
+          "default": 10
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "body",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "index",
+          "type": "number"
+        },
+        {
+          "index": 2,
+          "name": "completed",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "whileloop",
+      "title": "While Loop",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "condition",
+          "type": "boolean",
+          "default": true
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "body",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "completed",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "reroute",
+      "title": "Reroute",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "any"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "any"
+        }
+      ],
+      "notes": [
+        "Optional pass-through. Its pin type is taken from the wire; avoid unless the graph really needs a joint."
+      ]
+    },
+    {
+      "type": "sequence",
+      "title": "Sequence",
+      "category": "Flow",
+      "dynamic": {
+        "field": "count",
+        "min": 2,
+        "max": 10,
+        "default": 2,
+        "effect": "Outputs one exec pin per count, named \"0\"..\"count-1\"; there are no data outputs."
+      },
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "0",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "1",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "foreach",
+      "title": "For Each",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "array",
+          "type": "array"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "body",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "item",
+          "type": "any"
+        },
+        {
+          "index": 2,
+          "name": "index",
+          "type": "number"
+        },
+        {
+          "index": 3,
+          "name": "completed",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "gate",
+      "title": "Gate",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "open",
+          "type": "boolean",
+          "default": true
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "do_once",
+      "title": "Do Once",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "switch",
+      "title": "Switch on Int",
+      "category": "Flow",
+      "dynamic": {
+        "field": "count",
+        "min": 1,
+        "max": 10,
+        "default": 3,
+        "effect": "Outputs count case exec pins named \"0\"..\"count-1\", then a \"default\" exec pin."
+      },
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "value",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "0",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "1",
+          "type": "exec"
+        },
+        {
+          "index": 2,
+          "name": "2",
+          "type": "exec"
+        },
+        {
+          "index": 3,
+          "name": "default",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "comment",
+      "title": "Comment",
+      "category": "Layout",
+      "inputs": [],
+      "outputs": [],
+      "fields": [
+        {
+          "key": "text",
+          "kind": "string",
+          "default": "Comment"
+        },
+        {
+          "key": "icon",
+          "kind": "select",
+          "default": "none",
+          "options": [
+            "none",
+            "📌",
+            "⚙",
+            "✔",
+            "⚠",
+            "★",
+            "⚡",
+            "▶",
+            "●",
+            "◆",
+            "🔧",
+            "📄",
+            "🔍"
+          ]
+        },
+        {
+          "key": "fontSize",
+          "kind": "number",
+          "default": 12,
+          "min": 8,
+          "max": 48
+        },
+        {
+          "key": "color",
+          "kind": "color",
+          "default": "#00dc82"
+        },
+        {
+          "key": "bgColor",
+          "kind": "color",
+          "default": "#00dc82"
+        },
+        {
+          "key": "bgStyle",
+          "kind": "select",
+          "default": "translucent",
+          "options": [
+            "translucent",
+            "solid",
+            "none"
+          ]
+        },
+        {
+          "key": "borderColor",
+          "kind": "color",
+          "default": "#00dc82"
+        },
+        {
+          "key": "borderStyle",
+          "kind": "select",
+          "default": "dashed",
+          "options": [
+            "dashed",
+            "solid",
+            "dotted",
+            "none"
+          ]
+        },
+        {
+          "key": "borderWidth",
+          "kind": "number",
+          "default": 1.5,
+          "min": 0,
+          "max": 8,
+          "step": 0.5
+        }
+      ],
+      "notes": [
+        "Layout-only node; it does not execute. `fields.w` and `fields.h` store its size."
+      ]
+    },
+    {
+      "type": "print",
+      "title": "Print",
+      "category": "Output",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "value",
+          "type": "any",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "log_warn",
+      "title": "Log Warning",
+      "category": "Output",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "value",
+          "type": "any",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "log_error",
+      "title": "Log Error",
+      "category": "Output",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "value",
+          "type": "any",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "clear_output",
+      "title": "Clear Output",
+      "category": "Output",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "plot_graph",
+      "title": "Plot Graph",
+      "category": "Output",
+      "dynamic": {
+        "field": "seriesCount",
+        "min": 1,
+        "max": 16,
+        "default": 3,
+        "effect": "Inputs are exec (index 0), x (index 1), then series1..seriesCount. Wire a Plot Series output to the matching series input index (series1 starts at index 2)."
+      },
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 2,
+          "name": "series1",
+          "type": "series"
+        },
+        {
+          "index": 3,
+          "name": "series2",
+          "type": "series"
+        },
+        {
+          "index": 4,
+          "name": "series3",
+          "type": "series"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "plot_series",
+      "title": "Plot Series",
+      "category": "Output",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "y",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "series",
+          "type": "series"
+        }
+      ],
+      "fields": [
+        {
+          "key": "label",
+          "kind": "string",
+          "default": "Series"
+        },
+        {
+          "key": "color",
+          "kind": "color",
+          "default": "#00dc82"
+        },
+        {
+          "key": "style",
+          "kind": "select",
+          "default": "line",
+          "options": [
+            "line",
+            "step",
+            "scatter",
+            "bar",
+            "area"
+          ]
+        },
+        {
+          "key": "lineWidth",
+          "kind": "number",
+          "default": 1.5
+        },
+        {
+          "key": "dash",
+          "kind": "select",
+          "default": "solid",
+          "options": [
+            "solid",
+            "dash",
+            "dot"
+          ]
+        },
+        {
+          "key": "marker",
+          "kind": "select",
+          "default": "circle",
+          "options": [
+            "none",
+            "circle",
+            "square",
+            "triangle"
+          ]
+        },
+        {
+          "key": "opacity",
+          "kind": "number",
+          "default": 0.8
+        },
+        {
+          "key": "axis",
+          "kind": "select",
+          "default": "left",
+          "options": [
+            "left",
+            "right"
+          ]
+        },
+        {
+          "key": "stack",
+          "kind": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "type": "plot_data",
+      "title": "Plot Data",
+      "category": "Output",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "data",
+          "type": "any",
+          "default": []
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "series",
+          "type": "series"
+        }
+      ],
+      "fields": [
+        {
+          "key": "label",
+          "kind": "string",
+          "default": "Data"
+        },
+        {
+          "key": "color",
+          "kind": "color",
+          "default": "#00dc82"
+        },
+        {
+          "key": "style",
+          "kind": "select",
+          "default": "line",
+          "options": [
+            "line",
+            "step",
+            "scatter",
+            "bar",
+            "area"
+          ]
+        },
+        {
+          "key": "lineWidth",
+          "kind": "number",
+          "default": 1.5
+        },
+        {
+          "key": "dash",
+          "kind": "select",
+          "default": "solid",
+          "options": [
+            "solid",
+            "dash",
+            "dot"
+          ]
+        },
+        {
+          "key": "opacity",
+          "kind": "number",
+          "default": 0.8
+        }
+      ]
+    },
+    {
+      "type": "time",
+      "title": "Time",
+      "category": "Input",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "seconds",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "mouse_position",
+      "title": "Mouse Position",
+      "category": "Input",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number"
+        },
+        {
+          "index": 1,
+          "name": "y",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "number_literal",
+      "title": "Number",
+      "category": "Constants",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ],
+      "fields": [
+        {
+          "key": "value",
+          "kind": "number",
+          "default": 0
+        }
+      ]
+    },
+    {
+      "type": "string_literal",
+      "title": "String",
+      "category": "Constants",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "fields": [
+        {
+          "key": "value",
+          "kind": "string",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "type": "bool_literal",
+      "title": "Boolean",
+      "category": "Constants",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ],
+      "fields": [
+        {
+          "key": "value",
+          "kind": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "type": "add",
+      "title": "Add",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "subtract",
+      "title": "Subtract",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "multiply",
+      "title": "Multiply",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "divide",
+      "title": "Divide",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "modulo",
+      "title": "Modulo",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "power",
+      "title": "Power",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "sin",
+      "title": "Sin",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "cos",
+      "title": "Cos",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "tan",
+      "title": "Tan",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "asin",
+      "title": "ASin",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "acos",
+      "title": "ACos",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "atan",
+      "title": "ATan",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "random",
+      "title": "Random",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "min",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "max",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ],
+      "fields": [
+        {
+          "key": "seed",
+          "kind": "number",
+          "default": 0
+        }
+      ]
+    },
+    {
+      "type": "negate",
+      "title": "Negate",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "sqrt",
+      "title": "Sqrt",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "abs",
+      "title": "Abs",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "floor",
+      "title": "Floor",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "ceil",
+      "title": "Ceil",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "round",
+      "title": "Round",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "sign",
+      "title": "Sign",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "exp",
+      "title": "Exp",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "ln",
+      "title": "Ln",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "log10",
+      "title": "Log10",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "deg2rad",
+      "title": "DegToRad",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "rad2deg",
+      "title": "RadToDeg",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "min",
+      "title": "Min",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "max",
+      "title": "Max",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "atan2",
+      "title": "Atan2",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "y",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "x",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "clamp",
+      "title": "Clamp",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "min",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 2,
+          "name": "max",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "lerp",
+      "title": "Lerp",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 1
+        },
+        {
+          "index": 2,
+          "name": "t",
+          "type": "number",
+          "default": 0.5
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "map_range",
+      "title": "Map Range",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "inMin",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 2,
+          "name": "inMax",
+          "type": "number",
+          "default": 1
+        },
+        {
+          "index": 3,
+          "name": "outMin",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 4,
+          "name": "outMax",
+          "type": "number",
+          "default": 100
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "random_int",
+      "title": "Random Int",
+      "category": "Math",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "min",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "max",
+          "type": "number",
+          "default": 10
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ],
+      "fields": [
+        {
+          "key": "seed",
+          "kind": "number",
+          "default": 0
+        }
+      ]
+    },
+    {
+      "type": "pi",
+      "title": "Pi",
+      "category": "Math",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "e_const",
+      "title": "E",
+      "category": "Math",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "equals",
+      "title": "Equal",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "not_equals",
+      "title": "Not Equal",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "greater",
+      "title": "Greater",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "less",
+      "title": "Less",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "greater_eq",
+      "title": "Greater or Equal",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "less_eq",
+      "title": "Less or Equal",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "and",
+      "title": "AND",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "or",
+      "title": "OR",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "not",
+      "title": "NOT",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "x",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "xor",
+      "title": "XOR",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "select",
+      "title": "Select",
+      "category": "Logic",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "condition",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "index": 1,
+          "name": "ifTrue",
+          "type": "any",
+          "default": 0
+        },
+        {
+          "index": 2,
+          "name": "ifFalse",
+          "type": "any",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "any"
+        }
+      ]
+    },
+    {
+      "type": "concat",
+      "title": "Concat",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "any",
+          "default": ""
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "any",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "to_string",
+      "title": "To String",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "any",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "string_length",
+      "title": "String Length",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "to_upper",
+      "title": "To Upper",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "to_lower",
+      "title": "To Lower",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "substring",
+      "title": "Substring",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "index": 1,
+          "name": "start",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 2,
+          "name": "end",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "split",
+      "title": "Split",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "index": 1,
+          "name": "separator",
+          "type": "string",
+          "default": ","
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "array"
+        }
+      ]
+    },
+    {
+      "type": "string_replace",
+      "title": "Replace",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "index": 1,
+          "name": "search",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "index": 2,
+          "name": "replacement",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "trim",
+      "title": "Trim",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "index_of_str",
+      "title": "Index Of",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "index": 1,
+          "name": "search",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "char_at",
+      "title": "Char At",
+      "category": "String",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "index": 1,
+          "name": "index",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "to_number",
+      "title": "To Number",
+      "category": "Convert",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "any",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "to_boolean",
+      "title": "To Boolean",
+      "category": "Convert",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "any",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "array_create",
+      "title": "Create Array",
+      "category": "Data",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ]
+    },
+    {
+      "type": "array_push",
+      "title": "Array Push",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "array",
+          "type": "array"
+        },
+        {
+          "index": 2,
+          "name": "item",
+          "type": "any"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "array_get",
+      "title": "Array Get",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        },
+        {
+          "index": 1,
+          "name": "index",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "item",
+          "type": "any"
+        }
+      ]
+    },
+    {
+      "type": "array_length",
+      "title": "Array Length",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "length",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "array_set",
+      "title": "Array Set",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "array",
+          "type": "array"
+        },
+        {
+          "index": 2,
+          "name": "index",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 3,
+          "name": "value",
+          "type": "any"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "array_pop",
+      "title": "Array Pop",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "array",
+          "type": "array"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "array_slice",
+      "title": "Array Slice",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        },
+        {
+          "index": 1,
+          "name": "start",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "index": 2,
+          "name": "end",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ]
+    },
+    {
+      "type": "array_join",
+      "title": "Array Join",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        },
+        {
+          "index": 1,
+          "name": "separator",
+          "type": "string",
+          "default": ","
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "array_contains",
+      "title": "Array Contains",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        },
+        {
+          "index": 1,
+          "name": "item",
+          "type": "any"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "array_index_of",
+      "title": "Array Index Of",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        },
+        {
+          "index": 1,
+          "name": "item",
+          "type": "any"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "array_sum",
+      "title": "Array Sum",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "array_min",
+      "title": "Array Min",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "array_max",
+      "title": "Array Max",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "array_reverse",
+      "title": "Array Reverse",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ]
+    },
+    {
+      "type": "array_sort",
+      "title": "Array Sort",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ]
+    },
+    {
+      "type": "array_concat",
+      "title": "Array Concat",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "a",
+          "type": "array"
+        },
+        {
+          "index": 1,
+          "name": "b",
+          "type": "array"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "array",
+          "type": "array"
+        }
+      ]
+    },
+    {
+      "type": "object_create",
+      "title": "Create Object",
+      "category": "Data",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "object",
+          "type": "object"
+        }
+      ]
+    },
+    {
+      "type": "object_set",
+      "title": "Object Set",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "object",
+          "type": "object"
+        },
+        {
+          "index": 2,
+          "name": "key",
+          "type": "string",
+          "default": "key"
+        },
+        {
+          "index": 3,
+          "name": "value",
+          "type": "any"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "object_get",
+      "title": "Object Get",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "object",
+          "type": "object"
+        },
+        {
+          "index": 1,
+          "name": "key",
+          "type": "string",
+          "default": "key"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "any"
+        }
+      ]
+    },
+    {
+      "type": "object_keys",
+      "title": "Object Keys",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "object",
+          "type": "object"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "keys",
+          "type": "array"
+        }
+      ]
+    },
+    {
+      "type": "object_values",
+      "title": "Object Values",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "object",
+          "type": "object"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "values",
+          "type": "array"
+        }
+      ]
+    },
+    {
+      "type": "object_has",
+      "title": "Object Has",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "object",
+          "type": "object"
+        },
+        {
+          "index": 1,
+          "name": "key",
+          "type": "string",
+          "default": "key"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "get_variable",
+      "title": "Get Variable",
+      "category": "Variables",
+      "requires": [
+        "varId"
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "any"
+        }
+      ],
+      "notes": [
+        "varId must match an id in the top-level variables array.",
+        "The value pin adopts the variable's declared type (number, string, boolean, any) and container (single, array, set, map).",
+        "A container other than single adds `container` to the pin and changes its shape/color; array and set pins convert implicitly.",
+        "An `any` variable accepts every type, so use it when a data pin is typed array, object or series.",
+        "Output index 0 is the variable value."
+      ]
+    },
+    {
+      "type": "get_variable_validated",
+      "title": "Validated Get",
+      "category": "Variables",
+      "requires": [
+        "varId"
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "any"
+        },
+        {
+          "index": 1,
+          "name": "is valid",
+          "type": "boolean"
+        }
+      ],
+      "notes": [
+        "varId must match an id in the top-level variables array.",
+        "The value pin adopts the variable's declared type (number, string, boolean, any) and container (single, array, set, map).",
+        "A container other than single adds `container` to the pin and changes its shape/color; array and set pins convert implicitly.",
+        "An `any` variable accepts every type, so use it when a data pin is typed array, object or series.",
+        "Output index 0 is the variable value; output index 1 is `is valid` (boolean)."
+      ]
+    },
+    {
+      "type": "set_variable",
+      "title": "Set Variable",
+      "category": "Variables",
+      "requires": [
+        "varId"
+      ],
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "value",
+          "type": "any",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ],
+      "notes": [
+        "varId must match an id in the top-level variables array.",
+        "The value pin adopts the variable's declared type (number, string, boolean, any) and container (single, array, set, map).",
+        "A container other than single adds `container` to the pin and changes its shape/color; array and set pins convert implicitly.",
+        "An `any` variable accepts every type, so use it when a data pin is typed array, object or series.",
+        "Input index 0 is the exec pin; input index 1 is the value. Reference the variable by id in `varId`; the node title comes from the variable name."
+      ]
+    },
+    {
+      "type": "is_valid",
+      "title": "Is Valid",
+      "category": "Validation",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "object",
+          "type": "any",
+          "default": null
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "is valid",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "title": "Function",
+      "category": "Functions",
+      "requires": [
+        "funcId"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "notes": [
+        "funcId must match a function id in the top-level functions array.",
+        "Pins are generated from that function's inputPins/outputPins, so build functions before referencing them."
+      ]
+    },
+    {
+      "type": "function_input",
+      "title": "Input",
+      "category": "Functions",
+      "requires": [
+        "funcId"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "notes": [
+        "funcId must match a function id in the top-level functions array.",
+        "Pins are generated from that function's inputPins/outputPins, so build functions before referencing them."
+      ]
+    },
+    {
+      "type": "function_output",
+      "title": "Output",
+      "category": "Functions",
+      "requires": [
+        "funcId"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "notes": [
+        "funcId must match a function id in the top-level functions array.",
+        "Pins are generated from that function's inputPins/outputPins, so build functions before referencing them."
+      ]
+    }
+  ],
+  "examples": {
+    "variables": [
+      {
+        "id": 1,
+        "name": "values",
+        "type": "any",
+        "defaultValue": null
+      }
+    ],
+    "nodes": [
+      {
+        "id": 1,
+        "type": "entry",
+        "x": 80,
+        "y": 100
+      },
+      {
+        "id": 2,
+        "type": "time",
+        "x": 80,
+        "y": 200
+      },
+      {
+        "id": 3,
+        "type": "mouse_position",
+        "x": 80,
+        "y": 280
+      },
+      {
+        "id": 4,
+        "type": "whileloop",
+        "x": 420,
+        "y": 100,
+        "inputDefaults": {
+          "condition": true
+        }
+      },
+      {
+        "id": 5,
+        "type": "sequence",
+        "x": 640,
+        "y": 100,
+        "fields": {
+          "count": 8
+        }
+      },
+      {
+        "id": 6,
+        "type": "do_once",
+        "x": 860,
+        "y": 100
+      },
+      {
+        "id": 7,
+        "type": "branch",
+        "x": 1060,
+        "y": 100,
+        "inputDefaults": {
+          "condition": false
+        }
+      },
+      {
+        "id": 8,
+        "type": "array_push",
+        "x": 1060,
+        "y": 260
+      },
+      {
+        "id": 9,
+        "type": "array_slice",
+        "x": 1260,
+        "y": 380,
+        "inputDefaults": {
+          "start": 0,
+          "end": 0
+        }
+      },
+      {
+        "id": 10,
+        "type": "array_length",
+        "x": 1460,
+        "y": 380
+      },
+      {
+        "id": 11,
+        "type": "array_sum",
+        "x": 1460,
+        "y": 460
+      },
+      {
+        "id": 12,
+        "type": "plot_series",
+        "x": 1660,
+        "y": 300,
+        "fields": {
+          "label": "Series",
+          "color": "#00dc82",
+          "style": "line"
+        },
+        "inputDefaults": {
+          "y": 0
+        }
+      },
+      {
+        "id": 13,
+        "type": "plot_graph",
+        "x": 1860,
+        "y": 200,
+        "fields": {
+          "seriesCount": 3
+        },
+        "inputDefaults": {
+          "x": 0
+        }
+      },
+      {
+        "id": 14,
+        "type": "set_variable",
+        "x": 1260,
+        "y": 100,
+        "inputDefaults": {
+          "value": 0
+        },
+        "varId": 1
+      },
+      {
+        "id": 15,
+        "type": "get_variable",
+        "x": 860,
+        "y": 380,
+        "varId": 1
+      },
+      {
+        "id": 16,
+        "type": "divide",
+        "x": 1660,
+        "y": 460,
+        "inputDefaults": {
+          "a": 0,
+          "b": 0
+        }
+      },
+      {
+        "id": 17,
+        "type": "number_literal",
+        "x": 1660,
+        "y": 540,
+        "fields": {
+          "value": 2
+        }
+      }
+    ],
+    "connections": [
+      {
+        "fromNodeId": 1,
+        "fromPin": 0,
+        "toNodeId": 4,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 4,
+        "fromPin": 0,
+        "toNodeId": 5,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 5,
+        "fromPin": 0,
+        "toNodeId": 6,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 6,
+        "fromPin": 0,
+        "toNodeId": 7,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 5,
+        "fromPin": 1,
+        "toNodeId": 14,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 2,
+        "fromPin": 0,
+        "toNodeId": 14,
+        "toPin": 1
+      },
+      {
+        "fromNodeId": 15,
+        "fromPin": 0,
+        "toNodeId": 8,
+        "toPin": 1
+      },
+      {
+        "fromNodeId": 2,
+        "fromPin": 0,
+        "toNodeId": 8,
+        "toPin": 2
+      },
+      {
+        "fromNodeId": 15,
+        "fromPin": 0,
+        "toNodeId": 9,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 2,
+        "fromPin": 0,
+        "toNodeId": 9,
+        "toPin": 1
+      },
+      {
+        "fromNodeId": 3,
+        "fromPin": 0,
+        "toNodeId": 9,
+        "toPin": 2
+      },
+      {
+        "fromNodeId": 9,
+        "fromPin": 0,
+        "toNodeId": 10,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 15,
+        "fromPin": 0,
+        "toNodeId": 11,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 11,
+        "fromPin": 0,
+        "toNodeId": 16,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 10,
+        "fromPin": 0,
+        "toNodeId": 16,
+        "toPin": 1
+      },
+      {
+        "fromNodeId": 16,
+        "fromPin": 0,
+        "toNodeId": 12,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 12,
+        "fromPin": 0,
+        "toNodeId": 13,
+        "toPin": 2
+      },
+      {
+        "fromNodeId": 2,
+        "fromPin": 0,
+        "toNodeId": 13,
+        "toPin": 1
+      },
+      {
+        "fromNodeId": 5,
+        "fromPin": 2,
+        "toNodeId": 13,
+        "toPin": 0
+      }
+    ],
+    "notes": [
+      "get_variable out[0] is typed `any` here because variable 1 is `any`; `any` connects to array pins.",
+      "array_slice unwired start/end use inputDefaults.start/inputDefaults.end. Wiring them uses toPin 1 and toPin 2.",
+      "There is no average node: wire array_sum (out 0) → divide.in[0] and array_length (out 0) → divide.in[1].",
+      "plot_series.in[0] is y; plot_series.out[0] is series. Wire it to plot_graph.in[2] for series1.",
+      "sequence.fields.count is 8 here, so its exec outputs are indices 0 through 7.",
+      "do_once runs its output chain once per Play run.",
+      "time.out[0] is seconds; mouse_position.out[0] is x and out[1] is y."
+    ]
+  },
+  "notes": [
+    "There is no `array_average` node type. Use array_sum ÷ array_length, or define a user function.",
+    "Variable types are number, string, boolean, and any; `container` adds array/set/map semantics (e.g. number+array = number[]).",
+    "Variables with scope=\"graph\" are local to that graph/function and cannot be referenced from other graphs.",
+    "Use `is_valid` to test a nullable value; it returns a boolean and never throws on null/undefined.",
+    "Sequence, Switch, and Plot Graph pin counts are driven by fields, so pin indices depend on those counts.",
+    "The titles shown in the editor are not type strings; always use the `type` value from nodeTypes."
+  ]
+}

@@ -1,0 +1,539 @@
+/* Light Theme for Nodegroid */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: #e9ebee;
+  color: #1a1d24;
+}
+
+#topbar {
+  background: rgba(255, 255, 255, 0.85);
+  border-bottom: 1px solid rgba(0, 150, 100, 0.2);
+  backdrop-filter: blur(6px);
+}
+
+.brand {
+  color: rgb(0, 150, 100);
+  text-shadow: none;
+}
+
+.brand-sub {
+  color: #555c66;
+}
+
+.menu-tab {
+  color: #333842;
+}
+.menu-tab:hover {
+  background: rgba(0, 150, 100, 0.1);
+  color: #000;
+}
+
+.menu-dropdown {
+  background: rgba(245, 248, 250, 0.95);
+  border: 1px solid rgba(0, 150, 100, 0.25);
+  border-top: none;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.15);
+}
+
+.menu-item-btn {
+  color: #333842;
+}
+.menu-item-btn:hover {
+  background: rgba(0, 150, 100, 0.1);
+  color: #000;
+}
+
+.menu-item-select {
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid #ccc;
+  color: #333842;
+}
+.menu-item-select:focus {
+  border-color: rgba(0, 150, 100, 0.8);
+}
+
+.menu-item-label {
+  color: #333842;
+}
+.menu-item-label:hover {
+  background: rgba(0, 150, 100, 0.05);
+}
+
+.menu-item-slider {
+  color: #333842;
+}
+.menu-item-slider input[type="number"] {
+  background: #fff;
+  border: 1px solid #ccc;
+  color: #000;
+}
+
+.menu-divider {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.topbar-divider {
+  background: rgba(0, 150, 100, 0.25);
+}
+
+.topbar-btn.play {
+  background: rgba(50, 160, 60, 0.2);
+  border-color: rgba(50, 160, 60, 0.4);
+  color: #1a501a;
+}
+.topbar-btn.play:hover {
+  border-color: #1a501a;
+  color: #000;
+  box-shadow: 0 0 10px rgba(50, 160, 60, 0.3);
+}
+
+.topbar-btn.stop {
+  background: rgba(180, 50, 50, 0.2);
+  border-color: rgba(180, 50, 50, 0.4);
+  color: #701a1a;
+}
+.topbar-btn.stop:hover {
+  border-color: #701a1a;
+  color: #000;
+  box-shadow: 0 0 10px rgba(180, 50, 50, 0.3);
+}
+
+.speed-label {
+  color: #555c66;
+}
+
+#speed-slider {
+  accent-color: rgb(0, 150, 100);
+}
+
+.speed-readout {
+  color: rgb(0, 150, 100);
+}
+
+#breadcrumb {
+  background: rgba(240, 242, 245, 0.7);
+  border-bottom: 1px solid rgba(0, 150, 100, 0.1);
+}
+
+.breadcrumb-item {
+  color: #555c66;
+}
+.breadcrumb-item:hover {
+  color: rgb(0, 150, 100);
+  background: rgba(0, 150, 100, 0.08);
+}
+.breadcrumb-item.active {
+  color: #000;
+}
+
+.breadcrumb-sep {
+  color: rgba(0, 150, 100, 0.3);
+}
+
+.func-row {
+  border: 1px solid #c8cde0;
+  background: rgba(255, 255, 255, 0.6);
+}
+.func-row .func-name {
+  color: #1a1d24;
+}
+.func-row .func-name:focus {
+  outline: 1px solid rgba(0, 150, 100, 0.5);
+  background: #fff;
+}
+
+#outputpanel,
+#codepanel,
+#graphpanel {
+  background: rgba(250, 252, 255, 0.94);
+  border: 1px solid rgba(0, 150, 100, 0.3);
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+}
+
+#output-log {
+  color: #2a2f3a;
+}
+
+.log-line.err {
+  color: #c02020;
+}
+
+.log-line.sys {
+  color: rgb(0, 150, 100);
+}
+
+.topbar-btn {
+  border: 1px solid #ccc;
+  color: #333842;
+  background: rgba(250, 250, 250, 0.8);
+}
+.topbar-btn:hover {
+  border-color: rgb(0, 150, 100);
+  color: rgb(0, 150, 100);
+  box-shadow: 0 0 8px rgba(0, 150, 100, 0.2);
+}
+
+.topbar-select {
+  background: rgba(250, 250, 250, 0.8);
+  color: #333842;
+  border: 1px solid #ccc;
+}
+.topbar-select:focus {
+  border-color: rgb(0, 150, 100);
+}
+
+#library,
+#inspector {
+  background: rgba(245, 248, 250, 0.94);
+  border-right: 1px solid rgba(0, 150, 100, 0.2);
+}
+#inspector {
+  border-left: 1px solid rgba(0, 150, 100, 0.2);
+}
+
+.lib-cat {
+  color: rgb(0, 150, 100);
+  border-top: 1px dashed rgba(0, 150, 100, 0.3);
+}
+
+.lib-item {
+  color: #1a1d24;
+}
+.lib-item:hover {
+  background: rgba(0, 150, 100, 0.1);
+  color: #000;
+}
+
+.inspector-section {
+  border-bottom: 1px dashed rgba(0, 150, 100, 0.3);
+}
+
+.panel-title {
+  color: rgb(0, 150, 100);
+}
+
+.panel-input {
+  border: 1px solid #ccc;
+  background: #fff;
+  color: #1a1d24;
+}
+.panel-input:focus {
+  border-color: rgb(0, 150, 100);
+}
+
+.empty-msg {
+  color: #555c66;
+}
+
+.mini-btn {
+  border: 1px solid #ccc;
+  background: rgba(250, 252, 255, 0.8);
+  color: #333842;
+}
+.mini-btn:hover {
+  border-color: rgb(0, 150, 100);
+  color: rgb(0, 150, 100);
+}
+.mini-btn.danger {
+  color: #c02020;
+  border-color: rgba(180, 50, 50, 0.4);
+}
+.mini-btn.danger:hover {
+  border-color: #c02020;
+  background: rgba(180, 50, 50, 0.1);
+}
+
+.var-row {
+  border: 1px solid #c8cde0;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.var-name-input {
+  background: #fff;
+  border: 1px solid #ccc;
+  color: #1a1d24;
+}
+.var-name-input:focus {
+  border-color: rgb(0, 150, 100);
+}
+
+.var-type-select {
+  background: #fff;
+  border: 1px solid #ccc;
+  color: #1a501a;
+}
+.var-type-select:focus {
+  border-color: rgb(0, 150, 100);
+}
+
+.var-container-select {
+  background: #fff;
+  border: 1px solid #ccc;
+  color: #1a501a;
+}
+.var-container-select:focus {
+  border-color: rgb(0, 150, 100);
+}
+
+.scope-chip {
+  border-color: #c8cde0;
+  color: #555c66;
+}
+
+.var-row-local {
+  border-left-color: rgba(0, 150, 100, 0.7);
+}
+
+.field-label {
+  color: #555c66;
+}
+
+.field-input {
+  background: #fff;
+  border: 1px solid #ccc;
+  color: #1a1d24;
+}
+.field-input:focus {
+  border-color: rgb(0, 150, 100);
+}
+.field-input:disabled {
+  color: #8893a0;
+  background: #eee;
+}
+
+.details-heading {
+  color: #000;
+}
+
+.details-subheading {
+  color: rgb(0, 150, 100);
+  border-top: 1px dashed rgba(0, 150, 100, 0.3);
+}
+
+#codepanel-header,
+#graphpanel-header {
+  border-bottom: 1px solid rgba(0, 150, 100, 0.3);
+}
+
+#code-output {
+  color: #0b2058;
+}
+
+#context-menu {
+  background: rgba(250, 252, 255, 0.97);
+  border: 1px solid rgba(0, 150, 100, 0.4);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+}
+
+.context-search {
+  border-bottom: 1px solid rgba(0, 150, 100, 0.3);
+  background: #fff;
+  color: #1a1d24;
+}
+.context-search:focus {
+  border-bottom-color: rgb(0, 150, 100);
+}
+
+.context-cat {
+  color: rgb(0, 150, 100);
+  background: rgba(0, 150, 100, 0.04);
+}
+
+.context-item {
+  color: #1a1d24;
+}
+.context-item:hover {
+  background: rgba(0, 150, 100, 0.15);
+  color: #000;
+}
+
+#hint {
+  background: rgba(240, 242, 245, 0.7);
+  border: 1px solid rgba(0, 150, 100, 0.15);
+  color: #555c66;
+}
+#hint b {
+  color: rgb(0, 150, 100);
+}
+
+#canvas {
+  background: #e9ebee;
+}
+
+/* Node specific overrides for light theme */
+.node-body {
+  background-color: #fcfcfc;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.node-title-bar {
+  /* color is set dynamically */
+}
+
+.node-text {
+  color: #1a1d24;
+}
+
+.node-border-selected {
+  stroke: rgba(255, 160, 0, 0.95);
+}
+.node-border {
+  stroke: rgba(0, 150, 100, 0.45);
+}
+.node-border-hover {
+  stroke: rgba(0, 150, 100, 0.85);
+}
+
+.pin-disconnected {
+  fill: #f0f2f5;
+}
+
+/* Click-to-open menu bar */
+.menu-tab.open {
+  background: rgba(0, 150, 100, 0.12);
+  color: #000;
+}
+.menu-item-caption {
+  color: #555c66;
+}
+
+/* Settings modal */
+.modal-overlay {
+  background: rgba(20, 25, 30, 0.45);
+}
+.settings-dialog {
+  background: #f7f9fb;
+  border-color: rgba(0, 150, 100, 0.3);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.25);
+}
+.settings-header,
+.settings-footer {
+  border-color: rgba(0, 150, 100, 0.2);
+}
+.settings-header {
+  background: #eef2f5;
+}
+.settings-title,
+.settings-section-heading h3 {
+  color: #1a1d24;
+}
+.settings-tabs {
+  border-bottom-color: rgba(0, 150, 100, 0.18);
+  background: #eef2f5;
+}
+.settings-tab {
+  color: #555c66;
+}
+.settings-tab:hover {
+  color: #000;
+}
+.settings-tab.active {
+  color: rgb(0, 150, 100);
+  border-bottom-color: rgb(0, 150, 100);
+  background: rgba(0, 150, 100, 0.07);
+}
+.settings-section-heading {
+  border-bottom-color: rgba(0, 150, 100, 0.18);
+}
+.settings-section-heading p,
+.settings-field-hint,
+.settings-footer-hint,
+.settings-info,
+.settings-shortcuts {
+  color: #555c66;
+}
+.settings-field {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+.settings-field-label {
+  color: #1a1d24;
+}
+.settings-field-control input[type="number"],
+.settings-field-control input[type="text"],
+.settings-field-control select {
+  background: #fff;
+  border-color: #c6ccd3;
+  color: #1a1d24;
+}
+.settings-field-control input[type="range"],
+.settings-field-control input[type="checkbox"] {
+  accent-color: rgb(0, 150, 100);
+}
+.settings-range-readout {
+  color: rgb(0, 150, 100);
+}
+.settings-colormap-item {
+  color: #1a1d24;
+}
+.settings-action-group {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+.settings-action-group > .settings-field-label {
+  color: rgb(0, 150, 100);
+}
+.settings-shortcuts b {
+  color: #1a1d24;
+}
+.settings-footer {
+  background: #eef2f5;
+}
+
+/* Toast */
+#toast {
+  background: #ffffff;
+  color: #1a1d24;
+  border-color: rgba(0, 150, 100, 0.5);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.15);
+}
+
+/* --- Analysis panels (light theme) --- */
+.analysis-panel {
+  background: rgba(255, 255, 255, 0.97);
+  border-color: rgba(0, 120, 160, 0.35);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+}
+#equation-render { color: #1a1d24; }
+#equation-source {
+  color: #1a1d24;
+  border-top-color: rgba(0, 0, 0, 0.1);
+}
+#formula-input-row { border-top-color: rgba(0, 0, 0, 0.1); }
+#tracebar {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(0, 120, 160, 0.35);
+}
+#trace-label { color: #0a6c88; }
+#trace-watch-info { color: #1a1d24; }
+.trace-table th { background: #eef4f8; color: #0a6c88; }
+.trace-table th,
+.trace-table td { border-bottom-color: rgba(0, 0, 0, 0.08); }
+#complexity-canvas { background: rgba(0, 0, 0, 0.05); }
+.test-result-row { border-bottom-color: rgba(0, 0, 0, 0.08); }
+
+.speed-number {
+  color: #333842;
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(0, 150, 100, 0.35);
+}
+.dock-side,
+.dock-bottom,
+.dock-panel {
+  background: rgba(245, 248, 250, 0.97);
+  border-color: rgba(0, 150, 100, 0.25);
+}
+.dock-bottom-bar,
+.dock-panel-header {
+  background: rgba(238, 244, 248, 0.98);
+  border-color: rgba(0, 150, 100, 0.2);
+}
+.dock-tab { color: #59636f; }
+.dock-tab:hover,
+.dock-tab.active { color: rgb(0, 130, 90); background: rgba(0, 150, 100, 0.08); }
+#terminal-input { color: #1a1d24; }
+#terminal-input-row { border-top-color: rgba(0, 150, 100, 0.25); }
+

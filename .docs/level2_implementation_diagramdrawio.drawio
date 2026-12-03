@@ -1,0 +1,100 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.6.6 Chrome/144.0.7559.236 Electron/40.8.4 Safari/537.36" version="29.6.6" pages="3">
+  <diagram name="Research" id="WljWNdSYjoZbWddk0aSh">
+    <mxGraphModel dx="1872" dy="881" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="kNhTf7-PEgRHS_Y_0MVj-1" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="&lt;h1&gt;Mini RTS Rersearch Tree&lt;/h1&gt;" vertex="1">
+          <mxGeometry height="30" width="390" x="340" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="kNhTf7-PEgRHS_Y_0MVj-2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="60" width="120" x="370" y="420" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="ZLAoyDArMi4ZJlHRl9ox" name="Construction">
+    <mxGraphModel dx="2722" dy="881" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="_pSRvKAJM8CSo1CFZaDs-1" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="&lt;h1&gt;Mini RTS Construction Flow-Chart&lt;/h1&gt;" vertex="1">
+          <mxGeometry height="30" width="570" x="30" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="_pSRvKAJM8CSo1CFZaDs-5" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="_pSRvKAJM8CSo1CFZaDs-4">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-10" y="395" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="_pSRvKAJM8CSo1CFZaDs-3" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;" value="" vertex="1">
+          <mxGeometry height="60" width="120" x="570" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="_pSRvKAJM8CSo1CFZaDs-4" parent="1" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" value="Barracks" vertex="1">
+          <mxGeometry height="30" width="100" x="190" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="_pSRvKAJM8CSo1CFZaDs-7" parent="1" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" value="Factory" vertex="1">
+          <mxGeometry height="30" width="100" x="190" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="_pSRvKAJM8CSo1CFZaDs-9" parent="1" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" value="Hangar" vertex="1">
+          <mxGeometry height="30" width="100" x="190" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="_pSRvKAJM8CSo1CFZaDs-10" parent="1" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" value="Airstrip" vertex="1">
+          <mxGeometry height="30" width="100" x="190" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="_pSRvKAJM8CSo1CFZaDs-17" parent="1" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" value="Command Center" vertex="1">
+          <mxGeometry height="30" width="100" x="190" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="xSLm1VdyWmKW5k76ztwb-1" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Text" vertex="1">
+          <mxGeometry height="30" width="60" x="-330" y="290" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="9VmkesOYnDS76pERnu_r" name="Unit-Specialization">
+    <mxGraphModel dx="1872" dy="881" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#009999;strokeWidth=2;fontColor=#00CCCC;" value="Worker" vertex="1">
+          <mxGeometry height="30" width="70" x="370" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#009999;strokeWidth=2;fontColor=#00CCCC;" value="Engineer" vertex="1">
+          <mxGeometry height="30" width="70" x="370" y="690" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Architect" vertex="1">
+          <mxGeometry height="30" width="70" x="380" y="830" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#009999;strokeWidth=2;fontColor=#00CCCC;" value="Technitian" vertex="1">
+          <mxGeometry height="30" width="70" x="380" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Physisits" vertex="1">
+          <mxGeometry height="30" width="70" x="520" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Chemical Engineer" vertex="1">
+          <mxGeometry height="30" width="70" x="630" y="670" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Structural Engineer" vertex="1">
+          <mxGeometry height="30" width="70" x="800" y="670" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontColor=#FF0000;strokeWidth=2;strokeColor=#CC0000;" value="Soldier" vertex="1">
+          <mxGeometry height="30" width="70" x="110" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-9" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontColor=#FF0000;strokeWidth=2;strokeColor=#CC0000;" value="Marine" vertex="1">
+          <mxGeometry height="30" width="70" x="250" y="450" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontColor=#FF0000;strokeWidth=2;strokeColor=#CC0000;" value="Agent" vertex="1">
+          <mxGeometry height="30" width="70" x="250" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontColor=#FF0000;strokeWidth=2;strokeColor=#CC0000;" value="Scout" vertex="1">
+          <mxGeometry height="30" width="70" x="200" y="600" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fontColor=#FF0000;strokeWidth=2;strokeColor=#CC0000;" value="Grunt" vertex="1">
+          <mxGeometry height="30" width="70" x="110" y="510" as="geometry" />
+        </mxCell>
+        <mxCell id="gF3Vg2CKcmLyHdrGdRBp-13" parent="1" style="swimlane;whiteSpace=wrap;html=1;" value="Tier 1" vertex="1">
+          <mxGeometry height="200" width="200" x="330" y="350" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

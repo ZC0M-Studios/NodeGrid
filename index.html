@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nodegroid — Visual Algorithm Editor</title>
+    <link id="theme-base" rel="stylesheet" href="./src/css/style-base.css" />
+    <link
+      id="theme-light"
+      rel="stylesheet"
+      href="./src/css/style-light.css"
+      disabled
+    />
+  </head>
+  <body>
+    <div id="topbar">
+      <div class="brand">NODEGROID</div>
+      <div class="app-menu" id="app-menu">
+        <div class="menu-tab" data-menu="file">
+          <span class="menu-label">File</span>
+          <div class="menu-dropdown">
+            <button class="menu-item-btn" data-cmd="new">New Graph</button>
+            <button class="menu-item-btn" id="btn-load">
+              Open Graph…
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="save">
+              Save (browser)
+            </button>
+            <button class="menu-item-btn" id="btn-save">Save As… (JSON)</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="export-graph">
+              Export Graph JSON
+            </button>
+            <button class="menu-item-btn" data-cmd="import-graph">
+              Import Graph JSON…
+            </button>
+            <div class="menu-divider"></div>
+            <div class="menu-item-caption">Load Preset</div>
+            <select
+              id="preset-select"
+              class="menu-item-select"
+              title="Load an example preset"
+            >
+              <option value="">Load Preset…</option>
+            </select>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="preset-save">Save Current as Preset…</button>
+            <button class="menu-item-btn" data-cmd="preset-load-file">Load Preset from File…</button>
+            <button class="menu-item-btn" data-cmd="preset-rename">Rename Selected Custom Preset…</button>
+            <button class="menu-item-btn" data-cmd="preset-delete">Delete Selected Custom Preset</button>
+            <button class="menu-item-btn" data-cmd="preset-export">Export Custom Presets…</button>
+            <button class="menu-item-btn" data-cmd="preset-import">Import Custom Presets…</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="workspace-save">Save Workspace As…</button>
+            <button class="menu-item-btn" data-cmd="workspace-load">Load Workspace…</button>
+            <button class="menu-item-btn" data-cmd="workspace-reset">Reset Workspace Layout</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="settings">
+              Settings…
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-tab" data-menu="edit">
+          <span class="menu-label">Edit</span>
+          <div class="menu-dropdown">
+            <button class="menu-item-btn" id="btn-undo">Undo (Ctrl+Z)</button>
+            <button class="menu-item-btn" id="btn-redo">Redo (Ctrl+Y)</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="cut">Cut (Ctrl+X)</button>
+            <button class="menu-item-btn" data-cmd="copy">Copy (Ctrl+C)</button>
+            <button class="menu-item-btn" data-cmd="paste">
+              Paste (Ctrl+V)
+            </button>
+            <button class="menu-item-btn" data-cmd="duplicate">
+              Duplicate (Ctrl+D)
+            </button>
+            <button class="menu-item-btn" data-cmd="delete">
+              Delete (Del)
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="select-all">
+              Select All (Ctrl+A)
+            </button>
+            <button class="menu-item-btn" data-cmd="toggle-lock">
+              Lock / Unlock Selection (Alt+L)
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" id="btn-clear">
+              Clear All Nodes…
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-tab" data-menu="view">
+          <span class="menu-label">View</span>
+          <div class="menu-dropdown">
+            <button class="menu-item-btn" id="btn-fit">Fit to View (F)</button>
+            <button class="menu-item-btn" id="btn-reset-view">
+              Reset Zoom/Pan (Ctrl+0)
+            </button>
+            <button class="menu-item-btn" data-cmd="zoom-in">
+              Zoom In
+            </button>
+            <button class="menu-item-btn" data-cmd="zoom-out">
+              Zoom Out
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="toggle-minimap">
+              Toggle Minimap
+            </button>
+            <button class="menu-item-btn" data-cmd="toggle-grid">
+              Toggle Canvas Grid
+            </button>
+            <button class="menu-item-btn" data-cmd="toggle-hints">
+              Toggle Shortcut Hints
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="toggle-library">
+              Show / Hide Node Library
+            </button>
+            <button class="menu-item-btn" data-cmd="toggle-inspector">
+              Show / Hide Inspector
+            </button>
+            <button class="menu-item-btn" data-cmd="panel-variables">Show / Hide Variables</button>
+            <button class="menu-item-btn" data-cmd="panel-local-variables">Show / Hide Local Variables</button>
+            <button class="menu-item-btn" data-cmd="panel-functions">Show / Hide Functions</button>
+            <button class="menu-item-btn" data-cmd="panel-selected">Show / Hide Selected Node</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="toggle-bottom">
+              Toggle Bottom Panel (Ctrl+J)
+            </button>
+            <button class="menu-item-btn" data-cmd="toggle-code">
+              Show / Hide Generated Code
+            </button>
+            <button class="menu-item-btn" data-cmd="show-output">
+              Show Terminal
+            </button>
+            <button class="menu-item-btn" data-cmd="show-plot">
+              Show Plot Panel
+            </button>
+            <button class="menu-item-btn" data-cmd="panel-equation">Show / Hide Equation</button>
+            <button class="menu-item-btn" data-cmd="panel-complexity">Show / Hide Complexity</button>
+            <button class="menu-item-btn" data-cmd="panel-tests">Show / Hide Tests</button>
+            <button class="menu-item-btn" data-cmd="panel-trace-table">Show / Hide Trace Table</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="toggle-heatmap">
+              Toggle Profiling Heatmap
+            </button>
+            <button class="menu-item-btn" data-cmd="show-trace-table">
+              Show Trace Table
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-tab" data-menu="graph">
+          <span class="menu-label">Graph</span>
+          <div class="menu-dropdown">
+            <button class="menu-item-btn" data-cmd="group">
+              Group Selection (Comment Box)
+            </button>
+            <button class="menu-item-btn" data-cmd="ungroup">
+              Ungroup Selected Comment Boxes
+            </button>
+            <button class="menu-item-btn" data-cmd="collapse">
+              Collapse to Function
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="show-equation">
+              Show Equation (Ctrl+Shift+E)
+            </button>
+            <div class="menu-divider"></div>
+            <div class="menu-item-caption">Align</div>
+            <button class="menu-item-btn" data-cmd="align-left">
+              Align Left (Alt+←)
+            </button>
+            <button class="menu-item-btn" data-cmd="align-center-h">
+              Center Horizontally (Alt+H)
+            </button>
+            <button class="menu-item-btn" data-cmd="align-right">
+              Align Right (Alt+→)
+            </button>
+            <button class="menu-item-btn" data-cmd="align-top">
+              Align Top (Alt+↑)
+            </button>
+            <button class="menu-item-btn" data-cmd="align-center-v">
+              Center Vertically (Alt+V)
+            </button>
+            <button class="menu-item-btn" data-cmd="align-bottom">
+              Align Bottom (Alt+↓)
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="distribute-h">
+              Distribute Horizontally (Alt+Shift+H)
+            </button>
+            <button class="menu-item-btn" data-cmd="distribute-v">
+              Distribute Vertically (Alt+Shift+V)
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="auto-arrange">
+              Auto Arrange (Ctrl+Shift+L)
+            </button>
+            <button class="menu-item-btn" data-cmd="toggle-snap">
+              Toggle Snap to Grid (Alt+G)
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-tab" data-menu="run">
+          <span class="menu-label">Run</span>
+          <div class="menu-dropdown">
+            <button class="menu-item-btn" data-cmd="play">Play</button>
+            <button class="menu-item-btn" data-cmd="stop">Stop</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="step-over">
+              Step Over (F10)
+            </button>
+            <button class="menu-item-btn" data-cmd="step-into">
+              Step Into (F11)
+            </button>
+            <button class="menu-item-btn" data-cmd="continue">
+              Continue (F5)
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="complexity-scan">
+              Complexity Scan…
+            </button>
+            <button class="menu-item-btn" data-cmd="run-tests">
+              Run All Tests (Ctrl+Shift+T)
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" id="btn-generate">
+              Generate Code
+            </button>
+            <select
+              id="lang-select"
+              class="menu-item-select"
+              title="Export language"
+            >
+              <option value="javascript">JavaScript</option>
+            </select>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="clear-output">
+              Clear Output
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-tab" data-menu="help">
+          <span class="menu-label">Help</span>
+          <div class="menu-dropdown">
+            <button class="menu-item-btn" id="btn-help">Show Controls</button>
+            <button class="menu-item-btn" data-cmd="shortcuts">
+              Keyboard Shortcuts
+            </button>
+            <button class="menu-item-btn" data-cmd="settings">Settings…</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="export-node-reference">
+              Export Node Reference (JSON)…
+            </button>
+            <button
+              class="menu-item-btn"
+              data-cmd="export-node-reference-md"
+            >
+              Export Node Reference (Markdown)…
+            </button>
+            <div class="menu-divider"></div>
+            <button class="menu-item-btn" data-cmd="about">About</button>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-spacer"></div>
+      <div class="topbar-actions">
+        <button class="topbar-btn" id="btn-theme" title="Toggle theme">
+          🌓
+        </button>
+        <span class="topbar-divider"></span>
+        <label class="speed-wrap" title="Animation step delay (ms)">
+          <span class="speed-label">speed</span>
+          <input id="speed-slider" type="range" min="0" max="800" value="200" />
+          <input
+            id="speed-number"
+            class="speed-number"
+            type="number"
+            min="0"
+            max="800"
+            step="1"
+            value="200"
+            title="Animation step delay (ms)"
+          />
+          <span class="speed-readout" id="speed-readout">200ms</span>
+        </label>
+        <span class="topbar-divider"></span>
+        <button class="topbar-btn play" id="btn-play" title="Play graph">
+          ▶ Play
+        </button>
+        <button class="topbar-btn stop hidden" id="btn-stop" title="Stop">
+          ■ Stop
+        </button>
+      </div>
+    </div>
+
+    <div id="breadcrumb"></div>
+
+    <aside id="library">
+      <div class="panel-title">Node Library</div>
+      <input
+        type="text"
+        id="library-search"
+        class="panel-input"
+        placeholder="Search nodes…"
+      />
+      <div id="library-list"></div>
+    </aside>
+
+    <aside id="inspector">
+      <section class="inspector-section">
+        <div class="panel-title-row">
+          <span class="panel-title">Variables</span>
+          <button class="mini-btn" id="variable-add" title="Add variable">
+            +
+          </button>
+        </div>
+        <div id="variable-list"></div>
+      </section>
+      <section class="inspector-section">
+        <div class="panel-title-row">
+          <span class="panel-title">Local Variables</span>
+          <button
+            class="mini-btn"
+            id="variable-add-local"
+            title="Add a variable scoped to this graph"
+          >
+            +
+          </button>
+        </div>
+        <div id="local-variable-list"></div>
+      </section>
+      <section class="inspector-section">
+        <div class="panel-title-row">
+          <span class="panel-title">Functions</span>
+          <button
+            class="mini-btn"
+            id="btn-collapse"
+            title="Collapse selected nodes into a function"
+            disabled
+          >
+            Collapse
+          </button>
+        </div>
+        <div id="function-list"></div>
+      </section>
+      <section class="inspector-section">
+        <div class="panel-title">Selected</div>
+        <div id="node-details">
+          <div class="empty-msg">Nothing selected.</div>
+        </div>
+      </section>
+    </aside>
+
+    <div id="codepanel" class="hidden">
+      <div class="codepanel-header">
+        <span class="panel-title">Generated Code</span>
+        <div class="codepanel-actions">
+          <button class="mini-btn" id="btn-copy">Copy</button>
+          <button class="mini-btn" id="btn-close-code">×</button>
+        </div>
+      </div>
+      <pre id="code-output"></pre>
+    </div>
+
+    <div id="outputpanel" class="hidden">
+      <div class="codepanel-header">
+        <span class="panel-title">Terminal</span>
+        <div class="codepanel-actions">
+          <button class="mini-btn" id="btn-clear-output">Clear</button>
+          <button class="mini-btn" id="btn-close-output">×</button>
+        </div>
+      </div>
+      <pre id="output-log"></pre>
+      <div id="terminal-input-row">
+        <span>›</span>
+        <input id="terminal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type help for commands" />
+      </div>
+    </div>
+
+    <div
+      id="graphpanel"
+      class="hidden"
+      style="
+        position: absolute;
+        top: 100px;
+        left: 300px;
+        width: 400px;
+        height: 300px;
+        z-index: 19;
+        background: rgba(12, 16, 22, 0.94);
+        border: 1px solid rgba(0, 200, 255, 0.3);
+        border-radius: 6px;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+        resize: both;
+        overflow: hidden;
+      "
+    >
+      <div class="codepanel-header" id="graphpanel-header" style="cursor: move">
+        <span class="panel-title">Graph (Drag)</span>
+        <div class="codepanel-actions">
+          <button class="mini-btn" id="btn-export-graph-png" title="Export chart as PNG">PNG</button>
+          <button class="mini-btn" id="btn-export-graph-csv" title="Export chart data as CSV">CSV</button>
+          <button class="mini-btn" id="btn-reset-graph-view" title="Reset zoom and pan">Reset</button>
+          <button class="mini-btn" id="btn-clear-graph" title="Clear">
+            Clear
+          </button>
+          <button class="mini-btn" id="btn-close-graph" title="Close">×</button>
+        </div>
+      </div>
+      <div style="flex: 1; position: relative">
+        <canvas
+          id="graph-canvas"
+          style="width: 100%; height: 100%; display: block"
+        ></canvas>
+      </div>
+    </div>
+
+    <div id="equationpanel" class="hidden analysis-panel">
+      <div class="codepanel-header" id="equationpanel-header" style="cursor: move">
+        <span class="panel-title">Equation</span>
+        <div class="codepanel-actions">
+          <button class="mini-btn" data-eqfmt="mathml" title="Render notation">Math</button>
+          <button class="mini-btn" data-eqfmt="latex">LaTeX</button>
+          <button class="mini-btn" data-eqfmt="text">Text</button>
+          <button class="mini-btn" id="btn-eq-copy">Copy</button>
+          <button class="mini-btn" id="btn-eq-export">Export</button>
+          <button class="mini-btn" id="btn-close-equation">×</button>
+        </div>
+      </div>
+      <div id="equation-render" class="math-notation"></div>
+      <textarea id="equation-source" spellcheck="false" class="hidden"></textarea>
+      <div id="formula-input-row">
+        <input
+          id="formula-input"
+          type="text"
+          class="panel-input"
+          spellcheck="false"
+          placeholder="Formula → nodes:  (x^2 + 3x) / (x - 1)"
+        />
+        <button class="mini-btn" id="btn-formula-insert">Insert</button>
+        <span id="formula-error"></span>
+      </div>
+    </div>
+
+    <div id="tracebar" class="hidden">
+      <button class="mini-btn" id="btn-trace-first" title="First step">⏮</button>
+      <button class="mini-btn" id="btn-trace-prev" title="Previous step">◀</button>
+      <button class="mini-btn" id="btn-trace-play" title="Toggle replay">▶</button>
+      <button class="mini-btn" id="btn-trace-next" title="Next step">▶|</button>
+      <button class="mini-btn" id="btn-trace-last" title="Last step">⏭</button>
+      <input id="trace-range" type="range" min="0" max="0" value="0" />
+      <span id="trace-label">step 0 / 0</span>
+      <button class="mini-btn" id="btn-trace-table">Trace Table</button>
+      <button class="mini-btn" id="btn-close-trace">×</button>
+    </div>
+
+    <div id="tracetable-panel" class="hidden analysis-panel">
+      <div class="codepanel-header" id="tracetable-header" style="cursor: move">
+        <span class="panel-title">Trace Table</span>
+        <div class="codepanel-actions">
+          <label class="mini-note"
+            ><input type="checkbox" id="trace-only-changes" /> changes only</label
+          >
+          <button class="mini-btn" id="btn-trace-csv">CSV</button>
+          <button class="mini-btn" id="btn-trace-md">Markdown</button>
+          <button class="mini-btn" id="btn-close-tracetable">×</button>
+        </div>
+      </div>
+      <div id="trace-table-wrap"></div>
+    </div>
+
+    <div id="complexitypanel" class="hidden analysis-panel">
+      <div class="codepanel-header" id="complexity-header" style="cursor: move">
+        <span class="panel-title">Complexity Scan</span>
+        <div class="codepanel-actions">
+          <button class="mini-btn" id="btn-complexity-run">Run scan</button>
+          <button class="mini-btn" id="btn-close-complexity">×</button>
+        </div>
+      </div>
+      <div class="analysis-body">
+        <div class="field-row">
+          <span class="field-label">Size variable</span>
+          <select id="complexity-variable" class="field-input"></select>
+        </div>
+        <div id="complexity-result" class="empty-msg">
+          Choose a variable used as the input size, then Run scan.
+        </div>
+        <canvas id="complexity-canvas"></canvas>
+      </div>
+    </div>
+
+    <div id="testpanel" class="hidden analysis-panel">
+      <div class="codepanel-header" id="testpanel-header" style="cursor: move">
+        <span class="panel-title">Tests</span>
+        <div class="codepanel-actions">
+          <button class="mini-btn" id="btn-tests-run-all">Run All</button>
+          <button class="mini-btn" id="btn-close-tests">×</button>
+        </div>
+      </div>
+      <div id="test-results"></div>
+    </div>
+
+    <div id="context-menu" class="hidden"></div>
+
+    <div id="hint">
+      <span
+        ><b>Drag empty</b> box-select | <b>Shift+drag</b> add to selection |
+        <b>RMB / MMB / Space+drag</b> pan | <b>Wheel</b> zoom |
+        <b>Drag pin</b> connect | <b>Ctrl+C/V/D</b> copy/paste/dup |
+        <b>Alt+G</b> snap | <b>Alt+L</b> lock | <b>F</b> fit |
+        <b>Del</b> delete</span
+      >
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script src="src/js/util.js"></script>
+    <script src="src/js/settings.js"></script>
+    <script src="src/js/variables.js"></script>
+    <script src="src/js/nodes.js"></script>
+    <script src="src/js/functions.js"></script>
+    <script src="src/js/codegen-targets.js"></script>
+    <script src="src/js/codegen.js"></script>
+    <script src="src/js/mathnotation.js"></script>
+    <script src="src/js/formula-parser.js"></script>
+    <script src="src/js/equation-studio.js"></script>
+    <script src="src/js/trace.js"></script>
+    <script src="src/js/complexity.js"></script>
+    <script src="src/js/runtime.js"></script>
+    <script src="src/js/tests.js"></script>
+    <script src="src/js/persist.js"></script>
+    <script src="src/js/node-reference.js"></script>
+    <script src="src/js/presets.js"></script>
+    <script src="src/js/panels.js"></script>
+    <script src="src/js/main.js"></script>
+  </body>
+</html>
