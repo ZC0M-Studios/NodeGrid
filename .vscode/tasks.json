@@ -1,0 +1,94 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Workspace: Status",
+      "type": "shell",
+      "command": "node tools/workspace.mjs status",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Map (index anchors)",
+      "type": "shell",
+      "command": "node tools/workspace.mjs map",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Map Check",
+      "type": "shell",
+      "command": "node tools/workspace.mjs map --check",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Docs Sync",
+      "type": "shell",
+      "command": "node tools/workspace.mjs docs sync",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Docs Check",
+      "type": "shell",
+      "command": "node tools/workspace.mjs docs check",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Symbol Index",
+      "type": "shell",
+      "command": "node tools/workspace.mjs index",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Doctor",
+      "type": "shell",
+      "command": "node tools/workspace.mjs doctor",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Check",
+      "type": "shell",
+      "command": "node tools/workspace.mjs check",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Snapshot",
+      "type": "shell",
+      "command": "node tools/workspace.mjs snapshot",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Verify",
+      "type": "shell",
+      "command": "node tools/verify.mjs",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Watch",
+      "type": "shell",
+      "command": "node tools/workspace.mjs watch",
+      "problemMatcher": []
+    },
+    {
+      "label": "Workspace: Changelog Entry",
+      "type": "shell",
+      "command": "node tools/workspace.mjs changelog add",
+      "args": ["${input:changelogCategory}", "${input:changelogMessage}"],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "changelogCategory",
+      "type": "pickString",
+      "description": "Changelog category",
+      "options": ["Added", "Changed", "Fixed", "Removed", "Security"],
+      "default": "Changed"
+    },
+    {
+      "id": "changelogMessage",
+      "type": "promptString",
+      "description": "Changelog entry (what changed and why)"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+// @anchor(arch) #14 e31e5174-b5b4-4e43-b2b2-f62946e4ad51 | Editor persistence | Versioned graph and editor-state export/import.
 // ============================================================
 // PERSISTENCE — export/import the entire editor state as JSON.
 // Schema is `{ version: 1, ... }`. The file is human-readable.

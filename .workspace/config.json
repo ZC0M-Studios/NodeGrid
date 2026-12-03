@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "project": {
+    "name": "Nodegroid",
+    "description": "Browser-based visual algorithm editor with a dependency-free agentic development workspace."
+  },
+  "paths": {
+    "codemap": "CODEMAP.md",
+    "manifest": ".workspace/anchors.json",
+    "docsState": ".workspace/docs.json",
+    "symbols": ".workspace/symbols.json",
+    "history": ".workspace/history",
+    "tmp": ".workspace/tmp",
+    "templates": ".workspace/templates",
+    "docsDir": "docs",
+    "docsHub": "docs/README.md",
+    "statusDoc": "docs/STATUS.md",
+    "symbolIndexDoc": "docs/SYMBOL_INDEX.md",
+    "readme": "README.md",
+    "changelog": "CHANGELOG.md",
+    "indexHtml": "index.html"
+  },
+  "scan": {
+    "include": [
+      "index.html",
+      "*.md",
+      "src/**/*.js",
+      "src/**/*.scss",
+      "src/**/*.css",
+      "tools/**/*.mjs",
+      "docs/**/*.md",
+      ".github/**/*.md"
+    ],
+    "exclude": [
+      "node_modules/**",
+      ".git/**",
+      ".remember/**",
+      ".docs/**",
+      ".workspace/history/**",
+      ".workspace/tmp/**",
+      "data/**",
+      "files.zip",
+      "package-lock.json",
+      "src/css/*.css.map",
+      "nodegroid-node-reference.*",
+      "CODEMAP.md",
+      "docs/STATUS.md",
+      "docs/SYMBOL_INDEX.md",
+      "docs/README.md"
+    ],
+    "maxFileBytes": 2097152
+  },
+  "anchors": {
+    "marker": "@anchor",
+    "defaultKind": "note",
+    "kinds": {
+      "arch": {
+        "label": "Architecture",
+        "description": "Ownership and design of a module or subsystem."
+      },
+      "api": {
+        "label": "API",
+        "description": "Public or cross-module contract."
+      },
+      "todo": {
+        "label": "Todo",
+        "description": "Planned work that is not yet done."
+      },
+      "fixme": {
+        "label": "Fixme",
+        "description": "Known defect or fragile behavior."
+      },
+      "risk": {
+        "label": "Risk",
+        "description": "Regression or maintenance hazard."
+      },
+      "perf": {
+        "label": "Performance",
+        "description": "Hot path or performance-sensitive code."
+      },
+      "test": {
+        "label": "Test",
+        "description": "Verification requirement or fixture."
+      },
+      "doc": {
+        "label": "Documentation",
+        "description": "Documentation that must stay in sync."
+      },
+      "idea": {
+        "label": "Idea",
+        "description": "Deferred design idea."
+      },
+      "ref": {
+        "label": "Reference",
+        "description": "External or internal reference material."
+      },
+      "note": {
+        "label": "Note",
+        "description": "General implementation note."
+      }
+    }
+  },
+  "codemap": {
+    "groupBy": "file",
+    "includeKindViews": true,
+    "includeOpenItems": true,
+    "includeTombstones": true
+  },
+  "docs": {
+    "requiredHeadings": {
+      "README.md": ["# Nodegroid", "## Quick start", "## Project structure"],
+      "WORKSPACE.md": ["# Nodegroid Workspace Framework", "## Commands", "## Anchor Contract"],
+      "AGENTS.md": ["# Agent Contract"]
+    },
+    "blocks": ["stats", "tree", "scripts", "anchors"],
+    "staleDays": 90,
+    "hub": [
+      {
+        "path": "WORKSPACE.md",
+        "title": "Workspace Framework",
+        "description": "Commands, anchor contract, generated files and daily workflow."
+      },
+      {
+        "path": "AGENTS.md",
+        "title": "Agent Contract",
+        "description": "Rules and definition of done for coding agents."
+      },
+      {
+        "path": "CLAUDE.md",
+        "title": "Architecture Notes",
+        "description": "In-depth architecture, node wiring rules and feature inventory."
+      },
+      {
+        "path": "README.md",
+        "title": "Project Overview",
+        "description": "Highlights, quick start, tech stack and project structure."
+      },
+      {
+        "path": "GETTING_STARTED.md",
+        "title": "User Guide",
+        "description": "Step-by-step editor walkthrough, controls and analysis tools."
+      },
+      {
+        "path": "AGENT_INTEGRATION.md",
+        "title": "LLM Graph Authoring",
+        "description": "Graph file contract and prompt templates for AI authoring."
+      },
+      {
+        "path": "CODEMAP.md",
+        "title": "Code Map",
+        "description": "Generated index of every comment anchor."
+      },
+      {
+        "path": "CHANGELOG.md",
+        "title": "Changelog",
+        "description": "Reverse-chronological change history."
+      }
+    ]
+  },
+  "symbols": {
+    "include": ["src/js/**/*.js", "tools/**/*.mjs"],
+    "exclude": ["tools/workspace.selftest.mjs"]
+  },
+  "checks": {
+    "nodeMinMajor": 20,
+    "scriptOrder": [
+      "src/js/util.js",
+      "src/js/settings.js",
+      "src/js/variables.js",
+      "src/js/nodes.js",
+      "src/js/functions.js",
+      "src/js/codegen-targets.js",
+      "src/js/codegen.js",
+      "src/js/mathnotation.js",
+      "src/js/formula-parser.js",
+      "src/js/equation-studio.js",
+      "src/js/trace.js",
+      "src/js/complexity.js",
+      "src/js/runtime.js",
+      "src/js/tests.js",
+      "src/js/persist.js",
+      "src/js/node-reference.js",
+      "src/js/presets.js",
+      "src/js/panels.js",
+      "src/js/main.js"
+    ],
+    "styleSource": "src/css/style-base.scss",
+    "styleCss": "src/css/style-base.css",
+    "styleMap": "src/css/style-base.css.map",
+    "verifyScript": "tools/verify.mjs",
+    "nodeReferenceExporter": "tools/export-node-reference.mjs",
+    "nodeReferenceFiles": [
+      "nodegroid-node-reference.json",
+      "nodegroid-node-reference.md"
+    ]
+  }
+}

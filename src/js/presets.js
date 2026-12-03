@@ -1,3 +1,4 @@
+// @anchor(arch) #15 6ea44f19-306b-47a1-b71a-c2b23d72c9cb | Graph presets | Built-in and browser-stored custom graph presets.
 // ============================================================
 // PRESETS — example graphs the user can load to learn from.
 // Each preset returns a save-file object identical to what

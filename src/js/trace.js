@@ -1,3 +1,4 @@
+// @anchor(arch) #19 9e649a10-0d72-45c0-9382-3861939f7ca5 | Trace recorder & replay | Records steps, timeline scrubbing, breakpoints and trace-table export.
 // ============================================================
 // TRACE — record every executed node, replay it, and show a trace table.
 //

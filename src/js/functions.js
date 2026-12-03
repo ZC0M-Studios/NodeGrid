@@ -1,3 +1,4 @@
+// @anchor(arch) #8 dc7ecd37-0400-43ad-af9b-73a8a6cda2c7 | User-defined functions | FunctionRec, collapse-to-function and graph navigation for calls.
 // ============================================================
 // FUNCTIONS — registry + Collapse-to-Function
 // ============================================================

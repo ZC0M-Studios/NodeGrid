@@ -1,4 +1,5 @@
-﻿// Dev-only headless verifier (not loaded by index.html).
+﻿// @anchor(test) #24 681d6980-4826-40cb-b69b-09966851a208 | Headless verifier | Boots the app against a DOM stub and checks runtime/codegen parity.
+// Dev-only headless verifier (not loaded by index.html).
 // Boots the app against a DOM stub, then checks runtime/codegen/trace/persist.
 // Run: node tools/verify.mjs
 import fs from "node:fs";

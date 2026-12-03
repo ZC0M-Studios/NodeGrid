@@ -1,3 +1,4 @@
+// @anchor(arch) #18 22d48791-28f0-45be-86c5-dbefe43394f5 | Test Bench | Golden tests and fuzz runs for user-defined functions.
 // ============================================================
 // TEST BENCH — golden tests for user functions + fuzzing.
 //

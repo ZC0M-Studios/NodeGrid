@@ -1,0 +1,5 @@
+#!/bin/sh
+# Installed by `npm run ws -- hooks install` (sets core.hooksPath=.githooks).
+# Runs the same gate as CI. Bypass only as a last resort with --no-verify.
+set -e
+node tools/workspace.mjs check

@@ -1,3 +1,4 @@
+// @anchor(test) #22 58bead9b-74ef-4bb6-b46a-392246f46b4b | Equation checker | Headless checks for notation and formula parsing.
 // Dev-only focused check for the Equation Studio pass (not loaded by index.html).
 // Boots the graph modules against a DOM stub, then exercises:
 //   mathnotation AST + MathML/LaTeX/text serializers

@@ -1,3 +1,4 @@
+// @anchor(arch) #4 c509bd17-cc2a-45fc-a70a-7d1beae0531b | JavaScript code generation | emitNode/exprForOutput mirror runtime.js behavior.
 // ============================================================
 // CODE GENERATION — currently JavaScript only.
 // Walks each graph's exec chain from its entry point.

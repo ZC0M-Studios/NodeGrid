@@ -1,3 +1,4 @@
+// @anchor(ref) #23 50603fa4-9951-454c-a74c-984806bcfd4a | Node reference exporter | Regenerates the AI node reference files from NODE_DEFS.
 // Dev-only headless exporter for the AI node reference (not loaded by index.html).
 // Boots the plain scripts in a vm context and writes the JSON + Markdown files.
 // Run: node tools/export-node-reference.mjs [--out DIR]

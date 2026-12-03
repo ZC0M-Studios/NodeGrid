@@ -1,3 +1,4 @@
+// @anchor(arch) #21 917e3022-1861-457c-befd-fd230195d12d | Variable model & inspector | Typed and container-aware variables plus the Variables panel.
 // ============================================================
 // VARIABLES — for codegen, each variable becomes a `let` declaration
 // ============================================================

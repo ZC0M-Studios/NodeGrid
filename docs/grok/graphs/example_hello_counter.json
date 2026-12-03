@@ -1,0 +1,82 @@
+{
+  "version": 2,
+  "activeGraphId": "main",
+  "nextNodeId": 10,
+  "nextVariableId": 1,
+  "nextFunctionId": 1,
+  "variables": [],
+  "functions": [],
+  "mainGraph": {
+    "nodes": [
+      {
+        "id": 1,
+        "type": "entry",
+        "x": 80,
+        "y": 220
+      },
+      {
+        "id": 2,
+        "type": "string_literal",
+        "x": 80,
+        "y": 380,
+        "fields": {
+          "value": "Hello from the Grok Bot!"
+        }
+      },
+      {
+        "id": 3,
+        "type": "print",
+        "x": 400,
+        "y": 220
+      },
+      {
+        "id": 4,
+        "type": "forloop",
+        "x": 720,
+        "y": 220,
+        "inputDefaults": {
+          "first": 1,
+          "last": 5
+        }
+      },
+      {
+        "id": 5,
+        "type": "print",
+        "x": 1040,
+        "y": 220
+      }
+    ],
+    "connections": [
+      {
+        "fromNodeId": 1,
+        "fromPin": 0,
+        "toNodeId": 3,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 2,
+        "fromPin": 0,
+        "toNodeId": 3,
+        "toPin": 1
+      },
+      {
+        "fromNodeId": 3,
+        "fromPin": 0,
+        "toNodeId": 4,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 4,
+        "fromPin": 0,
+        "toNodeId": 5,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 4,
+        "fromPin": 1,
+        "toNodeId": 5,
+        "toPin": 1
+      }
+    ]
+  }
+}

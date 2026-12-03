@@ -1,3 +1,4 @@
+// @anchor(arch) #11 28e5b01f-0382-45da-a685-cc16d92a8eb9 | AI node reference | Generates the schema, JSON and Markdown catalogue from NODE_DEFS.
 // ============================================================
 // NODE REFERENCE — a machine- and human-readable description of the
 // node library, generated from NODE_DEFS so it cannot drift from

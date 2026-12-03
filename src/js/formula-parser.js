@@ -1,3 +1,4 @@
+// @anchor(arch) #7 9b2e07ba-07e7-4605-a9e2-616afed29201 | Formula to node graph | Parses formulas into an AST and inserts equivalent nodes.
 // ============================================================
 // FORMULA PARSER — text math → expression AST → node subgraph.
 //

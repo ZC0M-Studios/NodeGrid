@@ -1,3 +1,4 @@
+// @anchor(arch) #9 7464779a-0fde-45a0-b386-5b6f32c5075f | Editor bootstrap & render loop | Canvas rendering, input, selection, menus, minimap and clipboard.
 // ============================================================
 // NODEGROID — visual algorithm editor (Unreal-Blueprint-style)
 // ============================================================

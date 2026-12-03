@@ -1,3 +1,4 @@
+// @anchor(arch) #17 12f8fb49-8958-4bb9-b60e-c09b40bf61a0 | Settings schema & persistence | SETTINGS_DEFS drives the modal, localStorage, apply hooks and config import/export.
 // ============================================================
 // SETTINGS — single source of truth for every user option.
 // ============================================================

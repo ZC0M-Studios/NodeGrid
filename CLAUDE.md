@@ -219,6 +219,36 @@ configurable title color (Settings → Appearance).
 - **Node bypass** — muted nodes are skipped/pass through; per-node error
   badges with hover messages
 
+## Workspace Framework
+
+Development is supported by a dependency-free workspace layer (`tools/workspace.mjs`
+and `tools/lib/`). It is not loaded by `index.html`.
+
+- **[WORKSPACE.md](WORKSPACE.md)** — command reference, anchor contract, generated
+  files, watch mode, hooks and troubleshooting.
+- **[AGENTS.md](AGENTS.md)** — operating contract and definition of done.
+- **[CODEMAP.md](CODEMAP.md)** — generated catalog of every `@anchor` comment
+  (stable short ID, UUID, location, title, note).
+- `.workspace/anchors.json` — committed manifest that keeps IDs stable and keeps
+  tombstones for removed anchors.
+- `.workspace/symbols.json` + `docs/SYMBOL_INDEX.md` — top-level symbol index.
+- `docs/STATUS.md` — generated metrics and trend snapshot.
+
+Common commands:
+
+```text
+npm run map                 # reindex anchors into CODEMAP.md
+npm run docs                # regenerate README blocks + docs hub
+npm run index               # regenerate the symbol index
+npm run ws -- find <term>   # find symbols, anchors, headings
+npm run ws -- impact <x>    # change-impact report
+npm run check               # CI gate (run before finishing)
+npm run verify              # runtime/codegen parity verifier
+```
+
+Generated files must never be hand-edited. `npm run check --strict` is the CI
+contract and includes the framework self-tests in `tools/workspace.selftest.mjs`.
+
 ## Development Notes
 
 - No git repository, no test suite, no build tooling. `package.json` exists only

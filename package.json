@@ -7,7 +7,17 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "ws": "node tools/workspace.mjs",
+    "ws:status": "node tools/workspace.mjs status",
+    "map": "node tools/workspace.mjs map",
+    "map:check": "node tools/workspace.mjs map --check",
+    "docs": "node tools/workspace.mjs docs sync",
+    "docs:check": "node tools/workspace.mjs docs check",
+    "index": "node tools/workspace.mjs index",
+    "doctor": "node tools/workspace.mjs doctor",
+    "check": "node tools/workspace.mjs check",
+    "watch": "node tools/workspace.mjs watch",
+    "test": "node tools/workspace.mjs check",
     "verify": "node tools/verify.mjs"
   },
   "keywords": [],

@@ -126,6 +126,9 @@ build-your-first-graph walkthrough.
 - **Dependencies** — none at runtime (`prettier` is the only dev dependency).
 - **Dev check** — `node tools/verify.mjs` boots the app against a DOM stub and
   checks runtime/codegen/trace/persist (not loaded by the app).
+- **Dev workspace** — `npm run check` runs the dependency-free workspace gate
+  (anchor map, docs, changelog, symbol index, syntax, load order, styles and
+  self-tests). See [WORKSPACE.md](WORKSPACE.md).
 
 Because there are no ES modules, every file shares one global scope and the
 **script load order in `index.html` matters** — later files depend on globals
@@ -148,6 +151,14 @@ index.html              # Entry point — DOM shell + loads all scripts in order
 README.md               # This file
 GETTING_STARTED.md      # Guided tutorial + editor reference
 CLAUDE.md               # Deep architecture notes (for contributors / AI agents)
+AGENTS.md               # Operating contract for coding agents
+WORKSPACE.md            # Development workspace command reference
+CODEMAP.md              # Generated index of every @anchor comment
+.github/                # Copilot instructions + Workspace CI workflow
+.vscode/                # Tasks and Todo Tree anchor highlighting
+.githooks/              # Opt-in pre-commit gate (`npm run ws -- hooks install`)
+.workspace/             # Config, anchor manifest, docs/symbol state, templates
+docs/                   # Docs hub, status, symbol index + legacy guides
 src/
   js/
     util.js             # Math/rand helpers (clamp, lerp, map, dist, …)
@@ -174,6 +185,13 @@ src/
     style-base.scss     # Source of truth for styles
     style-base.css      # Compiled output (+ .map) — edit alongside the .scss
     style-light.css     # Light theme, toggled by the 🌓 button
+tools/
+  workspace.mjs         # Workspace CLI (map/docs/index/check/watch/…)
+  workspace.selftest.mjs # In-memory framework tests
+  lib/                  # Anchor, docs, changelog, symbol, metrics and check modules
+  verify.mjs            # Headless runtime/codegen/trace/persistence verifier
+  export-node-reference.mjs # Regenerates the AI node reference files
+  check-equation.mjs    # Headless notation/formula checks
 ```
 
 **Agent integration files**
@@ -184,6 +202,168 @@ src/
 - [nodegroid-node-reference.json](nodegroid-node-reference.json) — generated
   machine-readable node schema. Regenerate with
   `node tools/export-node-reference.mjs`.
+
+---
+
+## Workspace map
+
+Development is supported by a dependency-free workspace framework: comment
+anchors are indexed into **[CODEMAP.md](CODEMAP.md)**, generated README blocks
+keep this document accurate, and `npm run check` gates every change. See
+**[WORKSPACE.md](WORKSPACE.md)** for the command reference and
+**[AGENTS.md](AGENTS.md)** for the agent contract.
+
+<!-- workspace:stats:begin -->
+
+| Metric | Value |
+| --- | ---: |
+| Source files scanned | 51 |
+| Code files | 39 |
+| Code lines | 30,519 |
+| Static node definitions | 79 |
+| Top-level symbols | 822 |
+| Comment anchors | 25 (arch 22, test 2, ref 1) |
+| Markdown docs | 12 |
+
+<!-- workspace:stats:end -->
+
+### Repository layout
+
+<!-- workspace:tree:begin -->
+
+```text
+Nodegroid/
+├── .claude/
+│   └── settings.local.json
+├── .githooks/
+│   └── pre-commit
+├── .github/
+│   ├── instructions/
+│   │   └── workspace.instructions.md
+│   ├── workflows/
+│   │   └── workspace.yml
+│   └── copilot-instructions.md
+├── .vscode/
+│   ├── extensions.json
+│   ├── settings.json
+│   └── tasks.json
+├── .workspace/
+│   ├── templates/
+│   │   └── doc.md
+│   ├── anchors.json
+│   ├── config.json
+│   ├── docs.json
+│   └── symbols.json
+├── content/
+│   └── nodegrid-logo.psd
+├── docs/
+│   └── grok/
+│       ├── graphs/
+│       │   ├── example_fibonacci.json
+│       │   └── example_hello_counter.json
+│       ├── NodeGrid_Analysis.md
+│       ├── NodeGrid_Grok_Bot_System_Prompt.md
+│       └── NodeGrid_Grok_Bot_Usage.md
+├── src/
+│   ├── css/
+│   │   ├── style-base.css
+│   │   ├── style-base.scss
+│   │   └── style-light.css
+│   └── js/
+│       ├── codegen-targets.js
+│       ├── codegen.js
+│       ├── complexity.js
+│       ├── equation-studio.js
+│       ├── formula-parser.js
+│       ├── functions.js
+│       ├── main.js
+│       ├── mathnotation.js
+│       ├── node-reference.js
+│       ├── nodes.js
+│       ├── panels.js
+│       ├── persist.js
+│       ├── presets.js
+│       ├── runtime.js
+│       ├── settings.js
+│       ├── tests.js
+│       ├── trace.js
+│       ├── util.js
+│       └── variables.js
+├── tools/
+│   ├── lib/
+│   │   ├── anchors.mjs
+│   │   ├── changelog.mjs
+│   │   ├── checks.mjs
+│   │   ├── cli.mjs
+│   │   ├── codemap.mjs
+│   │   ├── config.mjs
+│   │   ├── docs-lib.mjs
+│   │   ├── fsutil.mjs
+│   │   ├── metrics.mjs
+│   │   ├── report.mjs
+│   │   └── symbols.mjs
+│   ├── check-equation.mjs
+│   ├── export-node-reference.mjs
+│   ├── verify.mjs
+│   ├── workspace.mjs
+│   └── workspace.selftest.mjs
+├── .gitattributes
+├── .gitignore
+├── AGENT_INTEGRATION.md
+├── AGENTS.md
+├── CHANGELOG.md
+├── CLAUDE.md
+├── GETTING_STARTED.md
+├── index.html
+├── LICENSE
+├── package.json
+├── README.md
+└── WORKSPACE.md
+```
+
+<!-- workspace:tree:end -->
+
+### Script load order
+
+Later scripts depend on globals from earlier ones — keep this order.
+
+<!-- workspace:scripts:begin -->
+
+1. `src/js/util.js`
+2. `src/js/settings.js`
+3. `src/js/variables.js`
+4. `src/js/nodes.js`
+5. `src/js/functions.js`
+6. `src/js/codegen-targets.js`
+7. `src/js/codegen.js`
+8. `src/js/mathnotation.js`
+9. `src/js/formula-parser.js`
+10. `src/js/equation-studio.js`
+11. `src/js/trace.js`
+12. `src/js/complexity.js`
+13. `src/js/runtime.js`
+14. `src/js/tests.js`
+15. `src/js/persist.js`
+16. `src/js/node-reference.js`
+17. `src/js/presets.js`
+18. `src/js/panels.js`
+19. `src/js/main.js`
+
+<!-- workspace:scripts:end -->
+
+### Anchor index
+
+<!-- workspace:anchors:begin -->
+
+25 indexed anchors. The full catalog lives in [CODEMAP.md](CODEMAP.md).
+
+| Kind | Count |
+| --- | ---: |
+| Architecture | 22 |
+| Test | 2 |
+| Reference | 1 |
+
+<!-- workspace:anchors:end -->
 
 ---
 

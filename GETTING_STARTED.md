@@ -333,6 +333,10 @@ Once a graph runs, Nodegroid can explain it from several angles.
 
 ## 11. Where to go next
 
+- **Development workspace** — [WORKSPACE.md](WORKSPACE.md) documents the
+  dependency-free tooling: anchor indexing (`CODEMAP.md`), generated docs,
+  changelog entries, symbol search, metrics snapshots and the `npm run check`
+  gate. Agents should also read [AGENTS.md](AGENTS.md).
 - **Contributing / adding a node** — see the "Adding a node" section in
   [README.md](README.md); a node lives in **three** files
   (`nodes.js`, `runtime.js`, `codegen.js`), and pure nodes can add notation in

@@ -1,3 +1,4 @@
+// @anchor(arch) #6 222d5e02-e9ae-4276-ac98-4792b8a13c0c | Equation Studio | Renders notation and inserts parsed formulas from the panel.
 // ============================================================
 // EQUATION STUDIO — selection/graph equation panel + formula → nodes.
 //

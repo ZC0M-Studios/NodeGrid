@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "docs": {
+    "docs/grok/NodeGrid_Analysis.md": {
+      "title": "NodeGrid Project Analysis",
+      "status": "legacy",
+      "lastReviewed": "2026-12-03",
+      "tracks": [],
+      "hashes": {}
+    },
+    "docs/grok/NodeGrid_Grok_Bot_System_Prompt.md": {
+      "title": "NodeGrid Grok Bot System Prompt",
+      "status": "legacy",
+      "lastReviewed": "2026-12-03",
+      "tracks": [],
+      "hashes": {}
+    },
+    "docs/grok/NodeGrid_Grok_Bot_Usage.md": {
+      "title": "NodeGrid Grok Bot Usage",
+      "status": "legacy",
+      "lastReviewed": "2026-12-03",
+      "tracks": [],
+      "hashes": {}
+    }
+  }
+}

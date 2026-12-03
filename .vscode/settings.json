@@ -1,4 +1,13 @@
 {
     "liveServer.settings.port": 5501,
-    "workbench.colorTheme": "Atom One Darker"
+    "workbench.colorTheme": "Atom One Darker",
+    "todo-tree.general.tags": ["TODO", "FIXME", "HACK", "@anchor"],
+    "todo-tree.regex.regex": "((//|#|<!--|;|/\\*|^|^\\s*(-|\\d+.))\\s*($TAGS)|@anchor)",
+    "todo-tree.highlights.enabled": true,
+    "todo-tree.highlights.customHighlight": {
+        "@anchor": {
+            "foreground": "#7bd88f",
+            "type": "tag"
+        }
+    }
 }

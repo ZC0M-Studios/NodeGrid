@@ -1,3 +1,4 @@
+// @anchor(arch) #3 d795188b-635c-41d8-b3a5-ffd02d446854 | Non-JS code generation | Python, C++ and pseudocode emitters dispatched by generateCode(language).
 // ============================================================
 // CODEGEN TARGETS — Python / C++ / pseudocode emitters.
 //

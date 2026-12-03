@@ -1,0 +1,181 @@
+{
+  "version": 2,
+  "activeGraphId": "main",
+  "nextNodeId": 18,
+  "nextVariableId": 3,
+  "nextFunctionId": 1,
+  "variables": [
+    {
+      "id": 1,
+      "name": "a",
+      "type": "number",
+      "container": "single",
+      "defaultValue": 0,
+      "scope": "global"
+    },
+    {
+      "id": 2,
+      "name": "b",
+      "type": "number",
+      "container": "single",
+      "defaultValue": 1,
+      "scope": "global"
+    }
+  ],
+  "functions": [],
+  "mainGraph": {
+    "nodes": [
+      {
+        "id": 1,
+        "type": "entry",
+        "x": 60,
+        "y": 240
+      },
+      {
+        "id": 2,
+        "type": "set_variable",
+        "x": 340,
+        "y": 160,
+        "varId": 1,
+        "inputDefaults": {
+          "value": 0
+        }
+      },
+      {
+        "id": 3,
+        "type": "set_variable",
+        "x": 340,
+        "y": 340,
+        "varId": 2,
+        "inputDefaults": {
+          "value": 1
+        }
+      },
+      {
+        "id": 4,
+        "type": "forloop",
+        "x": 680,
+        "y": 240,
+        "inputDefaults": {
+          "first": 1,
+          "last": 10
+        }
+      },
+      {
+        "id": 5,
+        "type": "get_variable",
+        "x": 980,
+        "y": 120,
+        "varId": 2
+      },
+      {
+        "id": 6,
+        "type": "print",
+        "x": 1280,
+        "y": 160
+      },
+      {
+        "id": 7,
+        "type": "get_variable",
+        "x": 980,
+        "y": 300,
+        "varId": 1
+      },
+      {
+        "id": 8,
+        "type": "get_variable",
+        "x": 980,
+        "y": 420,
+        "varId": 2
+      },
+      {
+        "id": 9,
+        "type": "add",
+        "x": 1280,
+        "y": 360
+      },
+      {
+        "id": 10,
+        "type": "set_variable",
+        "x": 1580,
+        "y": 280,
+        "varId": 1
+      },
+      {
+        "id": 11,
+        "type": "set_variable",
+        "x": 1880,
+        "y": 280,
+        "varId": 2
+      }
+    ],
+    "connections": [
+      {
+        "fromNodeId": 1,
+        "fromPin": 0,
+        "toNodeId": 2,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 2,
+        "fromPin": 0,
+        "toNodeId": 3,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 3,
+        "fromPin": 0,
+        "toNodeId": 4,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 4,
+        "fromPin": 0,
+        "toNodeId": 6,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 5,
+        "fromPin": 0,
+        "toNodeId": 6,
+        "toPin": 1
+      },
+      {
+        "fromNodeId": 6,
+        "fromPin": 0,
+        "toNodeId": 10,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 7,
+        "fromPin": 0,
+        "toNodeId": 9,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 8,
+        "fromPin": 0,
+        "toNodeId": 9,
+        "toPin": 1
+      },
+      {
+        "fromNodeId": 9,
+        "fromPin": 0,
+        "toNodeId": 10,
+        "toPin": 1
+      },
+      {
+        "fromNodeId": 10,
+        "fromPin": 0,
+        "toNodeId": 11,
+        "toPin": 0
+      },
+      {
+        "fromNodeId": 5,
+        "fromPin": 0,
+        "toNodeId": 11,
+        "toPin": 1
+      }
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+// @anchor(arch) #20 ab716e0f-1cdd-433a-82c0-010548d7fab2 | Utility math helpers | Pure clamp/lerp/map/dist/random helpers shared across modules.
 // ============================================================
 // UTILITY FUNCTIONS
 // ============================================================

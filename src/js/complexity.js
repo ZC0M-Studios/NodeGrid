@@ -1,3 +1,4 @@
+// @anchor(arch) #5 e30af935-65ef-4db3-8ba5-ffa4fd9eb144 | Complexity Lab | Execution heatmap and empirical Big-O scanning.
 // ============================================================
 // COMPLEXITY — execution heatmap + empirical Big-O scan.
 //

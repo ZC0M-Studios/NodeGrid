@@ -1,3 +1,4 @@
+// @anchor(arch) #12 a2205c0d-bc67-401a-b001-799f9695b581 | Node library & type registry | NODE_DEFS, pin/container colors and the GNode/GConnection models.
 // ============================================================
 // PIN TYPES, CONTAINERS & COLORS — one registry for the whole editor.
 // Pins, variable nodes, inspector badges and wires all resolve their

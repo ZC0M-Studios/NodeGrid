@@ -1,6 +1,11 @@
+# Changelog
+
 ## [Unreleased]
 
 ### Added
+- Added `AGENTS.md`, `.github/copilot-instructions.md`, workspace VS Code tasks and Todo Tree anchor highlighting.
+- Anchored every source module with an `@anchor` header (25 anchors) and generated the stable-ID manifest in `.workspace/anchors.json`.
+- Added a dependency-free development workspace framework (`tools/workspace.mjs` + `tools/lib/`) with anchor indexing, generated `CODEMAP.md`, docs automation, symbol search, impact reports, metrics snapshots, watch mode, a git-hook installer and a CI workflow.
 - Added a universal data-type + container registry in `src/js/nodes.js` (`DATA_TYPE_REGISTRY`/`PIN_COLOR`, `CONTAINER_TYPES`, `pinColorFor`, `pinShapeFor`, `pinConnectionInfo`, `convertPinValue`) shared by pins, variable nodes, inspector badges and wires.
 - Added gradient conversion wires: connections that bridge different data types render with a source→target color gradient, and the in-progress drag previews the same gradient (or a red dashed guard for incompatible targets) without mutating the graph.
 - Added UE5-style container types (`single`, `array`, `set`, `map`) to variables and dynamic pins, with instant propagation into every bound variable node and automatic severing of newly incompatible connections.
@@ -10,6 +15,7 @@
 - Added verified coverage to `tools/verify.mjs` for type colors/shapes/gradients, conversion compatibility and runtime/codegen parity, container propagation, `Is Valid`, and local variable lifecycle.
 
 ### Changed
+- Added npm workspace scripts (`ws`, `map`, `docs`, `index`, `check`, `watch`, `doctor`) and made `npm test` run the workspace gate.
 - Variable nodes now display a data-type/container badge and accent strip derived from the central registry; pins use container-specific shapes and colors.
 - The Variables panel exposes a container selector, scope chip and container-aware default editor; the node inspector can edit the referenced variable's type/container with instant graph-wide propagation.
 - Node reference export (`nodegroid-node-reference.json`/`.md`) and `AGENT_INTEGRATION.md` now document containers, conversion rules, `is_valid`, and local-variable scope.

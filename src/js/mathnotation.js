@@ -1,3 +1,4 @@
+// @anchor(arch) #10 085a0f2c-88c5-4ef8-9a20-608eb9e0ef89 | Notation serialization | Expression AST to MathML, LaTeX and plain text.
 // ============================================================
 // MATH NOTATION — the "third mirror" of the graph semantics.
 //

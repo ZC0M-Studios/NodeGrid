@@ -1,0 +1,14 @@
+﻿Role,Hex,Usage
+Background,#FFFFFF,Primary editor / canvas
+Background Elevated,#F5F5F5,"Panels, sidebars, toolbars"
+Background Overlay,#EEEEEE,"Modals, dropdowns"
+Border / Divider,#D0D0D0,"Separators, borders"
+Foreground Primary,#111111,"Main text, titles"
+Foreground Secondary,#4A4A4A,Secondary labels
+Foreground Muted,#8A8A8A,"Placeholders, disabled"
+Accent,#00B3FB,"Selection, active nodes, primary actions"
+Accent Hover,#0090D0,Hover
+Accent Active,#0077B0,Pressed / focused
+Accent Subtle,"rgba(0, 179, 251, 0.12)",Selection backgrounds
+Node Line,#222222,Default outlines / grid
+Node Accent,#00B3FB,Active / selected nodes

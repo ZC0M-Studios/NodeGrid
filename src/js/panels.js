@@ -1,3 +1,4 @@
+// @anchor(arch) #13 9fea2936-f72b-4e0e-aa50-e244b27d1552 | Panel & workspace system | Dock/float geometry, visibility, workspace JSON and autosave.
 // ============================================================
 // DOCKABLE PANELS AND WORKSPACE LAYOUT
 // ============================================================
