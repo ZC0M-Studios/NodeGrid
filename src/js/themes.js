@@ -1,4 +1,4 @@
-// @anchor(arch) #26 3e362c3c-d2ec-4631-b8a4-9cd718d1ed30 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme. Phase 5 adds THEME_EDITOR_TOKENS (curated token/label/group metadata for the Appearance colour editor) and themeColorToHex() for the <input type="color"> swatches. Phase 6 adds an optional `extends` parent to user themes (and THEME_BUILTIN_EXTENDS for built-ins), resolved parent-first with cycle protection before overrides are applied.
+// @anchor(arch) #26 3e362c3c-d2ec-4631-b8a4-9cd718d1ed30 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme. Phase 5 adds THEME_EDITOR_TOKENS (curated token/label/group metadata for the Appearance colour editor) and themeColorToHex() for the <input type="color"> swatches. Phase 6 adds an optional `extends` parent to user themes (and THEME_BUILTIN_EXTENDS for built-ins), resolved parent-first with cycle protection before overrides are applied. Phase 7 registers the High Contrast and Midnight built-ins through THEME_BUILTIN_EXTENDS/THEME_BUILTIN_NAMES so the selector, export naming and override layer pick them up without any UI changes.
 // ============================================================
 // THEMES — token table behind the CSS custom-property layer.
 // ============================================================
@@ -111,16 +111,121 @@ const THEMES = {
     "scrollbar-thumb": "rgba(0, 150, 100, 0.35)",
     "scrollbar-track": "rgba(0, 0, 0, 0.06)",
   },
+
+  // Phase 7 built-ins. These inherit `dark` through THEME_BUILTIN_EXTENDS and
+  // list only the tokens that differ, which keeps a variant small and makes the
+  // shared palette explicit. A brand-new palette with no common base can be a
+  // full token map using the same keys as THEMES.dark instead.
+  //
+  // To add another built-in later:
+  //   1. add its id and display label to THEME_BUILTIN_NAMES below;
+  //   2. add its token map here (full or partial);
+  //   3. optionally add a parent id to THEME_BUILTIN_EXTENDS;
+  //   4. run `npm run map` if this file's anchor note changed.
+  // Settings ▸ Appearance reads getThemeOptions(), so the selector needs no
+  // edits. Community themes keep arriving through theme JSON import.
+  "high-contrast": {
+    "bg-app": "#000000",
+    "bg-panel": "rgba(12, 12, 12, 0.98)",
+    "bg-elevated": "rgba(24, 24, 24, 0.98)",
+    "bg-input": "#000000",
+    "bg-hover": "rgba(0, 255, 156, 0.15)",
+    "bg-selected": "rgba(0, 255, 156, 0.3)",
+    "bg-active": "rgba(0, 255, 156, 0.24)",
+    "fg-primary": "#ffffff",
+    "fg-secondary": "#f2f2f2",
+    "fg-muted": "#c2c2c2",
+    "fg-hover": "#ffffff",
+    "fg-disabled": "#9a9a9a",
+    border: "#8a8a8a",
+    "border-subtle": "#5c5c5c",
+    "border-hover": "#00ff9c",
+    "border-focus": "rgba(0, 255, 156, 0.95)",
+    accent: "#00ff9c",
+    "accent-hover": "#6bffc1",
+    "accent-muted": "rgba(0, 255, 156, 0.4)",
+    "canvas-bg": "#000000",
+    "grid-color": "#00ff9c",
+    error: "#ff7b7b",
+    warning: "#ffd000",
+    success: "#00ff9c",
+    "button-bg": "rgba(28, 28, 28, 0.95)",
+    "button-bg-hover": "rgba(0, 255, 156, 0.2)",
+    "button-border": "#8a8a8a",
+    "terminal-bg": "#000000",
+    "terminal-fg": "#f5fff5",
+    "terminal-error": "#ff9d9d",
+    "terminal-warn": "#ffe066",
+    "terminal-success": "#5cffb8",
+    "plot-bg": "#000000",
+    "plot-grid": "#2c7a5a",
+    "plot-series": "#00ff9c",
+    "selection-bg": "rgba(0, 255, 156, 0.25)",
+    "selection-border": "rgba(0, 255, 156, 1)",
+    "scrollbar-thumb": "rgba(0, 255, 156, 0.6)",
+    "scrollbar-track": "rgba(255, 255, 255, 0.1)",
+  },
+  midnight: {
+    "bg-app": "#070b14",
+    "bg-panel": "rgba(12, 18, 30, 0.95)",
+    "bg-elevated": "rgba(20, 28, 44, 0.95)",
+    "bg-input": "rgba(4, 8, 16, 0.65)",
+    "bg-hover": "rgba(45, 212, 191, 0.1)",
+    "bg-selected": "rgba(45, 212, 191, 0.2)",
+    "bg-active": "rgba(45, 212, 191, 0.16)",
+    "fg-primary": "#c9d6e8",
+    "fg-secondary": "#b9c7db",
+    "fg-muted": "#8b9ab1",
+    "fg-hover": "#eef4ff",
+    "fg-disabled": "#74839b",
+    border: "#2b3648",
+    "border-subtle": "#1d2635",
+    "border-hover": "#2dd4bf",
+    "border-focus": "rgba(45, 212, 191, 0.8)",
+    accent: "#2dd4bf",
+    "accent-hover": "#5eead4",
+    "accent-muted": "rgba(45, 212, 191, 0.3)",
+    "canvas-bg": "#060a12",
+    "grid-color": "#2dd4bf",
+    error: "#ff8a9a",
+    warning: "#fbbf24",
+    success: "#34d399",
+    "button-bg": "rgba(22, 31, 48, 0.85)",
+    "button-bg-hover": "rgba(45, 212, 191, 0.16)",
+    "button-border": "#2b3648",
+    "terminal-bg": "rgba(8, 13, 22, 0.97)",
+    "terminal-fg": "#d5e6dc",
+    "terminal-error": "#ffb3bd",
+    "terminal-warn": "#fde68a",
+    "terminal-success": "#6ee7b7",
+    "plot-bg": "#0a101c",
+    "plot-grid": "#1b3a44",
+    "plot-series": "#2dd4bf",
+    "selection-bg": "rgba(45, 212, 191, 0.2)",
+    "selection-border": "rgba(45, 212, 191, 0.95)",
+    "scrollbar-thumb": "rgba(45, 212, 191, 0.4)",
+    "scrollbar-track": "rgba(0, 0, 0, 0.35)",
+  },
+};
+
+// Display labels for built-in themes, used by the Settings selector and by
+// theme export. Keeping this separate from THEMES (which stays a flat token
+// map) means adding a built-in is data + one label entry only.
+const THEME_BUILTIN_NAMES = {
+  dark: "Dark",
+  light: "Light",
+  "high-contrast": "High Contrast",
+  midnight: "Midnight",
 };
 
 // Built-in themes stay flat token maps so THEME_TOKENS and CSS emission remain
 // simple. Optional built-in inheritance lives here (id → parent id) instead of
-// adding metadata keys to THEMES; nothing uses it yet, but a future
-// high-contrast variant could declare `"high-contrast": "dark"` and only list
-// the tokens that differ. User themes carry the same information as an
-// `extends` field on the theme object.
+// adding metadata keys to THEMES; a variant only lists the tokens that differ.
+// User themes carry the same information as an `extends` field on the theme
+// object.
 const THEME_BUILTIN_EXTENDS = {
-  // "high-contrast": "dark",
+  "high-contrast": "dark",
+  midnight: "dark",
 };
 
 const THEME_TOKENS = Object.keys(THEMES[THEME_DEFAULT_ID]);
@@ -508,10 +613,12 @@ function getThemeBaseId(themeId) {
 }
 
 function getThemeOptions() {
-  const options = [
-    { value: "dark", label: "Dark" },
-    { value: "light", label: "Light" },
-  ];
+  const options = [];
+  // Built-ins are derived from THEMES, so a new entry only needs a label in
+  // THEME_BUILTIN_NAMES; the Settings selector itself stays untouched.
+  for (const id of Object.keys(THEMES)) {
+    options.push({ value: id, label: THEME_BUILTIN_NAMES[id] || id });
+  }
   for (const theme of getUserThemes()) {
     options.push({ value: theme.id, label: theme.name + " (imported)" });
   }
@@ -563,7 +670,7 @@ function getEffectiveTheme(themeId) {
   // resolveThemeColors() layers `extends`; overrides are still applied last so
   // exported colours match what the UI is showing.
   const colors = mergeThemeOverrides(resolveThemeColors(id));
-  const name = user ? user.name : id === "light" ? "Light" : "Dark";
+  const name = user ? user.name : THEME_BUILTIN_NAMES[id] || id;
   const theme = { id: id, name: name, colors: colors };
   const parentId = getThemeParentId(id);
   if (parentId && isThemeIdKnown(parentId)) theme.extends = parentId;

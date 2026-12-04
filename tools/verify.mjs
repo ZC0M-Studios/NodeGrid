@@ -766,6 +766,98 @@ if (failures === 0) {
     'localStorage.removeItem(USER_THEMES_STORAGE_KEY); localStorage.removeItem(THEME_BASE_STORAGE_KEY); setSetting("theme", "dark"); setSetting("themeOverrides", {}); applyTheme("dark");',
   );
 
+  // ---- built-in themes (Phase 7) ----
+  ok(
+    run(
+      'getThemeOptions().some(function (o) { return o.value === "high-contrast" && o.label === "High Contrast"; })',
+    ),
+    "the theme selector lists High Contrast",
+  );
+  ok(
+    run(
+      'getThemeOptions().some(function (o) { return o.value === "midnight" && o.label === "Midnight"; })',
+    ),
+    "the theme selector lists Midnight",
+  );
+  ok(
+    run(
+      'getThemeOptions().some(function (o) { return o.value === "dark" && o.label === "Dark"; }) && getThemeOptions().some(function (o) { return o.value === "light" && o.label === "Light"; })',
+    ),
+    "the theme selector keeps Dark and Light",
+  );
+
+  const missingBuiltInTokens = run(
+    `(function () {
+      const missing = [];
+      for (const id of ["high-contrast", "midnight"]) {
+        for (const token of THEME_TOKENS) {
+          if (!getThemeColor(token, id)) missing.push(id + ":" + token);
+        }
+      }
+      return missing;
+    })()`,
+  );
+  ok(
+    missingBuiltInTokens.length === 0,
+    "built-in variants resolve every token" +
+      (missingBuiltInTokens.length
+        ? " (missing " + missingBuiltInTokens.join(", ") + ")"
+        : ""),
+  );
+  ok(
+    run(
+      'getThemeParentId("high-contrast") === "dark" && getThemeParentId("midnight") === "dark"',
+    ),
+    "the new built-ins inherit the dark palette",
+  );
+  ok(
+    run('getThemeColor("bg-app", "high-contrast")') === "#000000" &&
+      run('getThemeColor("accent", "midnight")') === "#2dd4bf",
+    "built-in variants override their parent tokens",
+  );
+  ok(
+    run('getEffectiveTheme("high-contrast").name') === "High Contrast" &&
+      run('getEffectiveTheme("midnight").name') === "Midnight",
+    "effective built-in themes keep their display names",
+  );
+
+  run('setSetting("themeOverrides", { accent: "#123456" });');
+  ok(
+    run('getThemeColor("accent", "midnight")') === "#123456",
+    "theme overrides apply to built-in variants",
+  );
+  run("clearThemeOverrides()");
+  ok(
+    run('getThemeColor("accent", "midnight")') === "#2dd4bf",
+    "clearing overrides restores the variant accent",
+  );
+
+  const variantChild = JSON.parse(
+    run(`JSON.stringify(importThemeData({
+      name: "Variant Child",
+      extends: "midnight",
+      colors: { accent: "#ffffff" },
+    }))`),
+  );
+  ok(
+    variantChild.extends === "midnight" &&
+      run(
+        `getThemeColor("accent", ${JSON.stringify(variantChild.id)})`,
+      ) === "#ffffff",
+    "imported themes can extend a built-in variant",
+  );
+  run(`deleteUserTheme(${JSON.stringify(variantChild.id)})`);
+
+  const appliedVariant = JSON.parse(
+    run('JSON.stringify(applyTheme("high-contrast"))'),
+  );
+  ok(
+    run("getCurrentThemeId()") === "high-contrast" &&
+      appliedVariant["bg-app"] === "#000000",
+    "applyTheme switches to a built-in variant",
+  );
+  run('applyTheme("dark")');
+
   run('setSetting("plotBackground", "#123456"); syncGraphConfigFromSettings();');
   ok(
     run("graphConfig.backgroundColor") === "#123456",
