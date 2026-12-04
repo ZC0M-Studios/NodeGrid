@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- User theme JSON import/export: themes.js stores imported themes in localStorage, merges recognised tokens over the last selected built-in, and exposes getThemeOptions/importThemeData/exportEffectiveThemeJSON; Settings → Appearance adds the theme selector plus a Theme files manager for import, export and delete.
 - Theme token layer: src/js/themes.js defines THEMES.dark/light, applyTheme() writes CSS custom properties on :root, sets data-theme and emits nodegroid:theme-changed, and getThemeColor() exposes tokens to canvas code.
 - Added `AGENTS.md`, `.github/copilot-instructions.md`, workspace VS Code tasks and Todo Tree anchor highlighting.
 - Anchored every source module with an `@anchor` header (25 anchors) and generated the stable-ID manifest in `.workspace/anchors.json`.
@@ -16,6 +17,7 @@
 - Added verified coverage to `tools/verify.mjs` for type colors/shapes/gradients, conversion compatibility and runtime/codegen parity, container propagation, `Is Valid`, and local variable lifecycle.
 
 ### Changed
+- The Theme selector moved to Settings → Appearance and now lists imported themes alongside Dark/Light; applyTheme() resolves user ids, the light stylesheet follows the resolved base theme, clear-storage clears imported themes, and the 🌓 button toggles the active base theme.
 - Expanded the theme token layer with semantic hover/active, button, terminal, plot, selection and scrollbar colours; style-base.scss/.css and the plot canvas now follow the active theme while explicit plot/canvas settings still override. (src/js/themes.js, src/css/style-base.scss, src/css/style-base.css, src/js/main.js, tools/verify.mjs, README.md)
 - style-base.scss/.css now drive the major UI surfaces through CSS custom properties (:root dark defaults plus var(--token) usages), applyThemeSetting() delegates to applyTheme(), and the canvas background/grid follow the active theme when the canvasBackground/gridColor settings are unset (new ↺ reset in Settings ▸ Appearance).
 - Added npm workspace scripts (`ws`, `map`, `docs`, `index`, `check`, `watch`, `doctor`) and made `npm test` run the workspace gate.

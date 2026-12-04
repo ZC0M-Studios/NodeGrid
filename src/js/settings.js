@@ -46,17 +46,6 @@ const SETTINGS_DEFS = [
     description: "Global application behaviour.",
     fields: [
       {
-        key: "theme",
-        label: "Theme",
-        type: "select",
-        default: "dark",
-        options: [
-          { value: "dark", label: "Dark" },
-          { value: "light", label: "Light" },
-        ],
-        hint: "Also toggled by the 🌓 button in the top bar.",
-      },
-      {
         key: "confirmDestructive",
         label: "Confirm destructive actions",
         type: "boolean",
@@ -124,8 +113,22 @@ const SETTINGS_DEFS = [
   {
     id: "appearance",
     title: "Appearance",
-    description: "Canvas, node and overlay visuals.",
+    description: "Theme, canvas, node and overlay visuals.",
     fields: [
+      {
+        key: "theme",
+        label: "Theme",
+        type: "select",
+        default: "dark",
+        options: getThemeOptions,
+        hint: "Built-in or imported. The 🌓 button toggles Dark/Light.",
+      },
+      {
+        key: "",
+        type: "theme-manager",
+        label: "Theme files",
+        hint: "Import a theme JSON file, export the current effective theme, or remove imported themes. Missing tokens follow the last selected built-in theme.",
+      },
       {
         key: "canvasBackground",
         label: "Canvas background",
@@ -691,8 +694,12 @@ function emitSettingsChanged(key, value) {
 
 function applyThemeSetting() {
   const id = getSetting("theme");
+  // Imported themes inherit from the last built-in base, which also decides
+  // whether the light stylesheet should stay enabled.
+  const baseId =
+    typeof getThemeBaseId === "function" ? getThemeBaseId(id) : id;
   const light = document.getElementById("theme-light");
-  if (light) light.disabled = id !== "light";
+  if (light) light.disabled = baseId !== "light";
   // applyTheme() owns the data-theme attribute, the CSS custom properties and
   // the nodegroid:theme-changed event.
   if (typeof applyTheme === "function") {
@@ -857,12 +864,26 @@ function coerceSettingValue(def, value) {
     return out;
   }
   if (def.type === "select") {
-    const ok = (def.options || []).some(function (o) {
+    const ok = getSettingFieldOptions(def).some(function (o) {
       return (o.value !== undefined ? o.value : o) === value;
     });
     return ok ? value : def.default;
   }
   return value;
+}
+
+// Select options may be a static array or a function (for example the theme
+// list, which changes whenever a user theme is imported or deleted).
+function getSettingFieldOptions(def) {
+  if (!def) return [];
+  if (typeof def.options === "function") {
+    try {
+      return def.options() || [];
+    } catch (e) {
+      return [];
+    }
+  }
+  return def.options || [];
 }
 
 function findSettingField(key) {
@@ -998,6 +1019,8 @@ function renderSettingsBody(tabId) {
 function renderSettingsField(field) {
   if (field.type === "action-group")
     return renderSettingsActionGroup(field);
+  if (field.type === "theme-manager")
+    return renderSettingsThemeManager(field);
   if (field.type === "info") {
     const box = document.createElement("div");
     box.className = "settings-info";
@@ -1039,7 +1062,7 @@ function renderSettingsField(field) {
     controlWrap.appendChild(input);
   } else if (field.type === "select") {
     const sel = document.createElement("select");
-    for (const opt of field.options || []) {
+    for (const opt of getSettingFieldOptions(field)) {
       const ov = opt.value !== undefined ? opt.value : opt;
       const ol = opt.label !== undefined ? opt.label : opt;
       const option = document.createElement("option");
@@ -1204,8 +1227,104 @@ function renderSettingsActionGroup(field) {
   return wrap;
 }
 
-function runSettingsAction(action) {
+function renderSettingsThemeManager(field) {
+  const wrap = document.createElement("div");
+  wrap.className = "settings-action-group settings-theme-manager";
+  const title = document.createElement("div");
+  title.className = "settings-field-label";
+  title.textContent = field.label;
+  wrap.appendChild(title);
+  if (field.hint) {
+    const hint = document.createElement("div");
+    hint.className = "settings-field-hint";
+    hint.textContent = field.hint;
+    wrap.appendChild(hint);
+  }
+
+  const row = document.createElement("div");
+  row.className = "settings-action-row";
+  const exportBtn = document.createElement("button");
+  exportBtn.type = "button";
+  exportBtn.className = "mini-btn";
+  exportBtn.textContent = "Export current theme…";
+  exportBtn.addEventListener("click", function () {
+    runSettingsAction("export-theme");
+  });
+  row.appendChild(exportBtn);
+  const importBtn = document.createElement("button");
+  importBtn.type = "button";
+  importBtn.className = "mini-btn";
+  importBtn.textContent = "Import theme…";
+  importBtn.addEventListener("click", function () {
+    runSettingsAction("import-theme");
+  });
+  row.appendChild(importBtn);
+  wrap.appendChild(row);
+
+  const themes = typeof getUserThemes === "function" ? getUserThemes() : [];
+  const list = document.createElement("div");
+  list.className = "settings-theme-list";
+  if (!themes.length) {
+    const empty = document.createElement("div");
+    empty.className = "settings-theme-empty";
+    empty.textContent = "No imported themes yet.";
+    list.appendChild(empty);
+  } else {
+    for (const theme of themes) {
+      const item = document.createElement("div");
+      item.className = "settings-theme-item";
+      const name = document.createElement("span");
+      name.className = "settings-theme-name";
+      name.textContent = theme.name;
+      const meta = document.createElement("span");
+      meta.className = "settings-theme-meta";
+      meta.textContent = Object.keys(theme.colors).length + " tokens";
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "mini-btn";
+      del.textContent = "Delete";
+      del.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (
+          getSetting("confirmDestructive") &&
+          !confirm('Delete imported theme "' + theme.name + '"?')
+        )
+          return;
+        runSettingsAction("delete-theme", theme.id);
+      });
+      item.appendChild(name);
+      item.appendChild(meta);
+      item.appendChild(del);
+      list.appendChild(item);
+    }
+  }
+  wrap.appendChild(list);
+  return wrap;
+}
+
+function runSettingsAction(action, argument) {
   switch (action) {
+    case "export-theme":
+      if (typeof downloadCurrentThemeJSON === "function")
+        downloadCurrentThemeJSON();
+      break;
+    case "import-theme":
+      if (typeof openThemeImportPicker === "function") openThemeImportPicker();
+      break;
+    case "delete-theme":
+      if (typeof deleteUserTheme === "function" && deleteUserTheme(argument)) {
+        if (getSetting("theme") === argument)
+          setSetting(
+            "theme",
+            typeof getActiveBaseThemeId === "function"
+              ? getActiveBaseThemeId()
+              : "dark",
+          );
+        if (settingsModalIsOpen()) renderSettingsBody(currentSettingsTab());
+        toast("Theme deleted");
+      }
+      break;
     case "export-settings":
       downloadSettingsJSON();
       break;
@@ -1252,6 +1371,8 @@ function runSettingsAction(action) {
           // Remove the defaults written by resetAllSettings as well.
           localStorage.removeItem(SETTINGS_STORAGE_KEY);
           localStorage.removeItem("nodegroid:session:v1");
+          localStorage.removeItem(USER_THEMES_STORAGE_KEY);
+          localStorage.removeItem(THEME_BASE_STORAGE_KEY);
         } catch (e) {
           /* ignore */
         }

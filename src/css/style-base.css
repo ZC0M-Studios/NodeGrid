@@ -1141,6 +1141,43 @@ input.field-input[type="checkbox"] {
   flex-wrap: wrap;
   gap: 6px;
 }
+.settings-theme-manager .settings-field-hint {
+  display: block;
+  margin-bottom: 6px;
+}
+.settings-theme-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.settings-theme-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+}
+.settings-theme-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-primary);
+  font-size: 10px;
+}
+.settings-theme-meta {
+  color: var(--fg-muted);
+  font-size: 9px;
+}
+.settings-theme-empty {
+  color: var(--fg-muted);
+  font-size: 10px;
+  padding: 4px 0;
+}
 .settings-info {
   padding: 8px 2px;
 }

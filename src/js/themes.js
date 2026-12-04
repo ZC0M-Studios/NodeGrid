@@ -1,4 +1,4 @@
-// @anchor(arch) #26 3e362c3c-d2ec-4631-b8a4-9cd718d1ed30 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them.
+// @anchor(arch) #26 3e362c3c-d2ec-4631-b8a4-9cd718d1ed30 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module.
 // ============================================================
 // THEMES — token table behind the CSS custom-property layer.
 // ============================================================
@@ -6,15 +6,18 @@
 // Every token is emitted on document.documentElement as `--<token>` (for example
 // `bg-app` → `--bg-app`) and read from JS via getThemeColor().
 //
-// Extension points (later phases):
-//   * User themes: merge saved token maps into THEMES before applyTheme() runs.
+// Extension points:
+//   * User themes: stored in localStorage, merged over the last selected
+//     built-in theme by mergeUserTheme() before applyTheme() emits tokens.
 //   * Overrides: call applyTheme() with a theme id whose entry was cloned and patched.
 //   * New tokens: add the key to both themes. The `:root` block in
 //     style-base.scss/.css only mirrors THEMES.dark so the first paint is not
 //     colourless; keep the two in sync.
 //   * Colour editor (later phase): the semantic surface tokens under the core
 //     palette (hover, buttons, terminal, plot, selection, scrollbars) are the
-//     intended editing surface rather than one-off component colours.
+//     intended editing surface rather than one-off component colours. Add a
+//     per-theme `base` field in mergeUserTheme() when inheritance becomes
+//     user-selectable.
 // ============================================================
 
 const THEME_DEFAULT_ID = "dark";
@@ -106,10 +109,203 @@ const THEMES = {
 
 const THEME_TOKENS = Object.keys(THEMES[THEME_DEFAULT_ID]);
 
+const USER_THEMES_STORAGE_KEY = "nodegroid:user-themes:v1";
+const THEME_BASE_STORAGE_KEY = "nodegroid:theme-base:v1";
+const THEME_FILE_VERSION = 1;
+const THEME_FILE_APP = "nodegroid-theme";
+
 let currentThemeId = THEME_DEFAULT_ID;
+let lastBuiltInThemeId = readStoredBaseTheme();
+
+// ------------------------------------------------------------
+// Base theme tracking — missing user-theme tokens inherit from the last
+// built-in theme the user selected (dark when nothing is stored).
+// ------------------------------------------------------------
+
+function readStoredBaseTheme() {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const stored = localStorage.getItem(THEME_BASE_STORAGE_KEY);
+    if (stored && THEMES[stored]) return stored;
+  } catch (e) {
+    /* storage may be unavailable (private mode) */
+  }
+  return null;
+}
+
+function rememberBuiltInTheme(themeId) {
+  if (!THEMES[themeId]) return;
+  lastBuiltInThemeId = themeId;
+  try {
+    if (typeof localStorage !== "undefined")
+      localStorage.setItem(THEME_BASE_STORAGE_KEY, themeId);
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+function getActiveBaseThemeId() {
+  if (lastBuiltInThemeId && THEMES[lastBuiltInThemeId])
+    return lastBuiltInThemeId;
+  if (typeof getSetting === "function") {
+    const selected = getSetting("theme");
+    if (selected && THEMES[selected]) return selected;
+  }
+  return THEME_DEFAULT_ID;
+}
+
+// ------------------------------------------------------------
+// User theme storage and validation
+// ------------------------------------------------------------
+
+function sanitizeThemeId(value) {
+  const id = String(value == null ? "" : value).trim();
+  return /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(id) ? id : "";
+}
+
+function generateUserThemeId(existingIds) {
+  const ids = existingIds instanceof Set ? existingIds : new Set(existingIds || []);
+  let id = "";
+  do {
+    id =
+      "user-" +
+      Date.now().toString(36) +
+      "-" +
+      Math.random().toString(36).slice(2, 8);
+  } while (ids.has(id));
+  return id;
+}
+
+// Minimal validation: accept hex, rgb()/rgba()/hsl()/hsla() and named colours.
+function isValidThemeColor(value) {
+  if (typeof value !== "string") return false;
+  const color = value.trim();
+  if (!color || color.length > 64) return false;
+  if (/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color)) return true;
+  if (/^(?:rgb|rgba|hsl|hsla)\(\s*[-+.0-9%deg,\/\s]+\)$/i.test(color))
+    return true;
+  if (/^[a-z]{3,24}$/i.test(color)) return true;
+  return false;
+}
+
+function sanitizeThemeColors(raw) {
+  const colors = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return colors;
+  for (const token of THEME_TOKENS) {
+    if (!Object.prototype.hasOwnProperty.call(raw, token)) continue;
+    if (isValidThemeColor(raw[token])) colors[token] = raw[token].trim();
+  }
+  return colors;
+}
+
+function normalizeUserTheme(raw, options) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const colors = sanitizeThemeColors(raw.colors);
+  if (!Object.keys(colors).length) return null;
+  let id = sanitizeThemeId(raw.id);
+  if (!id) {
+    if (options && options.requireId) return null;
+    id = generateUserThemeId(options && options.ids);
+  }
+  const name =
+    typeof raw.name === "string" && raw.name.trim()
+      ? raw.name.trim().slice(0, 80)
+      : "Imported Theme";
+  const theme = { id: id, name: name, colors: colors };
+  if (typeof raw.createdAt === "string") theme.createdAt = raw.createdAt;
+  return theme;
+}
+
+function getUserThemes() {
+  let parsed = null;
+  try {
+    if (typeof localStorage === "undefined") return [];
+    const raw = localStorage.getItem(USER_THEMES_STORAGE_KEY);
+    if (!raw) return [];
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const seen = new Set();
+  const themes = [];
+  for (const item of parsed) {
+    const theme = normalizeUserTheme(item, { requireId: true });
+    if (!theme || seen.has(theme.id)) continue;
+    seen.add(theme.id);
+    themes.push(theme);
+  }
+  return themes;
+}
+
+function saveUserThemes(themes) {
+  const seen = new Set();
+  const clean = [];
+  for (const item of Array.isArray(themes) ? themes : []) {
+    const theme = normalizeUserTheme(item, { requireId: true });
+    if (!theme || seen.has(theme.id)) continue;
+    seen.add(theme.id);
+    clean.push(theme);
+  }
+  try {
+    if (typeof localStorage !== "undefined")
+      localStorage.setItem(USER_THEMES_STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {
+    /* ignore */
+  }
+  return clean;
+}
+
+function findUserTheme(themeId) {
+  if (!themeId || THEMES[themeId]) return null;
+  return (
+    getUserThemes().find(function (theme) {
+      return theme.id === themeId;
+    }) || null
+  );
+}
+
+function deleteUserTheme(themeId) {
+  const themes = getUserThemes();
+  const next = themes.filter(function (theme) {
+    return theme.id !== themeId;
+  });
+  if (next.length === themes.length) return false;
+  saveUserThemes(next);
+  return true;
+}
+
+// Merge recognised user tokens over the active built-in base. Unknown tokens
+// are ignored; missing tokens keep the base value.
+function mergeUserTheme(userTheme) {
+  const base = THEMES[getActiveBaseThemeId()] || THEMES[THEME_DEFAULT_ID];
+  const merged = Object.assign({}, base);
+  if (!userTheme || !userTheme.colors) return merged;
+  for (const token of THEME_TOKENS) {
+    const value = userTheme.colors[token];
+    if (isValidThemeColor(value)) merged[token] = value;
+  }
+  return merged;
+}
+
+function getThemeBaseId(themeId) {
+  if (THEMES[themeId]) return themeId;
+  return findUserTheme(themeId) ? getActiveBaseThemeId() : THEME_DEFAULT_ID;
+}
+
+function getThemeOptions() {
+  const options = [
+    { value: "dark", label: "Dark" },
+    { value: "light", label: "Light" },
+  ];
+  for (const theme of getUserThemes()) {
+    options.push({ value: theme.id, label: theme.name + " (imported)" });
+  }
+  return options;
+}
 
 function getTheme(themeId) {
-  return THEMES[themeId] || THEMES[THEME_DEFAULT_ID];
+  return resolveTheme(themeId);
 }
 
 function getCurrentThemeId() {
@@ -119,12 +315,21 @@ function getCurrentThemeId() {
 // Resolve the active theme, preferring the live `theme` setting so callers stay
 // correct even before applyTheme() has run (for example during settings render).
 function resolveTheme(themeId) {
-  if (themeId && THEMES[themeId]) return THEMES[themeId];
+  const requested =
+    themeId ||
+    (typeof getSetting === "function" ? getSetting("theme") : "") ||
+    currentThemeId;
+  if (THEMES[requested]) return THEMES[requested];
+  const user = findUserTheme(requested);
+  if (user) return mergeUserTheme(user);
   if (typeof getSetting === "function") {
     const stored = getSetting("theme");
     if (stored && THEMES[stored]) return THEMES[stored];
+    const storedUser = findUserTheme(stored);
+    if (storedUser) return mergeUserTheme(storedUser);
   }
-  return getTheme(currentThemeId);
+  if (THEMES[currentThemeId]) return THEMES[currentThemeId];
+  return THEMES[THEME_DEFAULT_ID];
 }
 
 function getThemeColor(token, themeId) {
@@ -134,9 +339,160 @@ function getThemeColor(token, themeId) {
   return THEMES[THEME_DEFAULT_ID][token] || "";
 }
 
+function getEffectiveTheme(themeId) {
+  const requested =
+    themeId ||
+    (typeof getSetting === "function" ? getSetting("theme") : "") ||
+    currentThemeId;
+  const user = findUserTheme(requested);
+  const id = THEMES[requested]
+    ? requested
+    : user
+      ? requested
+      : THEME_DEFAULT_ID;
+  const colors = user
+    ? mergeUserTheme(user)
+    : Object.assign({}, THEMES[id]);
+  const name = user ? user.name : id === "light" ? "Light" : "Dark";
+  return { id: id, name: name, colors: colors };
+}
+
+// ------------------------------------------------------------
+// Theme JSON import / export
+// ------------------------------------------------------------
+
+function exportEffectiveThemeJSON(themeId) {
+  const effective = getEffectiveTheme(themeId);
+  return {
+    version: THEME_FILE_VERSION,
+    app: THEME_FILE_APP,
+    theme: { name: effective.name, colors: effective.colors },
+  };
+}
+
+function themeFileSlug(name) {
+  const slug = String(name || "theme")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return slug || "theme";
+}
+
+function downloadCurrentThemeJSON(themeId) {
+  const data = exportEffectiveThemeJSON(themeId);
+  const filename =
+    "nodegroid-theme-" + themeFileSlug(data.theme.name) + ".json";
+  if (typeof downloadJSONFile === "function") {
+    downloadJSONFile(data, filename);
+  } else if (
+    typeof document !== "undefined" &&
+    typeof Blob === "function" &&
+    typeof URL !== "undefined"
+  ) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+  if (typeof toast === "function") toast("Theme exported");
+  return data;
+}
+
+function extractThemePayload(data) {
+  if (!data || typeof data !== "object")
+    throw new Error("Theme file is not a JSON object.");
+  if (data.app !== undefined && data.app !== THEME_FILE_APP)
+    throw new Error("Unsupported theme file.");
+  if (data.version !== undefined && data.version !== THEME_FILE_VERSION)
+    throw new Error("Unsupported theme version: " + data.version);
+  const theme =
+    data.theme && typeof data.theme === "object" ? data.theme : data;
+  if (
+    !theme.colors ||
+    typeof theme.colors !== "object" ||
+    Array.isArray(theme.colors)
+  )
+    throw new Error("Theme file must contain a colors object.");
+  return theme;
+}
+
+function importThemeData(data) {
+  const payload = extractThemePayload(data);
+  const existing = getUserThemes();
+  const ids = new Set(
+    existing.map(function (theme) {
+      return theme.id;
+    }),
+  );
+  for (const id of Object.keys(THEMES)) ids.add(id);
+  let id = sanitizeThemeId(payload.id);
+  if (!id || ids.has(id)) id = generateUserThemeId(ids);
+  const theme = normalizeUserTheme(
+    { id: id, name: payload.name, colors: payload.colors },
+    { requireId: true },
+  );
+  if (!theme) throw new Error("Theme contains no recognised colour tokens.");
+  existing.push(theme);
+  saveUserThemes(existing);
+  return theme;
+}
+
+function openThemeImportPicker() {
+  if (typeof document === "undefined") return;
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json,application/json";
+  input.style.display = "none";
+  input.onchange = function (e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (evt) {
+      try {
+        const theme = importThemeData(JSON.parse(evt.target.result));
+        if (typeof setSetting === "function") setSetting("theme", theme.id);
+        if (
+          typeof settingsModalIsOpen === "function" &&
+          settingsModalIsOpen() &&
+          typeof renderSettingsBody === "function"
+        )
+          renderSettingsBody(currentSettingsTab());
+        if (typeof toast === "function")
+          toast('Imported theme "' + theme.name + '"');
+      } catch (err) {
+        alert(
+          "Failed to import theme: " +
+            (err && err.message ? err.message : err),
+        );
+      }
+    };
+    reader.onerror = function () {
+      alert("Failed to read theme file.");
+    };
+    reader.readAsText(file);
+  };
+  document.body.appendChild(input);
+  input.click();
+  setTimeout(function () {
+    input.remove();
+  }, 0);
+}
+
 function applyTheme(themeId) {
-  const id = THEMES[themeId] ? themeId : THEME_DEFAULT_ID;
-  const theme = THEMES[id];
+  const user = themeId && !THEMES[themeId] ? findUserTheme(themeId) : null;
+  const id = THEMES[themeId] ? themeId : user ? themeId : THEME_DEFAULT_ID;
+  if (THEMES[id]) rememberBuiltInTheme(id);
+  const theme = user ? mergeUserTheme(user) : THEMES[id];
   currentThemeId = id;
 
   const root =
@@ -145,7 +501,13 @@ function applyTheme(themeId) {
     const style = root.style;
     if (style && typeof style.setProperty === "function") {
       for (const token of THEME_TOKENS) {
-        style.setProperty("--" + token, getThemeColor(token, id));
+        const value = theme[token];
+        style.setProperty(
+          "--" + token,
+          typeof value === "string" && value
+            ? value
+            : THEMES[THEME_DEFAULT_ID][token] || "",
+        );
       }
     }
     if (typeof root.setAttribute === "function") {

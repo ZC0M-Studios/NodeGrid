@@ -5401,7 +5401,10 @@ function initAppMenu() {
   if (themeBtn) {
     themeBtn.title = "Toggle theme";
     themeBtn.addEventListener("click", () => {
-      setSetting("theme", getSetting("theme") === "light" ? "dark" : "light");
+      const active = getSetting("theme");
+      const base =
+        typeof getThemeBaseId === "function" ? getThemeBaseId(active) : active;
+      setSetting("theme", base === "light" ? "dark" : "light");
     });
   }
 

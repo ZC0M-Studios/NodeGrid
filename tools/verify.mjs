@@ -336,6 +336,136 @@ if (failures === 0) {
   run('applyTheme("light")');
   ok(run("getCurrentThemeId()") === "light", "applyTheme records the active theme");
   run('applyTheme("dark")');
+
+  // ---- user themes (Phase 3) ----
+  run(
+    'localStorage.removeItem(USER_THEMES_STORAGE_KEY); localStorage.removeItem(THEME_BASE_STORAGE_KEY); setSetting("theme", "dark");',
+  );
+  const importedMeta = JSON.parse(
+    run(`(function () {
+      const theme = importThemeData({
+        app: "nodegroid-theme",
+        version: 1,
+        theme: {
+          name: "Ocean",
+          colors: {
+            accent: "#00aaff",
+            "bg-app": "#001122",
+            "not-a-token": "#ff0000",
+            "fg-primary": "not a colour",
+          },
+        },
+      });
+      return JSON.stringify(theme);
+    })()`),
+  );
+  ok(
+    importedMeta.id.indexOf("user-") === 0,
+    "importThemeData assigns a generated id",
+  );
+  ok(importedMeta.name === "Ocean", "importThemeData keeps the display name");
+  ok(
+    importedMeta.colors.accent === "#00aaff",
+    "importThemeData keeps valid tokens",
+  );
+  ok(
+    importedMeta.colors["not-a-token"] === undefined,
+    "importThemeData ignores unknown tokens",
+  );
+  ok(
+    importedMeta.colors["fg-primary"] === undefined,
+    "importThemeData drops invalid colour values",
+  );
+  ok(
+    run("getUserThemes().length") === 1,
+    "imported themes persist to localStorage",
+  );
+
+  const userId = JSON.stringify(importedMeta.id);
+  ok(
+    run(`getThemeColor("bg-app", ${userId})`) === "#001122",
+    "user theme tokens override the base theme",
+  );
+  ok(
+    run(`getThemeColor("fg-primary", ${userId})`) ===
+      run('THEMES.dark["fg-primary"]'),
+    "missing user-theme tokens fall back to dark",
+  );
+  ok(
+    run(
+      `getThemeOptions().some(function (o) { return o.value === ${userId}; })`,
+    ),
+    "the theme selector lists imported themes",
+  );
+
+  const duplicateMeta = JSON.parse(
+    run(`(function () {
+      const theme = importThemeData({
+        id: "dark",
+        name: "Dup",
+        colors: { accent: "#abcdef" },
+      });
+      return JSON.stringify(theme);
+    })()`),
+  );
+  ok(
+    duplicateMeta.id !== "dark" && duplicateMeta.id !== importedMeta.id,
+    "imported ids cannot shadow built-ins or existing themes",
+  );
+
+  run('applyTheme("light")');
+  ok(
+    run(`getThemeBaseId(${userId})`) === "light",
+    "user themes inherit from the last selected built-in",
+  );
+  ok(
+    run(`getThemeColor("bg-panel", ${userId})`) ===
+      run('THEMES.light["bg-panel"]'),
+    "missing tokens follow the new built-in base after switching",
+  );
+  run('applyTheme("dark")');
+  run(`applyTheme(${userId})`);
+  ok(
+    run("getCurrentThemeId()") === importedMeta.id,
+    "applyTheme accepts imported theme ids",
+  );
+  ok(
+    run(`getEffectiveTheme(${userId}).colors.accent`) === "#00aaff",
+    "getEffectiveTheme merges user overrides for export",
+  );
+  const exportedTheme = JSON.parse(
+    run(`JSON.stringify(exportEffectiveThemeJSON(${userId}))`),
+  );
+  ok(
+    exportedTheme.app === "nodegroid-theme" &&
+      Object.keys(exportedTheme.theme.colors).length ===
+        run("THEME_TOKENS.length"),
+    "export includes every effective token",
+  );
+  ok(
+    run(`(function () {
+      try { importThemeData({ colors: [] }); return false; }
+      catch (e) { return /colors object/.test(e.message); }
+    })()`),
+    "import rejects files without a colors object",
+  );
+  ok(
+    run(`(function () {
+      try { importThemeData({ colors: { "not-a-token": "#ffffff" } }); return false; }
+      catch (e) { return /recognised/.test(e.message); }
+    })()`),
+    "import rejects themes with no recognised tokens",
+  );
+  ok(run(`deleteUserTheme(${userId})`), "deleteUserTheme removes an imported theme");
+  ok(
+    run(`findUserTheme(${userId})`) === null,
+    "deleted user themes are no longer resolvable",
+  );
+  run('applyTheme("dark")');
+  run(
+    'localStorage.removeItem(USER_THEMES_STORAGE_KEY); localStorage.removeItem(THEME_BASE_STORAGE_KEY);',
+  );
+
   run('setSetting("plotBackground", "#123456"); syncGraphConfigFromSettings();');
   ok(
     run("graphConfig.backgroundColor") === "#123456",
