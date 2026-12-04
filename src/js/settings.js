@@ -124,6 +124,13 @@ const SETTINGS_DEFS = [
         hint: "Built-in or imported. The 🌓 button toggles Dark/Light.",
       },
       {
+        key: "themeOverrides",
+        label: "Theme overrides",
+        type: "theme-overrides",
+        default: {},
+        hint: "Override individual colour tokens on top of the selected theme. Unknown tokens are ignored.",
+      },
+      {
         key: "",
         type: "theme-manager",
         label: "Theme files",
@@ -629,7 +636,9 @@ function buildDefaultSettings() {
     for (const field of tab.fields) {
       if (!field.key) continue;
       out[field.key] =
-        field.type === "colorMap" ? { ...field.default } : field.default;
+        field.type === "colorMap" || field.type === "theme-overrides"
+          ? { ...field.default }
+          : field.default;
     }
   }
   return out;
@@ -739,9 +748,11 @@ function applyAllSettings() {
 }
 
 function setSetting(key, value) {
+  if (key === "themeOverrides" && typeof sanitizeThemeOverrides === "function")
+    value = sanitizeThemeOverrides(value);
   SETTINGS[key] = value;
   saveSettingsToStorage();
-  if (key === "theme") applyThemeSetting();
+  if (key === "theme" || key === "themeOverrides") applyThemeSetting();
   if (key === "playSpeed") applySpeedSetting();
   if (key === "showHints") {
     const hint = document.getElementById("hint");
@@ -849,6 +860,11 @@ function coerceSettingValue(def, value) {
     return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value)
       ? value
       : def.default;
+  }
+  if (def.type === "theme-overrides") {
+    return typeof sanitizeThemeOverrides === "function"
+      ? sanitizeThemeOverrides(value)
+      : {};
   }
   if (def.type === "colorMap") {
     const out = { ...def.default };
@@ -1019,6 +1035,8 @@ function renderSettingsBody(tabId) {
 function renderSettingsField(field) {
   if (field.type === "action-group")
     return renderSettingsActionGroup(field);
+  if (field.type === "theme-overrides")
+    return renderSettingsThemeOverrides(field);
   if (field.type === "theme-manager")
     return renderSettingsThemeManager(field);
   if (field.type === "info") {
@@ -1227,6 +1245,47 @@ function renderSettingsActionGroup(field) {
   return wrap;
 }
 
+function renderSettingsThemeOverrides(field) {
+  const wrap = document.createElement("div");
+  wrap.className = "settings-action-group settings-theme-overrides";
+  const title = document.createElement("div");
+  title.className = "settings-field-label";
+  title.textContent = field.label;
+  wrap.appendChild(title);
+  if (field.hint) {
+    const hint = document.createElement("div");
+    hint.className = "settings-field-hint";
+    hint.textContent = field.hint;
+    wrap.appendChild(hint);
+  }
+
+  const overrides = getSetting(field.key) || {};
+  const count = Object.keys(overrides).length;
+  const summary = document.createElement("div");
+  summary.className = "settings-theme-overrides-summary";
+  summary.textContent = count
+    ? count + (count === 1 ? " token overridden" : " tokens overridden")
+    : "No overrides — following the selected theme.";
+  wrap.appendChild(summary);
+
+  // Phase 5: per-token colour pickers render here and persist through
+  // setThemeOverride(token, value) from themes.js.
+
+  const row = document.createElement("div");
+  row.className = "settings-action-row";
+  const reset = document.createElement("button");
+  reset.type = "button";
+  reset.className = "mini-btn";
+  reset.textContent = "Reset overrides";
+  reset.disabled = count === 0;
+  reset.addEventListener("click", function () {
+    runSettingsAction("reset-theme-overrides");
+  });
+  row.appendChild(reset);
+  wrap.appendChild(row);
+  return wrap;
+}
+
 function renderSettingsThemeManager(field) {
   const wrap = document.createElement("div");
   wrap.className = "settings-action-group settings-theme-manager";
@@ -1311,6 +1370,18 @@ function runSettingsAction(action, argument) {
       break;
     case "import-theme":
       if (typeof openThemeImportPicker === "function") openThemeImportPicker();
+      break;
+    case "reset-theme-overrides":
+      if (
+        Object.keys(getSetting("themeOverrides") || {}).length &&
+        getSetting("confirmDestructive") &&
+        !confirm("Clear all theme overrides?")
+      )
+        break;
+      if (typeof clearThemeOverrides === "function") clearThemeOverrides();
+      else setSetting("themeOverrides", {});
+      if (settingsModalIsOpen()) renderSettingsBody(currentSettingsTab());
+      toast("Theme overrides cleared");
       break;
     case "delete-theme":
       if (typeof deleteUserTheme === "function" && deleteUserTheme(argument)) {

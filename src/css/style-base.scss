@@ -1231,6 +1231,17 @@ input.field-input[type="checkbox"] {
   font-size: 9px;
 }
 
+.settings-theme-overrides .settings-field-hint {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.settings-theme-overrides-summary {
+  color: var(--fg-muted);
+  font-size: 10px;
+  padding: 4px 0 6px;
+}
+
 .settings-theme-empty {
   color: var(--fg-muted);
   font-size: 10px;

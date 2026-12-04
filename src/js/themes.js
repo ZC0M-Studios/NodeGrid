@@ -1,4 +1,4 @@
-// @anchor(arch) #26 3e362c3c-d2ec-4631-b8a4-9cd718d1ed30 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module.
+// @anchor(arch) #26 3e362c3c-d2ec-4631-b8a4-9cd718d1ed30 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme.
 // ============================================================
 // THEMES — token table behind the CSS custom-property layer.
 // ============================================================
@@ -9,7 +9,9 @@
 // Extension points:
 //   * User themes: stored in localStorage, merged over the last selected
 //     built-in theme by mergeUserTheme() before applyTheme() emits tokens.
-//   * Overrides: call applyTheme() with a theme id whose entry was cloned and patched.
+//   * Partial overrides: the `themeOverrides` setting is a flat token map
+//     merged after the base (or user) theme by mergeThemeOverrides(). Use
+//     setThemeOverride()/clearThemeOverrides() as the write hooks.
 //   * New tokens: add the key to both themes. The `:root` block in
 //     style-base.scss/.css only mirrors THEMES.dark so the first paint is not
 //     colourless; keep the two in sync.
@@ -198,6 +200,12 @@ function sanitizeThemeColors(raw) {
   return colors;
 }
 
+// Partial overrides are a flat token map stored in settings. Unknown tokens
+// and invalid colours are dropped so an override can never blank a token.
+function sanitizeThemeOverrides(raw) {
+  return sanitizeThemeColors(raw);
+}
+
 function normalizeUserTheme(raw, options) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const colors = sanitizeThemeColors(raw.colors);
@@ -288,6 +296,46 @@ function mergeUserTheme(userTheme) {
   return merged;
 }
 
+// ------------------------------------------------------------
+// Partial overrides — persisted as the `themeOverrides` setting and merged
+// last, so they win over built-in and imported tokens alike.
+// ------------------------------------------------------------
+
+function getThemeOverrides() {
+  if (typeof getSetting !== "function") return {};
+  return sanitizeThemeOverrides(getSetting("themeOverrides"));
+}
+
+function setThemeOverrides(next) {
+  const clean = sanitizeThemeOverrides(next);
+  if (typeof setSetting === "function") setSetting("themeOverrides", clean);
+  return clean;
+}
+
+// Phase 5 colour pickers write individual tokens through this helper; it keeps
+// the stored map sanitised and re-applies the active theme via setSetting().
+function setThemeOverride(token, value) {
+  if (THEME_TOKENS.indexOf(token) === -1) return getThemeOverrides();
+  const next = getThemeOverrides();
+  if (isValidThemeColor(value)) next[token] = String(value).trim();
+  else delete next[token];
+  return setThemeOverrides(next);
+}
+
+function clearThemeOverrides() {
+  return setThemeOverrides({});
+}
+
+// Empty overrides are a true no-op: the resolved theme object is returned as-is.
+function mergeThemeOverrides(theme) {
+  const overrides = getThemeOverrides();
+  const tokens = Object.keys(overrides);
+  if (!tokens.length) return theme;
+  const merged = Object.assign({}, theme);
+  for (const token of tokens) merged[token] = overrides[token];
+  return merged;
+}
+
 function getThemeBaseId(themeId) {
   if (THEMES[themeId]) return themeId;
   return findUserTheme(themeId) ? getActiveBaseThemeId() : THEME_DEFAULT_ID;
@@ -319,17 +367,18 @@ function resolveTheme(themeId) {
     themeId ||
     (typeof getSetting === "function" ? getSetting("theme") : "") ||
     currentThemeId;
-  if (THEMES[requested]) return THEMES[requested];
+  if (THEMES[requested]) return mergeThemeOverrides(THEMES[requested]);
   const user = findUserTheme(requested);
-  if (user) return mergeUserTheme(user);
+  if (user) return mergeThemeOverrides(mergeUserTheme(user));
   if (typeof getSetting === "function") {
     const stored = getSetting("theme");
-    if (stored && THEMES[stored]) return THEMES[stored];
+    if (stored && THEMES[stored]) return mergeThemeOverrides(THEMES[stored]);
     const storedUser = findUserTheme(stored);
-    if (storedUser) return mergeUserTheme(storedUser);
+    if (storedUser) return mergeThemeOverrides(mergeUserTheme(storedUser));
   }
-  if (THEMES[currentThemeId]) return THEMES[currentThemeId];
-  return THEMES[THEME_DEFAULT_ID];
+  if (THEMES[currentThemeId])
+    return mergeThemeOverrides(THEMES[currentThemeId]);
+  return mergeThemeOverrides(THEMES[THEME_DEFAULT_ID]);
 }
 
 function getThemeColor(token, themeId) {
@@ -350,9 +399,9 @@ function getEffectiveTheme(themeId) {
     : user
       ? requested
       : THEME_DEFAULT_ID;
-  const colors = user
-    ? mergeUserTheme(user)
-    : Object.assign({}, THEMES[id]);
+  const colors = mergeThemeOverrides(
+    user ? mergeUserTheme(user) : Object.assign({}, THEMES[id]),
+  );
   const name = user ? user.name : id === "light" ? "Light" : "Dark";
   return { id: id, name: name, colors: colors };
 }
@@ -492,7 +541,9 @@ function applyTheme(themeId) {
   const user = themeId && !THEMES[themeId] ? findUserTheme(themeId) : null;
   const id = THEMES[themeId] ? themeId : user ? themeId : THEME_DEFAULT_ID;
   if (THEMES[id]) rememberBuiltInTheme(id);
-  const theme = user ? mergeUserTheme(user) : THEMES[id];
+  const theme = mergeThemeOverrides(
+    user ? mergeUserTheme(user) : THEMES[id],
+  );
   currentThemeId = id;
 
   const root =

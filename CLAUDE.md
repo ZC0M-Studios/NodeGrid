@@ -100,8 +100,13 @@ panels → main`.
   path. CSS uses `var(--token)`; JS reads colours via `getThemeColor(token)`.
   The `:root` block in `src/css/style-base.scss` and `src/css/style-base.css` mirrors `THEMES.dark` solely to
   prevent an unthemed first paint — keep it in sync. New tokens must be added to
-  both themes (and that block). Canvas colours follow the theme when the
-  `canvasBackground`/`gridColor` settings are unset; explicit values override.
+  both themes (and that block). A `themeOverrides` setting (flat token → colour
+  map) is sanitised in `themes.js` and merged **after** the base or user theme in
+  `resolveTheme()`, `getEffectiveTheme()` and `applyTheme()`, so CSS variables,
+  canvas colours and theme export agree. `setThemeOverride()`/`clearThemeOverrides()`
+  are the write hooks used by the Appearance UI. Canvas colours follow the theme
+  when the `canvasBackground`/`gridColor` settings are unset; explicit values
+  override.
 - **Panels/workspace:** `panels.js` owns the panel registry, dock/float geometry,
   panel visibility and workspace JSON/autosave. It wraps the existing panel DOM
   while preserving content IDs used by feature modules. Graph data and custom

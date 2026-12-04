@@ -151,7 +151,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 
 | ID | Kind | Lines | Title | Note |
 | ---: | --- | --- | --- | --- |
-| 26 | Architecture | 1 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. |
+| 26 | Architecture | 1 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme. |
 
 ### src/js/trace.js
 

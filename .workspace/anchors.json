@@ -335,10 +335,10 @@
       "startLine": 1,
       "endLine": 1,
       "title": "Theme tokens",
-      "note": "THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module.",
-      "hash": "72e69684f3dc15f083f8bf14744386f30458652ff5bfd62ea7cd22f77bbbcadf",
+      "note": "THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme.",
+      "hash": "f12547991b80938622cf90151db2b83e0b100e15d87c512ad96c63bd0834c726",
       "createdAt": "2026-12-04T10:44:13.632Z",
-      "updatedAt": "2026-12-04T19:55:35.226Z"
+      "updatedAt": "2026-12-04T20:07:25.379Z"
     }
   ],
   "tombstones": []

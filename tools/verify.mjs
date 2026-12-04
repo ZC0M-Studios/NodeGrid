@@ -466,6 +466,114 @@ if (failures === 0) {
     'localStorage.removeItem(USER_THEMES_STORAGE_KEY); localStorage.removeItem(THEME_BASE_STORAGE_KEY);',
   );
 
+  // ---- partial theme overrides (Phase 4) ----
+  run('setSetting("themeOverrides", {}); setSetting("theme", "dark");');
+  ok(
+    run("Object.keys(getThemeOverrides()).length") === 0,
+    "an empty override map is a no-op",
+  );
+  ok(
+    run('getThemeColor("accent")') === run('THEMES.dark["accent"]'),
+    "the base theme is unchanged without overrides",
+  );
+
+  run(
+    'setSetting("themeOverrides", { accent: "#123456", "bg-app": "#010203", "not-a-token": "#ff0000", "fg-primary": "not a colour" });',
+  );
+  const storedOverrides = JSON.parse(run("JSON.stringify(getThemeOverrides())"));
+  ok(storedOverrides.accent === "#123456", "valid overrides are kept");
+  ok(
+    storedOverrides["not-a-token"] === undefined,
+    "unknown override tokens are ignored",
+  );
+  ok(
+    storedOverrides["fg-primary"] === undefined,
+    "invalid override colours are dropped",
+  );
+  ok(
+    run('getThemeColor("accent")') === "#123456",
+    "overrides win over the base theme",
+  );
+  ok(
+    run('getThemeColor("bg-app")') === "#010203",
+    "overrides apply to surface tokens",
+  );
+  ok(
+    run('getThemeColor("fg-primary")') === run('THEMES.dark["fg-primary"]'),
+    "untouched tokens still follow the base theme",
+  );
+  ok(
+    run('applyTheme("dark").accent') === "#123456",
+    "applyTheme emits the merged theme",
+  );
+
+  const persistedOverrides = JSON.parse(
+    run("localStorage.getItem(SETTINGS_STORAGE_KEY)"),
+  );
+  ok(
+    persistedOverrides.themeOverrides &&
+      persistedOverrides.themeOverrides.accent === "#123456" &&
+      persistedOverrides.themeOverrides["not-a-token"] === undefined,
+    "overrides persist sanitised in the settings store",
+  );
+  ok(
+    run(
+      'JSON.stringify(coerceSettingValue(findSettingField("themeOverrides"), { accent: "#abcdef", bogus: "#ffffff", "fg-muted": "not a colour" }))',
+    ) === '{"accent":"#abcdef"}',
+    "imported overrides are sanitised",
+  );
+
+  run('setThemeOverride("border", "#abcdef")');
+  ok(
+    run('getThemeColor("border")') === "#abcdef",
+    "setThemeOverride updates a single token",
+  );
+  run('setThemeOverride("border", "not a colour")');
+  ok(
+    run('getThemeColor("border")') === run('THEMES.dark["border"]'),
+    "setThemeOverride removes invalid values",
+  );
+
+  const overrideUserId = JSON.parse(
+    run(`(function () {
+      const theme = importThemeData({ name: "Override Base", colors: { accent: "#00aaff", "bg-app": "#001122", "fg-muted": "#111111" } });
+      return JSON.stringify(theme.id);
+    })()`),
+  );
+  const overrideUserJson = JSON.stringify(overrideUserId);
+  ok(
+    run(`getThemeColor("accent", ${overrideUserJson})`) === "#123456",
+    "overrides win over imported theme tokens",
+  );
+  ok(
+    run(`getThemeColor("bg-app", ${overrideUserJson})`) === "#010203",
+    "overrides win over imported surface tokens",
+  );
+  ok(
+    run(`getThemeColor("fg-muted", ${overrideUserJson})`) === "#111111",
+    "imported tokens without overrides are preserved",
+  );
+
+  run("clearThemeOverrides()");
+  ok(
+    run(`getThemeColor("accent", ${overrideUserJson})`) === "#00aaff",
+    "clearing overrides restores the imported theme",
+  );
+  ok(
+    run(`getThemeColor("bg-app", ${overrideUserJson})`) === "#001122",
+    "clearing overrides restores imported surface tokens",
+  );
+  ok(
+    run("Object.keys(getThemeOverrides()).length") === 0,
+    "clearThemeOverrides empties the override map",
+  );
+
+  run(`deleteUserTheme(${overrideUserJson})`);
+  run('setSetting("theme", "dark");');
+  run(
+    'localStorage.removeItem(USER_THEMES_STORAGE_KEY); localStorage.removeItem(THEME_BASE_STORAGE_KEY);',
+  );
+
   run('setSetting("plotBackground", "#123456"); syncGraphConfigFromSettings();');
   ok(
     run("graphConfig.backgroundColor") === "#123456",
