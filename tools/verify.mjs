@@ -636,6 +636,136 @@ if (failures === 0) {
     'localStorage.removeItem(USER_THEMES_STORAGE_KEY); localStorage.removeItem(THEME_BASE_STORAGE_KEY);',
   );
 
+  // ---- theme inheritance (Phase 6) ----
+  run(
+    'setSetting("themeOverrides", {}); setSetting("theme", "dark"); localStorage.removeItem(USER_THEMES_STORAGE_KEY); localStorage.removeItem(THEME_BASE_STORAGE_KEY);',
+  );
+  const parentTheme = JSON.parse(
+    run(`(function () {
+      return JSON.stringify(importThemeData({
+        name: "Inherit Parent",
+        colors: { accent: "#111111", "bg-app": "#222222", "fg-muted": "#333333" },
+      }));
+    })()`),
+  );
+  const childTheme = JSON.parse(
+    run(`(function () {
+      return JSON.stringify(importThemeData({
+        name: "Inherit Child",
+        extends: ${JSON.stringify(parentTheme.id)},
+        colors: { accent: "#aaaaaa" },
+      }));
+    })()`),
+  );
+  const childJson = JSON.stringify(childTheme.id);
+  ok(
+    childTheme.extends === parentTheme.id,
+    "import keeps a resolvable extends parent",
+  );
+  ok(
+    run(`getThemeColor("accent", ${childJson})`) === "#aaaaaa",
+    "own tokens win over the extended theme",
+  );
+  ok(
+    run(`getThemeColor("bg-app", ${childJson})`) === "#222222",
+    "extended tokens fill missing values",
+  );
+  ok(
+    run(`getThemeColor("fg-primary", ${childJson})`) ===
+      run('THEMES.dark["fg-primary"]'),
+    "unset tokens fall through the chain to the base theme",
+  );
+  ok(
+    run(`getThemeBaseId(${childJson})`) === "dark",
+    "getThemeBaseId follows the extends chain",
+  );
+
+  run('setSetting("themeOverrides", { accent: "#cccccc" });');
+  ok(
+    run(`getThemeColor("accent", ${childJson})`) === "#cccccc",
+    "theme overrides win over inherited tokens",
+  );
+  run("clearThemeOverrides()");
+
+  const exportedChild = JSON.parse(
+    run(`JSON.stringify(exportEffectiveThemeJSON(${childJson}))`),
+  );
+  ok(
+    exportedChild.theme.extends === parentTheme.id,
+    "export includes the extends parent",
+  );
+  const roundTripChild = JSON.parse(
+    run(`(function () {
+      const data = exportEffectiveThemeJSON(${childJson});
+      data.theme.name = "Inherit Round Trip";
+      return JSON.stringify(importThemeData(data));
+    })()`),
+  );
+  ok(
+    roundTripChild.extends === parentTheme.id,
+    "extends round-trips through export/import",
+  );
+
+  const danglingTheme = JSON.parse(
+    run(`JSON.stringify(importThemeData({
+      name: "Dangling",
+      extends: "user-does-not-exist",
+      colors: { border: "#dddddd" },
+    }))`),
+  );
+  const danglingJson = JSON.stringify(danglingTheme.id);
+  ok(
+    danglingTheme.extends === undefined,
+    "import drops an unknown extends parent",
+  );
+  ok(
+    run(`getThemeColor("border", ${danglingJson})`) === "#dddddd",
+    "a dangling parent keeps the theme's own tokens",
+  );
+  ok(
+    run(`getThemeColor("bg-app", ${danglingJson})`) ===
+      run('THEMES.dark["bg-app"]'),
+    "a dangling parent falls back to the active base",
+  );
+
+  const deltaTheme = JSON.parse(
+    run(`JSON.stringify(importThemeData({
+      name: "Delta",
+      extends: "light",
+      colors: {},
+    }))`),
+  );
+  const deltaJson = JSON.stringify(deltaTheme.id);
+  ok(
+    deltaTheme.extends === "light" &&
+      run(`getThemeColor("bg-app", ${deltaJson})`) ===
+        run('THEMES.light["bg-app"]'),
+    "an extends-only theme inherits its parent",
+  );
+  ok(
+    run(`getThemeBaseId(${deltaJson})`) === "light",
+    "getThemeBaseId resolves a light-extending theme",
+  );
+
+  run(`saveUserThemes([
+    { id: "user-cycle-a", name: "Cycle A", colors: { accent: "#010101" }, extends: "user-cycle-b" },
+    { id: "user-cycle-b", name: "Cycle B", colors: { accent: "#020202" }, extends: "user-cycle-a" },
+  ]);`);
+  ok(
+    run('getThemeColor("bg-app", "user-cycle-a")') ===
+      run('THEMES.dark["bg-app"]') &&
+      run('getThemeColor("accent", "user-cycle-a")') === "#010101",
+    "cyclic extends chains terminate and still apply own tokens",
+  );
+  ok(
+    run('getThemeBaseId("user-cycle-a")') === "dark",
+    "a cyclic chain falls back to a safe base",
+  );
+
+  run(
+    'localStorage.removeItem(USER_THEMES_STORAGE_KEY); localStorage.removeItem(THEME_BASE_STORAGE_KEY); setSetting("theme", "dark"); setSetting("themeOverrides", {}); applyTheme("dark");',
+  );
+
   run('setSetting("plotBackground", "#123456"); syncGraphConfigFromSettings();');
   ok(
     run("graphConfig.backgroundColor") === "#123456",

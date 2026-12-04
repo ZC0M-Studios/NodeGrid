@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Theme inheritance (Phase 6): user themes and built-ins can declare an `extends` parent, resolved parent-first with cycle protection before `themeOverrides`; import validates the parent (dangling references are dropped) and export round-trips the field. Settings → Appearance shows the parent next to the token count. (src/js/themes.js, src/js/settings.js, tools/verify.mjs, README.md)
 - Theme overrides (Phase 5): Settings → Appearance now has a live colour editor for 20 curated tokens (backgrounds, text, accent, borders, canvas, terminal, selection). Swatches and raw CSS value fields write through setThemeOverride()/clearThemeOverrides(), per-token reset falls back to the active theme, and Reset all overrides clears the map without a modal re-render on each pick. (src/js/themes.js, src/js/settings.js, src/css/style-base.scss, src/css/style-base.css, tools/verify.mjs, README.md)
 - Theme overrides (Phase 4): the `themeOverrides` setting stores a sanitised token → colour map in the existing settings store and merges it over the active built-in or imported theme; Settings → Appearance shows the override count with a **Reset overrides** action, and `themes.js` exposes `setThemeOverride`/`clearThemeOverrides` write hooks for the upcoming per-token editor.
 - User theme JSON import/export: themes.js stores imported themes in localStorage, merges recognised tokens over the last selected built-in, and exposes getThemeOptions/importThemeData/exportEffectiveThemeJSON; Settings → Appearance adds the theme selector plus a Theme files manager for import, export and delete.
@@ -19,6 +20,7 @@
 - Added verified coverage to `tools/verify.mjs` for type colors/shapes/gradients, conversion compatibility and runtime/codegen parity, container propagation, `Is Valid`, and local variable lifecycle.
 
 ### Changed
+- Theme resolution now flows extended theme → own colours → themeOverrides for resolveTheme(), getEffectiveTheme() and applyTheme(); getThemeBaseId() follows the chain so the light stylesheet and 🌓 toggle work for themes extending light. Existing themes without extends keep the last-built-in fallback.
 - `applyTheme()`, `resolveTheme()` and `getEffectiveTheme()` now apply `themeOverrides` last, so CSS variables, `getThemeColor()` and theme export stay consistent; overrides are persisted sanitised and unknown or invalid tokens are ignored.
 - The Theme selector moved to Settings → Appearance and now lists imported themes alongside Dark/Light; applyTheme() resolves user ids, the light stylesheet follows the resolved base theme, clear-storage clears imported themes, and the 🌓 button toggles the active base theme.
 - Expanded the theme token layer with semantic hover/active, button, terminal, plot, selection and scrollbar colours; style-base.scss/.css and the plot canvas now follow the active theme while explicit plot/canvas settings still override. (src/js/themes.js, src/css/style-base.scss, src/css/style-base.css, src/js/main.js, tools/verify.mjs, README.md)

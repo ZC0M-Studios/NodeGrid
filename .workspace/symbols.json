@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 873,
+  "count": 877,
   "symbols": [
     {
       "name": "CODEGEN_TARGETS",
@@ -3618,25 +3618,25 @@
       "name": "runSettingsAction",
       "kind": "function",
       "file": "src/js/settings.js",
-      "line": 1481
+      "line": 1490
     },
     {
       "name": "timestampSlug",
       "kind": "function",
       "file": "src/js/settings.js",
-      "line": 1575
+      "line": 1584
     },
     {
       "name": "downloadJSONFile",
       "kind": "function",
       "file": "src/js/settings.js",
-      "line": 1579
+      "line": 1588
     },
     {
       "name": "toast",
       "kind": "function",
       "file": "src/js/settings.js",
-      "line": 1595
+      "line": 1604
     },
     {
       "name": "TEST_BENCH",
@@ -3786,265 +3786,289 @@
       "name": "THEME_DEFAULT_ID",
       "kind": "variable",
       "file": "src/js/themes.js",
-      "line": 26
+      "line": 29
     },
     {
       "name": "THEMES",
       "kind": "variable",
       "file": "src/js/themes.js",
-      "line": 28
+      "line": 31
     },
     {
-      "name": "THEME_TOKENS",
-      "kind": "variable",
-      "file": "src/js/themes.js",
-      "line": 113
-    },
-    {
-      "name": "THEME_EDITOR_TOKENS",
+      "name": "THEME_BUILTIN_EXTENDS",
       "kind": "variable",
       "file": "src/js/themes.js",
       "line": 122
     },
     {
+      "name": "THEME_TOKENS",
+      "kind": "variable",
+      "file": "src/js/themes.js",
+      "line": 126
+    },
+    {
+      "name": "THEME_EDITOR_TOKENS",
+      "kind": "variable",
+      "file": "src/js/themes.js",
+      "line": 135
+    },
+    {
       "name": "themeColorToHex",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 148
+      "line": 161
     },
     {
       "name": "USER_THEMES_STORAGE_KEY",
       "kind": "variable",
       "file": "src/js/themes.js",
-      "line": 198
+      "line": 211
     },
     {
       "name": "THEME_BASE_STORAGE_KEY",
       "kind": "variable",
       "file": "src/js/themes.js",
-      "line": 199
+      "line": 212
     },
     {
       "name": "THEME_FILE_VERSION",
       "kind": "variable",
       "file": "src/js/themes.js",
-      "line": 200
+      "line": 213
     },
     {
       "name": "THEME_FILE_APP",
       "kind": "variable",
       "file": "src/js/themes.js",
-      "line": 201
+      "line": 214
     },
     {
       "name": "currentThemeId",
       "kind": "variable",
       "file": "src/js/themes.js",
-      "line": 203
+      "line": 216
     },
     {
       "name": "lastBuiltInThemeId",
       "kind": "variable",
       "file": "src/js/themes.js",
-      "line": 204
+      "line": 217
     },
     {
       "name": "readStoredBaseTheme",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 211
+      "line": 224
     },
     {
       "name": "rememberBuiltInTheme",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 222
+      "line": 235
     },
     {
       "name": "getActiveBaseThemeId",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 233
+      "line": 246
     },
     {
       "name": "sanitizeThemeId",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 247
+      "line": 260
     },
     {
       "name": "generateUserThemeId",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 252
+      "line": 265
     },
     {
       "name": "isValidThemeColor",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 266
+      "line": 279
     },
     {
       "name": "sanitizeThemeColors",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 277
+      "line": 290
     },
     {
       "name": "sanitizeThemeOverrides",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 289
+      "line": 302
     },
     {
       "name": "normalizeUserTheme",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 293
+      "line": 306
     },
     {
       "name": "getUserThemes",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 311
+      "line": 327
     },
     {
       "name": "saveUserThemes",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 333
+      "line": 349
     },
     {
       "name": "findUserTheme",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 351
+      "line": 367
     },
     {
       "name": "deleteUserTheme",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 360
+      "line": 376
+    },
+    {
+      "name": "getThemeParentId",
+      "kind": "function",
+      "file": "src/js/themes.js",
+      "line": 392
+    },
+    {
+      "name": "isThemeIdKnown",
+      "kind": "function",
+      "file": "src/js/themes.js",
+      "line": 400
+    },
+    {
+      "name": "resolveThemeColors",
+      "kind": "function",
+      "file": "src/js/themes.js",
+      "line": 408
     },
     {
       "name": "mergeUserTheme",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 372
+      "line": 443
     },
     {
       "name": "getThemeOverrides",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 388
+      "line": 457
     },
     {
       "name": "setThemeOverrides",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 393
+      "line": 462
     },
     {
       "name": "setThemeOverride",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 401
+      "line": 470
     },
     {
       "name": "clearThemeOverrides",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 409
+      "line": 478
     },
     {
       "name": "mergeThemeOverrides",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 414
+      "line": 483
     },
     {
       "name": "getThemeBaseId",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 423
+      "line": 495
     },
     {
       "name": "getThemeOptions",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 428
+      "line": 510
     },
     {
       "name": "getTheme",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 439
+      "line": 521
     },
     {
       "name": "getCurrentThemeId",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 443
+      "line": 525
     },
     {
       "name": "resolveTheme",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 449
+      "line": 531
     },
     {
       "name": "getThemeColor",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 468
+      "line": 548
     },
     {
       "name": "getEffectiveTheme",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 475
+      "line": 555
     },
     {
       "name": "exportEffectiveThemeJSON",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 497
+      "line": 577
     },
     {
       "name": "themeFileSlug",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 506
+      "line": 590
     },
     {
       "name": "downloadCurrentThemeJSON",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 515
+      "line": 599
     },
     {
       "name": "extractThemePayload",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 544
+      "line": 628
     },
     {
       "name": "importThemeData",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 562
+      "line": 646
     },
     {
       "name": "openThemeImportPicker",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 583
+      "line": 678
     },
     {
       "name": "applyTheme",
       "kind": "function",
       "file": "src/js/themes.js",
-      "line": 624
+      "line": 719
     },
     {
       "name": "TRACE",

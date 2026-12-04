@@ -134,7 +134,7 @@ const SETTINGS_DEFS = [
         key: "",
         type: "theme-manager",
         label: "Theme files",
-        hint: "Import a theme JSON file, export the current effective theme, or remove imported themes. Missing tokens follow the last selected built-in theme.",
+        hint: "Import a theme JSON file, export the current effective theme, or remove imported themes. Missing tokens follow the theme's `extends` parent, or the last selected built-in theme.",
       },
       {
         key: "canvasBackground",
@@ -1453,7 +1453,16 @@ function renderSettingsThemeManager(field) {
       name.textContent = theme.name;
       const meta = document.createElement("span");
       meta.className = "settings-theme-meta";
-      meta.textContent = Object.keys(theme.colors).length + " tokens";
+      const parent =
+        theme.extends &&
+        typeof isThemeIdKnown === "function" &&
+        isThemeIdKnown(theme.extends)
+          ? theme.extends
+          : "";
+      meta.textContent =
+        Object.keys(theme.colors).length +
+        " tokens" +
+        (parent ? " · extends " + parent : "");
       const del = document.createElement("button");
       del.type = "button";
       del.className = "mini-btn";

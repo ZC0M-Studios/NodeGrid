@@ -1,4 +1,4 @@
-// @anchor(arch) #26 3e362c3c-d2ec-4631-b8a4-9cd718d1ed30 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme. Phase 5 adds THEME_EDITOR_TOKENS (curated token/label/group metadata for the Appearance colour editor) and themeColorToHex() for the <input type="color"> swatches.
+// @anchor(arch) #26 3e362c3c-d2ec-4631-b8a4-9cd718d1ed30 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme. Phase 5 adds THEME_EDITOR_TOKENS (curated token/label/group metadata for the Appearance colour editor) and themeColorToHex() for the <input type="color"> swatches. Phase 6 adds an optional `extends` parent to user themes (and THEME_BUILTIN_EXTENDS for built-ins), resolved parent-first with cycle protection before overrides are applied.
 // ============================================================
 // THEMES — token table behind the CSS custom-property layer.
 // ============================================================
@@ -18,9 +18,12 @@
 //   * Colour editor (Phase 5): THEME_EDITOR_TOKENS below is the curated list
 //     rendered by Settings ▸ Appearance. It is hard-coded for now; a later
 //     phase can derive it from THEME_TOKENS plus per-token metadata (label,
-//     group, alpha support) instead of maintaining the list by hand. Add a
-//     per-theme `base` field in mergeUserTheme() when inheritance becomes
-//     user-selectable.
+//     group, alpha support) instead of maintaining the list by hand.
+//   * Inheritance (Phase 6): a user theme may carry `extends` (another theme
+//     id). resolveThemeColors() lays the parent's colours down first, then the
+//     theme's own tokens, and mergeThemeOverrides() still wins last. A later
+//     phase can extend the same hook to multiple parents or per-token
+//     composition.
 // ============================================================
 
 const THEME_DEFAULT_ID = "dark";
@@ -108,6 +111,16 @@ const THEMES = {
     "scrollbar-thumb": "rgba(0, 150, 100, 0.35)",
     "scrollbar-track": "rgba(0, 0, 0, 0.06)",
   },
+};
+
+// Built-in themes stay flat token maps so THEME_TOKENS and CSS emission remain
+// simple. Optional built-in inheritance lives here (id → parent id) instead of
+// adding metadata keys to THEMES; nothing uses it yet, but a future
+// high-contrast variant could declare `"high-contrast": "dark"` and only list
+// the tokens that differ. User themes carry the same information as an
+// `extends` field on the theme object.
+const THEME_BUILTIN_EXTENDS = {
+  // "high-contrast": "dark",
 };
 
 const THEME_TOKENS = Object.keys(THEMES[THEME_DEFAULT_ID]);
@@ -293,7 +306,9 @@ function sanitizeThemeOverrides(raw) {
 function normalizeUserTheme(raw, options) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const colors = sanitizeThemeColors(raw.colors);
-  if (!Object.keys(colors).length) return null;
+  const parent = sanitizeThemeId(raw.extends);
+  // A theme with no own colours is only meaningful when it inherits one.
+  if (!Object.keys(colors).length && !parent) return null;
   let id = sanitizeThemeId(raw.id);
   if (!id) {
     if (options && options.requireId) return null;
@@ -304,6 +319,7 @@ function normalizeUserTheme(raw, options) {
       ? raw.name.trim().slice(0, 80)
       : "Imported Theme";
   const theme = { id: id, name: name, colors: colors };
+  if (parent) theme.extends = parent;
   if (typeof raw.createdAt === "string") theme.createdAt = raw.createdAt;
   return theme;
 }
@@ -367,17 +383,70 @@ function deleteUserTheme(themeId) {
   return true;
 }
 
-// Merge recognised user tokens over the active built-in base. Unknown tokens
-// are ignored; missing tokens keep the base value.
-function mergeUserTheme(userTheme) {
-  const base = THEMES[getActiveBaseThemeId()] || THEMES[THEME_DEFAULT_ID];
-  const merged = Object.assign({}, base);
-  if (!userTheme || !userTheme.colors) return merged;
-  for (const token of THEME_TOKENS) {
-    const value = userTheme.colors[token];
-    if (isValidThemeColor(value)) merged[token] = value;
+// ------------------------------------------------------------
+// Inheritance (Phase 6)
+// ------------------------------------------------------------
+
+// Parent declared by a theme: user themes use `extends`, built-ins use the
+// THEME_BUILTIN_EXTENDS map. Empty string means "inherit the active base".
+function getThemeParentId(themeId) {
+  if (!themeId) return "";
+  const user = findUserTheme(themeId);
+  const raw = user ? user.extends : THEME_BUILTIN_EXTENDS[themeId];
+  const parent = sanitizeThemeId(raw);
+  return parent === themeId ? "" : parent;
+}
+
+function isThemeIdKnown(themeId) {
+  return !!(themeId && (THEMES[themeId] || findUserTheme(themeId)));
+}
+
+// Resolve a theme's colours before overrides: extended theme first, then its own
+// tokens. `seen` breaks cycles so a bad file cannot hang or crash resolution.
+// Phase 6 only promises one level, but deeper chains resolve recursively; a
+// future phase could add multiple parents or per-token composition here.
+function resolveThemeColors(themeId, seen) {
+  const visiting = seen || new Set();
+  if (!themeId || visiting.has(themeId))
+    return Object.assign({}, THEMES[THEME_DEFAULT_ID]);
+  visiting.add(themeId);
+
+  const user = findUserTheme(themeId);
+  const parentId = getThemeParentId(themeId);
+  let colors;
+  if (parentId && isThemeIdKnown(parentId)) {
+    colors = resolveThemeColors(parentId, visiting);
+  } else if (user) {
+    // No `extends` (or a dangling one): keep the Phase 3 behaviour and inherit
+    // the last selected built-in theme.
+    colors = Object.assign(
+      {},
+      THEMES[getActiveBaseThemeId()] || THEMES[THEME_DEFAULT_ID],
+    );
+  } else {
+    colors = Object.assign({}, THEMES[THEME_DEFAULT_ID]);
   }
-  return merged;
+
+  const own = user ? user.colors : THEMES[themeId];
+  if (own) {
+    for (const token of THEME_TOKENS) {
+      const value = own[token];
+      if (isValidThemeColor(value)) colors[token] = value.trim();
+    }
+  }
+  return colors;
+}
+
+// Merge a user theme over its extended theme (or the active built-in base when
+// there is no `extends`). Unknown tokens are ignored; missing tokens keep the
+// inherited value.
+function mergeUserTheme(userTheme) {
+  if (!userTheme || !userTheme.id)
+    return Object.assign(
+      {},
+      THEMES[getActiveBaseThemeId()] || THEMES[THEME_DEFAULT_ID],
+    );
+  return resolveThemeColors(userTheme.id);
 }
 
 // ------------------------------------------------------------
@@ -420,9 +489,22 @@ function mergeThemeOverrides(theme) {
   return merged;
 }
 
+// Follow `extends` to the nearest built-in ancestor so the light stylesheet and
+// the 🌓 toggle know which base stylesheet applies. Themes without `extends`
+// keep the Phase 3 result (the last selected built-in).
 function getThemeBaseId(themeId) {
-  if (THEMES[themeId]) return themeId;
-  return findUserTheme(themeId) ? getActiveBaseThemeId() : THEME_DEFAULT_ID;
+  const seen = new Set();
+  let id = themeId;
+  while (id && !seen.has(id)) {
+    seen.add(id);
+    if (THEMES[id]) return id;
+    const user = findUserTheme(id);
+    if (!user) return THEME_DEFAULT_ID;
+    const parent = sanitizeThemeId(user.extends);
+    if (!parent || parent === id) return getActiveBaseThemeId();
+    id = parent;
+  }
+  return THEME_DEFAULT_ID;
 }
 
 function getThemeOptions() {
@@ -451,18 +533,16 @@ function resolveTheme(themeId) {
     themeId ||
     (typeof getSetting === "function" ? getSetting("theme") : "") ||
     currentThemeId;
-  if (THEMES[requested]) return mergeThemeOverrides(THEMES[requested]);
-  const user = findUserTheme(requested);
-  if (user) return mergeThemeOverrides(mergeUserTheme(user));
+  if (THEMES[requested] || findUserTheme(requested))
+    return mergeThemeOverrides(resolveThemeColors(requested));
   if (typeof getSetting === "function") {
     const stored = getSetting("theme");
-    if (stored && THEMES[stored]) return mergeThemeOverrides(THEMES[stored]);
-    const storedUser = findUserTheme(stored);
-    if (storedUser) return mergeThemeOverrides(mergeUserTheme(storedUser));
+    if (stored && (THEMES[stored] || findUserTheme(stored)))
+      return mergeThemeOverrides(resolveThemeColors(stored));
   }
-  if (THEMES[currentThemeId])
-    return mergeThemeOverrides(THEMES[currentThemeId]);
-  return mergeThemeOverrides(THEMES[THEME_DEFAULT_ID]);
+  if (THEMES[currentThemeId] || findUserTheme(currentThemeId))
+    return mergeThemeOverrides(resolveThemeColors(currentThemeId));
+  return mergeThemeOverrides(resolveThemeColors(THEME_DEFAULT_ID));
 }
 
 function getThemeColor(token, themeId) {
@@ -477,17 +557,17 @@ function getEffectiveTheme(themeId) {
     themeId ||
     (typeof getSetting === "function" ? getSetting("theme") : "") ||
     currentThemeId;
-  const user = findUserTheme(requested);
-  const id = THEMES[requested]
-    ? requested
-    : user
-      ? requested
-      : THEME_DEFAULT_ID;
-  const colors = mergeThemeOverrides(
-    user ? mergeUserTheme(user) : Object.assign({}, THEMES[id]),
-  );
+  const known = !!(THEMES[requested] || findUserTheme(requested));
+  const id = known ? requested : THEME_DEFAULT_ID;
+  const user = findUserTheme(id);
+  // resolveThemeColors() layers `extends`; overrides are still applied last so
+  // exported colours match what the UI is showing.
+  const colors = mergeThemeOverrides(resolveThemeColors(id));
   const name = user ? user.name : id === "light" ? "Light" : "Dark";
-  return { id: id, name: name, colors: colors };
+  const theme = { id: id, name: name, colors: colors };
+  const parentId = getThemeParentId(id);
+  if (parentId && isThemeIdKnown(parentId)) theme.extends = parentId;
+  return theme;
 }
 
 // ------------------------------------------------------------
@@ -496,10 +576,14 @@ function getEffectiveTheme(themeId) {
 
 function exportEffectiveThemeJSON(themeId) {
   const effective = getEffectiveTheme(themeId);
+  const theme = { name: effective.name, colors: effective.colors };
+  // Round-trip `extends`. Colours are still fully resolved, so older readers
+  // that ignore the field receive a complete theme.
+  if (effective.extends) theme.extends = effective.extends;
   return {
     version: THEME_FILE_VERSION,
     app: THEME_FILE_APP,
-    theme: { name: effective.name, colors: effective.colors },
+    theme: theme,
   };
 }
 
@@ -571,10 +655,21 @@ function importThemeData(data) {
   let id = sanitizeThemeId(payload.id);
   if (!id || ids.has(id)) id = generateUserThemeId(ids);
   const theme = normalizeUserTheme(
-    { id: id, name: payload.name, colors: payload.colors },
+    {
+      id: id,
+      name: payload.name,
+      colors: payload.colors,
+      extends: payload.extends,
+    },
     { requireId: true },
   );
   if (!theme) throw new Error("Theme contains no recognised colour tokens.");
+  // Only keep a resolvable parent. A dangling or self reference is dropped so
+  // the theme falls back to the active built-in base instead of failing.
+  if (theme.extends && (theme.extends === theme.id || !ids.has(theme.extends)))
+    delete theme.extends;
+  if (!Object.keys(theme.colors).length && !theme.extends)
+    throw new Error("Theme contains no recognised colour tokens.");
   existing.push(theme);
   saveUserThemes(existing);
   return theme;
@@ -625,9 +720,9 @@ function applyTheme(themeId) {
   const user = themeId && !THEMES[themeId] ? findUserTheme(themeId) : null;
   const id = THEMES[themeId] ? themeId : user ? themeId : THEME_DEFAULT_ID;
   if (THEMES[id]) rememberBuiltInTheme(id);
-  const theme = mergeThemeOverrides(
-    user ? mergeUserTheme(user) : THEMES[id],
-  );
+  // resolveThemeColors() applies `extends` before overrides, so the emitted CSS
+  // variables match resolveTheme()/getEffectiveTheme().
+  const theme = mergeThemeOverrides(resolveThemeColors(id));
   currentThemeId = id;
 
   const root =

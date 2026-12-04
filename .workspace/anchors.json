@@ -335,10 +335,10 @@
       "startLine": 1,
       "endLine": 1,
       "title": "Theme tokens",
-      "note": "THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme. Phase 5 adds THEME_EDITOR_TOKENS (curated token/label/group metadata for the Appearance colour editor) and themeColorToHex() for the <input type=\"color\"> swatches.",
-      "hash": "c64f805b117c003395316078ab7467b79f7215c18ccd0ce89e1b0bbb7ffa716a",
+      "note": "THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme. Phase 5 adds THEME_EDITOR_TOKENS (curated token/label/group metadata for the Appearance colour editor) and themeColorToHex() for the <input type=\"color\"> swatches. Phase 6 adds an optional `extends` parent to user themes (and THEME_BUILTIN_EXTENDS for built-ins), resolved parent-first with cycle protection before overrides are applied.",
+      "hash": "5bd064bcd2d275845b72eff89a6e864adf8d2a9aa0047e1d652ead3c4bc5ec0f",
       "createdAt": "2026-12-04T10:44:13.632Z",
-      "updatedAt": "2026-12-04T20:44:30.018Z"
+      "updatedAt": "2026-12-04T21:16:49.863Z"
     }
   ],
   "tombstones": []
