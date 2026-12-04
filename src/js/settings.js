@@ -130,7 +130,9 @@ const SETTINGS_DEFS = [
         key: "canvasBackground",
         label: "Canvas background",
         type: "color",
-        default: "#040609",
+        default: "",
+        themeToken: "canvas-bg",
+        hint: "Unset follows the active theme.",
       },
       {
         key: "showGrid",
@@ -151,7 +153,9 @@ const SETTINGS_DEFS = [
         key: "gridColor",
         label: "Grid color",
         type: "color",
-        default: "#00dc82",
+        default: "",
+        themeToken: "grid-color",
+        hint: "Unset follows the active theme.",
       },
       {
         key: "gridOpacity",
@@ -686,10 +690,17 @@ function emitSettingsChanged(key, value) {
 }
 
 function applyThemeSetting() {
+  const id = getSetting("theme");
   const light = document.getElementById("theme-light");
-  if (light) light.disabled = getSetting("theme") !== "light";
+  if (light) light.disabled = id !== "light";
+  // applyTheme() owns the data-theme attribute, the CSS custom properties and
+  // the nodegroid:theme-changed event.
+  if (typeof applyTheme === "function") {
+    applyTheme(id);
+    return;
+  }
   const root = document.documentElement;
-  if (root) root.setAttribute("data-theme", getSetting("theme"));
+  if (root) root.setAttribute("data-theme", id);
 }
 
 function applySpeedSetting() {
@@ -827,6 +838,7 @@ function coerceSettingValue(def, value) {
     return n;
   }
   if (def.type === "color") {
+    if (value === "" && def.themeToken) return "";
     return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value)
       ? value
       : def.default;
@@ -1043,11 +1055,40 @@ function renderSettingsField(field) {
   } else if (field.type === "color") {
     const input = document.createElement("input");
     input.type = "color";
-    input.value = value;
+    input.value =
+      value ||
+      (field.themeToken && typeof getThemeColor === "function"
+        ? getThemeColor(field.themeToken)
+        : "#000000");
+    let reset = null;
+    const syncReset = function () {
+      // The reset is only useful when an explicit colour overrides the theme.
+      if (reset) reset.hidden = !getSetting(field.key);
+    };
     input.addEventListener("input", function () {
       setSetting(field.key, input.value);
+      syncReset();
     });
     controlWrap.appendChild(input);
+    if (field.themeToken) {
+      reset = document.createElement("button");
+      reset.type = "button";
+      reset.className = "mini-btn";
+      reset.textContent = "↺";
+      reset.title = "Follow the active theme";
+      reset.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSetting(field.key, "");
+        input.value =
+          typeof getThemeColor === "function"
+            ? getThemeColor(field.themeToken)
+            : "#000000";
+        syncReset();
+      });
+      controlWrap.appendChild(reset);
+      syncReset();
+    }
   } else if (field.type === "range") {
     const input = document.createElement("input");
     input.type = "range";

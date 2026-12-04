@@ -31,6 +31,7 @@ index.html            # Entry point — DOM shell + loads all scripts in order
 src/
   js/
     util.js           # Math/rand helpers (clamp, lerp, map, dist, …)
+    themes.js         # THEMES token table, applyTheme()/getThemeColor() CSS vars
     settings.js       # SETTINGS_DEFS schema, localStorage persistence, settings
                       # modal builder, config import/export, category colors
     variables.js      # Variable model + Variables inspector panel
@@ -58,7 +59,7 @@ tools/
 ```
 
 Script load order (in `index.html`) matters — later files depend on globals
-from earlier ones: `util → settings → variables → nodes → functions →
+from earlier ones: `util → themes → settings → variables → nodes → functions →
 codegen-targets → codegen → mathnotation → formula-parser → equation-studio →
 trace → complexity → runtime → tests → persist → node-reference → presets →
 panels → main`.
@@ -91,6 +92,16 @@ panels → main`.
   options through `getSetting(key)` so changes apply without reloads; changes
   dispatch `nodegroid:settings-changed` on `window` for consumers such as the
   plot panel.
+- **Theming:** `themes.js` holds `THEMES` (flat `token → colour` maps for `dark`
+  and `light`) as the single source of truth. `applyTheme(id)` writes every token
+  as a `--<token>` custom property on `document.documentElement`, sets
+  `data-theme`, and dispatches `nodegroid:theme-changed`. `applyThemeSetting()`
+  in `settings.js` is the only caller, so startup and the 🌓 button share one
+  path. CSS uses `var(--token)`; JS reads colours via `getThemeColor(token)`.
+  The `:root` block in `src/css/style-base.scss` and `src/css/style-base.css` mirrors `THEMES.dark` solely to
+  prevent an unthemed first paint — keep it in sync. New tokens must be added to
+  both themes (and that block). Canvas colours follow the theme when the
+  `canvasBackground`/`gridColor` settings are unset; explicit values override.
 - **Panels/workspace:** `panels.js` owns the panel registry, dock/float geometry,
   panel visibility and workspace JSON/autosave. It wraps the existing panel DOM
   while preserving content IDs used by feature modules. Graph data and custom

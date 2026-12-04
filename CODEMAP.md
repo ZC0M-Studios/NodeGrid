@@ -4,7 +4,7 @@
 
 Every comment anchor in this repository is indexed here with its stable short ID, UUID, source location, title and note. Use the ID or UUID with `npm run ws -- anchor get <id|uuid>`.
 
-**25 anchors** in 25 files · 22 Architecture · 2 Test · 1 Reference
+**26 anchors** in 26 files · 23 Architecture · 2 Test · 1 Reference
 
 ## Index
 
@@ -35,6 +35,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | 23 | Reference | `50603fa4-9951-454c-a74c-984806bcfd4a` | [`tools/export-node-reference.mjs:1`](tools/export-node-reference.mjs#L1) | Node reference exporter |
 | 24 | Test | `681d6980-4826-40cb-b69b-09966851a208` | [`tools/verify.mjs:1`](tools/verify.mjs#L1) | Headless verifier |
 | 25 | Architecture | `93be0a2b-3ac1-4fe6-8b44-36c6bb929eeb` | [`tools/workspace.mjs:2`](tools/workspace.mjs#L2) | Workspace CLI |
+| 26 | Architecture | `3e362c3c-d2ec-4631-b8a4-9cd718d1ed30` | [`src/js/themes.js:1`](src/js/themes.js#L1) | Theme tokens |
 
 ## Anchors by file
 
@@ -146,6 +147,12 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | ---: | --- | --- | --- | --- |
 | 18 | Architecture | 1 | Test Bench | Golden tests and fuzz runs for user-defined functions. |
 
+### src/js/themes.js
+
+| ID | Kind | Lines | Title | Note |
+| ---: | --- | --- | --- | --- |
+| 26 | Architecture | 1 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. |
+
 ### src/js/trace.js
 
 | ID | Kind | Lines | Title | Note |
@@ -192,7 +199,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 
 | Kind | Count | IDs |
 | --- | ---: | --- |
-| Architecture | 22 | #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #25 |
+| Architecture | 23 | #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #25, #26 |
 | Test | 2 | #22, #24 |
 | Reference | 1 | #23 |
 

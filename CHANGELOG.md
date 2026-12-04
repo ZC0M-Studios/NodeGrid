@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Theme token layer: src/js/themes.js defines THEMES.dark/light, applyTheme() writes CSS custom properties on :root, sets data-theme and emits nodegroid:theme-changed, and getThemeColor() exposes tokens to canvas code.
 - Added `AGENTS.md`, `.github/copilot-instructions.md`, workspace VS Code tasks and Todo Tree anchor highlighting.
 - Anchored every source module with an `@anchor` header (25 anchors) and generated the stable-ID manifest in `.workspace/anchors.json`.
 - Added a dependency-free development workspace framework (`tools/workspace.mjs` + `tools/lib/`) with anchor indexing, generated `CODEMAP.md`, docs automation, symbol search, impact reports, metrics snapshots, watch mode, a git-hook installer and a CI workflow.
@@ -15,6 +16,8 @@
 - Added verified coverage to `tools/verify.mjs` for type colors/shapes/gradients, conversion compatibility and runtime/codegen parity, container propagation, `Is Valid`, and local variable lifecycle.
 
 ### Changed
+- Expanded the theme token layer with semantic hover/active, button, terminal, plot, selection and scrollbar colours; style-base.scss/.css and the plot canvas now follow the active theme while explicit plot/canvas settings still override. (src/js/themes.js, src/css/style-base.scss, src/css/style-base.css, src/js/main.js, tools/verify.mjs, README.md)
+- style-base.scss/.css now drive the major UI surfaces through CSS custom properties (:root dark defaults plus var(--token) usages), applyThemeSetting() delegates to applyTheme(), and the canvas background/grid follow the active theme when the canvasBackground/gridColor settings are unset (new ↺ reset in Settings ▸ Appearance).
 - Added npm workspace scripts (`ws`, `map`, `docs`, `index`, `check`, `watch`, `doctor`) and made `npm test` run the workspace gate.
 - Variable nodes now display a data-type/container badge and accent strip derived from the central registry; pins use container-specific shapes and colors.
 - The Variables panel exposes a container selector, scope chip and container-aware default editor; the node inspector can edit the referenced variable's type/container with instant graph-wide propagation.

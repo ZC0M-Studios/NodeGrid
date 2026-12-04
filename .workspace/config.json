@@ -165,6 +165,7 @@
     "nodeMinMajor": 20,
     "scriptOrder": [
       "src/js/util.js",
+      "src/js/themes.js",
       "src/js/settings.js",
       "src/js/variables.js",
       "src/js/nodes.js",

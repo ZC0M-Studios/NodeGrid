@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "nextId": 26,
+  "nextId": 27,
   "anchors": [
     {
       "id": 1,
@@ -326,6 +326,19 @@
       "hash": "93403c17465ec87e7327f665d28a9ffa9f860ce0f98631146b2bb207cdfcecbc",
       "createdAt": "2026-12-03T21:15:42.078Z",
       "updatedAt": "2026-12-03T21:15:42.078Z"
+    },
+    {
+      "id": 26,
+      "uuid": "3e362c3c-d2ec-4631-b8a4-9cd718d1ed30",
+      "kind": "arch",
+      "file": "src/js/themes.js",
+      "startLine": 1,
+      "endLine": 1,
+      "title": "Theme tokens",
+      "note": "THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them.",
+      "hash": "42c6ec4af2bbe79be864e28bde62cb958c1cb3d9d6f3925f1457a45e1f9ae022",
+      "createdAt": "2026-12-04T10:44:13.632Z",
+      "updatedAt": "2026-12-04T18:04:18.071Z"
     }
   ],
   "tombstones": []

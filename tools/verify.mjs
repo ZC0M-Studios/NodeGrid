@@ -39,6 +39,7 @@ function runPython(code) {
 const ROOT = path.resolve(import.meta.dirname, "..");
 const ORDER = [
   "util.js",
+  "themes.js",
   "settings.js",
   "variables.js",
   "nodes.js",
@@ -282,6 +283,69 @@ if (failures === 0) {
   const run = (code) => vm.runInContext(code, ctx);
   const asyncRun = (code) =>
     vm.runInContext("(async () => {" + code + "})()", ctx);
+
+  // ---- theme tokens ----
+  const phase2Tokens = [
+    "bg-hover",
+    "bg-selected",
+    "bg-active",
+    "border-hover",
+    "border-focus",
+    "fg-hover",
+    "fg-disabled",
+    "button-bg",
+    "button-bg-hover",
+    "button-border",
+    "terminal-bg",
+    "terminal-fg",
+    "terminal-error",
+    "terminal-warn",
+    "terminal-success",
+    "plot-bg",
+    "plot-grid",
+    "plot-series",
+    "selection-bg",
+    "selection-border",
+    "scrollbar-thumb",
+    "scrollbar-track",
+  ];
+  const missingTokens = run(
+    "(function () {" +
+      "const tokens = " +
+      JSON.stringify(phase2Tokens) +
+      ";" +
+      "const missing = [];" +
+      'for (const id of ["dark", "light"]) {' +
+      "for (const token of tokens) {" +
+      "if (!THEMES[id] || !THEMES[id][token]) missing.push(id + ':' + token);" +
+      "}" +
+      "}" +
+      "return missing;" +
+      "})()",
+  );
+  ok(
+    missingTokens.length === 0,
+    "both themes define the Phase 2 semantic tokens" +
+      (missingTokens.length ? " (missing " + missingTokens.join(", ") + ")" : ""),
+  );
+  ok(
+    run('getThemeColor("bg-hover", "dark")') !==
+      run('getThemeColor("bg-hover", "light")'),
+    "getThemeColor resolves tokens per theme",
+  );
+  run('applyTheme("light")');
+  ok(run("getCurrentThemeId()") === "light", "applyTheme records the active theme");
+  run('applyTheme("dark")');
+  run('setSetting("plotBackground", "#123456"); syncGraphConfigFromSettings();');
+  ok(
+    run("graphConfig.backgroundColor") === "#123456",
+    "an explicit plot colour overrides the theme token",
+  );
+  run('setSetting("plotBackground", "#10131a"); syncGraphConfigFromSettings();');
+  ok(
+    run("graphConfig.backgroundColor") === run('THEMES.dark["plot-bg"]'),
+    "a default plot colour follows the plot-bg token",
+  );
 
   // ---- build: entry -> set_variable(value = add(2,3)) ----
   run(`

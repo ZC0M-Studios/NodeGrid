@@ -129,6 +129,14 @@ function hexToRgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+// Shared bridge from the CSS token table to canvas drawing. Explicit settings
+// still win; these fallbacks are the hook a future token colour editor reuses.
+function themeColor(token, fallback) {
+  return typeof getThemeColor === "function"
+    ? getThemeColor(token) || fallback
+    : fallback;
+}
+
 // ============================================================
 // GRAPH NAVIGATION
 // ============================================================
@@ -860,7 +868,9 @@ function drawCommentSelectionOverlay(node) {
 
 function drawBackground() {
   const get = typeof getSetting === "function" ? getSetting : null;
-  const bg = (get && get("canvasBackground")) || "#040609";
+  // An unset setting follows the active theme; an explicit colour overrides it.
+  const bg =
+    (get && get("canvasBackground")) || themeColor("canvas-bg", "#040609");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
@@ -872,7 +882,8 @@ function drawBackground() {
 
   const offsetX = ((view.x % step) + step) % step;
   const offsetY = ((view.y % step) + step) % step;
-  const gridColor = (get && get("gridColor")) || "#00dc82";
+  const gridColor =
+    (get && get("gridColor")) || themeColor("grid-color", "#00dc82");
   const opacity = (get && get("gridOpacity")) || 0.12;
 
   ctx.strokeStyle = hexToRgba(gridColor, opacity * 0.5);
@@ -1058,10 +1069,10 @@ function drawRubberband() {
   ctx.save();
   ctx.fillStyle = additive
     ? "rgba(255, 220, 80, 0.10)"
-    : "rgba(0, 220, 130, 0.10)";
+    : themeColor("selection-bg", "rgba(0, 220, 130, 0.10)");
   ctx.strokeStyle = additive
     ? "rgba(255, 220, 80, 0.85)"
-    : "rgba(0, 220, 130, 0.95)";
+    : themeColor("selection-border", "rgba(0, 220, 130, 0.95)");
   ctx.lineWidth = 1.75 / view.zoom;
   ctx.setLineDash([6 / view.zoom, 4 / view.zoom]);
   ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
@@ -4798,7 +4809,7 @@ function renderGraph() {
     for (let i = 0; i < activeSeries.length; i++) {
       const s = activeSeries[i];
       const ry = by + 4 + i * rowH + rowH / 2;
-      ctx.fillStyle = s.color || "#00dc82";
+      ctx.fillStyle = s.color || graphConfig.seriesColor || "#00dc82";
       ctx.fillRect(bx + 6, ry - swatch / 2, swatch, swatch);
       ctx.fillStyle = "#e0e0e0";
       ctx.fillText(s.label || ("Series " + (i + 1)), bx + 6 + swatch + gap, ry);
@@ -4871,7 +4882,7 @@ function drawGraphOverlay(ctx) {
     const yMax = h0.series.axis === "right" ? r.maxY2 : maxY;
     const sy = smap(h0.point.y, yMin, yMax, h - pad, pad, r.logY);
     if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
-    ctx.fillStyle = h0.series.color || "#00dc82";
+    ctx.fillStyle = h0.series.color || graphConfig.seriesColor || "#00dc82";
     ctx.beginPath();
     ctx.arc(sx, sy, 4, 0, Math.PI * 2);
     ctx.fill();
@@ -4924,9 +4935,15 @@ function syncGraphConfigFromSettings() {
   graphConfig.showLabels = getSetting("plotShowLabels") !== false;
   graphConfig.gridScale = Number(getSetting("plotGridScale")) || 40;
   graphConfig.type = getSetting("plotType") || "auto";
-  graphConfig.backgroundColor = getSetting("plotBackground") || "#10131a";
-  graphConfig.gridColor = getSetting("plotGridColor") || "#1f4a38";
-  graphConfig.seriesColor = getSetting("plotSeriesColor") || "#00dc82";
+  // Plot colours follow the active theme until the user picks a custom value.
+  // Compare against the settings defaults so an explicit override always wins.
+  const plotOverride = function (key, token, fallback) {
+    const value = getSetting(key);
+    return value && value !== fallback ? value : themeColor(token, fallback);
+  };
+  graphConfig.backgroundColor = plotOverride("plotBackground", "plot-bg", "#10131a");
+  graphConfig.gridColor = plotOverride("plotGridColor", "plot-grid", "#1f4a38");
+  graphConfig.seriesColor = plotOverride("plotSeriesColor", "plot-series", "#00dc82");
   graphConfig.lineWidth = Number(getSetting("plotLineWidth")) || 1.5;
   graphConfig.pointSize = Number(getSetting("plotPointSize")) || 2;
   graphConfig.title = getSetting("plotTitle") || "";
@@ -5392,7 +5409,12 @@ function initAppMenu() {
 
   window.addEventListener("nodegroid:settings-changed", (e) => {
     const key = e.detail && e.detail.key;
-    if (!key || key === "*" || key.indexOf("plot") === 0)
+    if (
+      !key ||
+      key === "*" ||
+      key === "theme" ||
+      key.indexOf("plot") === 0
+    )
       syncGraphConfigFromSettings();
     if (key === "defaultExportLanguage" || key === "*") {
       const langSel = document.getElementById("lang-select");

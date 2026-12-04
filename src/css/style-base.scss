@@ -3,16 +3,80 @@
 // NODEGROID — Visual Algorithm Editor styles
 // ============================================================
 
-$bg: #040609;
-$panel-bg: rgba(10, 13, 18, 0.94);
-$accent: rgb(0, 220, 130);
-$accent-d: rgba(0, 220, 130, 0.3);
-$text: #d4d8e0;
-$text-dim: #8893a0;
+// Dark token defaults. Mirrors THEMES.dark in src/js/themes.js and exists only so
+// the first paint is themed before the scripts run. applyTheme() overwrites these
+// custom properties at runtime — keep this block in sync with THEMES.dark only.
+:root {
+  --bg-app: #040609;
+  --bg-panel: rgba(10, 13, 18, 0.94);
+  --bg-elevated: rgba(20, 24, 30, 0.95);
+  --bg-input: rgba(0, 0, 0, 0.5);
+  --bg-hover: rgba(0, 220, 130, 0.08);
+  --bg-selected: rgba(0, 220, 130, 0.18);
+  --bg-active: rgba(0, 220, 130, 0.15);
+  --fg-primary: #d4d8e0;
+  --fg-secondary: #cfd5dc;
+  --fg-muted: #8893a0;
+  --fg-hover: #ffffff;
+  --fg-disabled: #8893a0;
+  --border: #444444;
+  --border-subtle: #333333;
+  --border-hover: #00dc82;
+  --border-focus: rgba(0, 220, 130, 0.8);
+  --accent: #00dc82;
+  --accent-hover: #43e08a;
+  --accent-muted: rgba(0, 220, 130, 0.3);
+  --canvas-bg: #040609;
+  --grid-color: #00dc82;
+  --error: #ff6b6b;
+  --warning: #ffb300;
+  --success: #43e08a;
+  --button-bg: rgba(30, 36, 44, 0.8);
+  --button-bg-hover: rgba(0, 220, 130, 0.12);
+  --button-border: #444444;
+  --terminal-bg: rgba(10, 13, 18, 0.94);
+  --terminal-fg: #d8e8d8;
+  --terminal-error: #ffb0b0;
+  --terminal-warn: #ffd479;
+  --terminal-success: #43e08a;
+  --plot-bg: #10131a;
+  --plot-grid: #1f4a38;
+  --plot-series: #00dc82;
+  --selection-bg: rgba(0, 220, 130, 0.15);
+  --selection-border: rgba(0, 220, 130, 0.95);
+  --scrollbar-thumb: rgba(0, 220, 130, 0.35);
+  --scrollbar-track: rgba(0, 0, 0, 0.25);
+}
+
+$bg: var(--bg-app);
+$panel-bg: var(--bg-panel);
+$accent: var(--accent);
+$accent-d: var(--accent-muted);
+$text: var(--fg-primary);
+$text-dim: var(--fg-muted);
 $danger: rgba(255, 80, 80, 0.95);
 
 * {
   box-sizing: border-box;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+::selection {
+  background: var(--selection-bg);
+  color: var(--fg-primary);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 5px;
 }
 
 html,
@@ -86,13 +150,13 @@ body {
   align-items: center;
   padding: 0 8px;
   cursor: pointer;
-  color: #cfd5dc;
+  color: var(--fg-secondary);
   font-size: 11px;
   transition: 0.15s background;
 
   &:hover {
-    background: rgba(0, 220, 130, 0.15);
-    color: #fff;
+    background: var(--bg-active);
+    color: var(--fg-hover);
 
     .menu-dropdown {
       display: flex;
@@ -109,7 +173,7 @@ body {
   top: 100%;
   left: 0;
   min-width: 150px;
-  background: rgba(20, 24, 30, 0.95);
+  background: var(--bg-elevated);
   border: 1px solid rgba(0, 220, 130, 0.3);
   border-top: none;
   border-radius: 0 0 3px 3px;
@@ -127,7 +191,7 @@ body {
 .menu-item-btn {
   background: transparent;
   border: none;
-  color: #cfd5dc;
+  color: var(--fg-secondary);
   text-align: left;
   padding: 5px 12px;
   font-family: monospace;
@@ -136,15 +200,15 @@ body {
   width: 100%;
 
   &:hover {
-    background: rgba(0, 220, 130, 0.15);
-    color: #fff;
+    background: var(--bg-active);
+    color: var(--fg-hover);
   }
 }
 
 .menu-item-select {
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid #444;
-  color: #cfd5dc;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--fg-secondary);
   padding: 3px 6px;
   margin: 3px 10px;
   font-family: monospace;
@@ -154,7 +218,7 @@ body {
 
   &:focus {
     outline: none;
-    border-color: rgba(0, 220, 130, 0.8);
+    border-color: var(--border-focus);
   }
 }
 
@@ -162,13 +226,13 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #cfd5dc;
+  color: var(--fg-secondary);
   padding: 4px 12px;
   cursor: pointer;
   font-size: 10px;
 
   &:hover {
-    background: rgba(0, 220, 130, 0.1);
+    background: var(--bg-hover);
   }
 }
 
@@ -177,13 +241,13 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  color: #cfd5dc;
+  color: var(--fg-secondary);
   padding: 4px 12px;
   font-size: 10px;
 
   input[type="number"] {
-    background: rgba(0, 0, 0, 0.5);
-    border: 1px solid #444;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
     color: #fff;
     padding: 2px 4px;
     border-radius: 2px;
@@ -297,11 +361,11 @@ body {
 
   &:hover {
     color: $accent;
-    background: rgba(0, 220, 130, 0.1);
+    background: var(--bg-hover);
   }
 
   &.active {
-    color: #fff;
+    color: var(--fg-hover);
     cursor: default;
 
     &:hover {
@@ -334,8 +398,8 @@ body {
     padding: 2px 4px;
 
     &:focus {
-      outline: 1px solid rgba(0, 220, 130, 0.5);
-      background: rgba(0, 0, 0, 0.4);
+      outline: 1px solid var(--border-focus);
+      background: var(--bg-input);
     }
   }
 }
@@ -347,7 +411,7 @@ body {
   right: 248px;
   max-height: 28vh;
   z-index: 17;
-  background: $panel-bg;
+  background: var(--terminal-bg);
   border: 1px solid $accent-d;
   border-radius: 5px;
   display: flex;
@@ -360,21 +424,24 @@ body {
   padding: 8px 12px;
   font-family: monospace;
   font-size: 11px;
-  color: #d8e8d8;
+  color: var(--terminal-fg);
   white-space: pre-wrap;
   overflow: auto;
   max-height: 28vh;
   line-height: 1.4;
 }
 .log-line.err {
-  color: #ffb0b0;
+  color: var(--terminal-error);
 }
 .log-line.sys {
   color: $accent;
   opacity: 0.85;
 }
 .log-line.warn {
-  color: #ffd479;
+  color: var(--terminal-warn);
+}
+.log-line.success {
+  color: var(--terminal-success);
 }
 
 #codepanel.with-output {
@@ -384,25 +451,26 @@ body {
 .topbar-btn {
   border-radius: 4px;
   padding: 3px 10px;
-  border: 1px solid #444;
-  color: #cfd5dc;
-  background: rgba(30, 36, 44, 0.8);
+  border: 1px solid var(--button-border);
+  color: var(--fg-secondary);
+  background: var(--button-bg);
   cursor: pointer;
   font-size: 11px;
   font-family: monospace;
   transition: 0.15s all;
 
   &:hover {
-    border-color: $accent;
+    border-color: var(--border-hover);
     color: $accent;
+    background: var(--button-bg-hover);
     box-shadow: 0 0 8px rgba(0, 220, 130, 0.35);
   }
 }
 
 .topbar-select {
-  background: rgba(30, 36, 44, 0.8);
-  color: #cfd5dc;
-  border: 1px solid #444;
+  background: var(--button-bg);
+  color: var(--fg-secondary);
+  border: 1px solid var(--button-border);
   border-radius: 4px;
   padding: 3px 6px;
   font-family: monospace;
@@ -410,7 +478,7 @@ body {
 
   &:focus {
     outline: none;
-    border-color: $accent;
+    border-color: var(--border-focus);
   }
 }
 
@@ -460,8 +528,8 @@ body {
   transition: 0.1s all;
 
   &:hover {
-    background: rgba(0, 220, 130, 0.1);
-    color: #fff;
+    background: var(--bg-hover);
+    color: var(--fg-hover);
   }
 }
 
@@ -509,16 +577,16 @@ body {
 .panel-input {
   width: 100%;
   padding: 4px 6px;
-  border: 1px solid #333;
-  background: rgba(0, 0, 0, 0.4);
-  color: #eef;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--fg-primary);
   font-family: monospace;
   font-size: 11px;
   border-radius: 3px;
 
   &:focus {
     outline: none;
-    border-color: $accent;
+    border-color: var(--border-focus);
   }
 }
 
@@ -530,9 +598,9 @@ body {
 }
 
 .mini-btn {
-  border: 1px solid #444;
-  background: rgba(30, 36, 44, 0.8);
-  color: #cfd5dc;
+  border: 1px solid var(--button-border);
+  background: var(--button-bg);
+  color: var(--fg-secondary);
   padding: 2px 6px;
   font-family: monospace;
   font-size: 10px;
@@ -541,8 +609,9 @@ body {
   transition: 0.15s all;
 
   &:hover {
-    border-color: $accent;
+    border-color: var(--border-hover);
     color: $accent;
+    background: var(--button-bg-hover);
   }
 
   &.danger {
@@ -576,22 +645,22 @@ body {
   flex: 1;
   min-width: 0;
   padding: 2px 4px;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid #333;
-  color: #eef;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--fg-primary);
   font-family: monospace;
   font-size: 11px;
   border-radius: 2px;
 
   &:focus {
     outline: none;
-    border-color: $accent;
+    border-color: var(--border-focus);
   }
 }
 
 .var-type-select {
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid #333;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
   color: #cfe;
   font-family: monospace;
   font-size: 10px;
@@ -600,13 +669,13 @@ body {
 
   &:focus {
     outline: none;
-    border-color: $accent;
+    border-color: var(--border-focus);
   }
 }
 
 .var-container-select {
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid #333;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
   color: #cfe;
   font-family: monospace;
   font-size: 10px;
@@ -615,7 +684,7 @@ body {
 
   &:focus {
     outline: none;
-    border-color: $accent;
+    border-color: var(--border-focus);
   }
 }
 
@@ -644,7 +713,7 @@ body {
 .scope-chip {
   margin-left: auto;
   padding: 0 4px;
-  border: 1px solid #333;
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
   color: $text-dim;
   font-family: monospace;
@@ -695,19 +764,19 @@ body {
   flex: 1;
   min-width: 0;
   padding: 2px 6px;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid #333;
-  color: #eef;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--fg-primary);
   font-family: monospace;
   font-size: 11px;
   border-radius: 2px;
 
   &:focus {
     outline: none;
-    border-color: $accent;
+    border-color: var(--border-focus);
   }
   &:disabled {
-    color: $text-dim;
+    color: var(--fg-disabled);
     background: rgba(0, 0, 0, 0.2);
     cursor: not-allowed;
   }
@@ -797,15 +866,15 @@ input.field-input[type="checkbox"] {
 .context-search {
   border: none;
   border-bottom: 1px solid $accent-d;
-  background: rgba(0, 0, 0, 0.4);
-  color: #eef;
+  background: var(--bg-input);
+  color: var(--fg-primary);
   padding: 5px 8px;
   font-family: monospace;
   font-size: 11px;
 
   &:focus {
     outline: none;
-    border-bottom-color: $accent;
+    border-bottom-color: var(--border-focus);
   }
 }
 
@@ -831,8 +900,8 @@ input.field-input[type="checkbox"] {
   cursor: pointer;
 
   &:hover {
-    background: rgba(0, 220, 130, 0.15);
-    color: #fff;
+    background: var(--bg-active);
+    color: var(--fg-hover);
   }
 }
 
@@ -870,8 +939,8 @@ input.field-input[type="checkbox"] {
   }
 
   &.open {
-    background: rgba(0, 220, 130, 0.18);
-    color: #fff;
+    background: var(--bg-selected);
+    color: var(--fg-hover);
 
     > .menu-dropdown {
       display: flex;
@@ -915,7 +984,7 @@ input.field-input[type="checkbox"] {
   height: min(660px, 88vh);
   display: flex;
   flex-direction: column;
-  background: rgba(14, 18, 24, 0.98);
+  background: var(--bg-elevated);
   border: 1px solid rgba(0, 220, 130, 0.35);
   border-radius: 6px;
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.65);
@@ -959,14 +1028,14 @@ input.field-input[type="checkbox"] {
   white-space: nowrap;
 
   &:hover {
-    color: #fff;
-    background: rgba(0, 220, 130, 0.08);
+    color: var(--fg-hover);
+    background: var(--bg-hover);
   }
 
   &.active {
     color: $accent;
     border-bottom-color: $accent;
-    background: rgba(0, 220, 130, 0.08);
+    background: var(--bg-hover);
   }
 }
 
@@ -1037,7 +1106,7 @@ input.field-input[type="checkbox"] {
 .settings-field-control select {
   background: rgba(0, 0, 0, 0.45);
   border: 1px solid #3a4048;
-  color: #eef;
+  color: var(--fg-primary);
   font-family: monospace;
   font-size: 11px;
   padding: 3px 6px;
@@ -1046,7 +1115,7 @@ input.field-input[type="checkbox"] {
 
   &:focus {
     outline: none;
-    border-color: $accent;
+    border-color: var(--border-focus);
   }
 }
 
@@ -1059,7 +1128,7 @@ input.field-input[type="checkbox"] {
   width: 38px;
   height: 24px;
   padding: 1px;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--bg-input);
   border: 1px solid #3a4048;
   border-radius: 3px;
   cursor: pointer;
@@ -1244,7 +1313,7 @@ input.field-input[type="checkbox"] {
   flex: 1;
 }
 #formula-error {
-  color: #ff6b6b;
+  color: var(--error);
   font: 11px monospace;
   white-space: nowrap;
   overflow: hidden;
@@ -1307,9 +1376,9 @@ input.field-input[type="checkbox"] {
   cursor: pointer;
 }
 .test-badge.fail { background: #ff6b6b; color: #fff; }
-.test-pass { color: #43e08a; }
-.test-fail { color: #ff6b6b; }
-.test-error { color: #ffb300; }
+.test-pass { color: var(--success); }
+.test-fail { color: var(--error); }
+.test-error { color: var(--warning); }
 .analysis-body { padding: 10px; overflow: auto; }
 #complexity-canvas {
   width: 100%;
@@ -1334,7 +1403,7 @@ input.field-input[type="checkbox"] {
 #panel-workbench { position: fixed; inset: 50px 0 0; z-index: 16; pointer-events: none; }
 .dock-side, .dock-bottom {
   position: absolute; display: flex; pointer-events: auto;
-  background: rgba(10, 13, 18, 0.96); border: 1px solid $accent-d;
+  background: var(--bg-panel); border: 1px solid $accent-d;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
 }
 .dock-side { top: 0; bottom: 0; width: 200px; flex-direction: column; }
@@ -1349,13 +1418,13 @@ input.field-input[type="checkbox"] {
 .dock-bottom.collapsed { height: 27px !important; }
 .dock-bottom-bar {
   display: flex; flex: 0 0 27px; align-items: center;
-  border-bottom: 1px solid $accent-d; background: rgba(14, 19, 26, 0.98);
+  border-bottom: 1px solid $accent-d; background: var(--bg-elevated);
 }
 .dock-tabs { display: flex; flex: 1; align-items: stretch; min-width: 0; }
 .dock-tab {
   padding: 0 12px; color: $text-dim; background: transparent; border: 0;
   border-right: 1px solid rgba(0, 220, 130, 0.12); font: 10px monospace; cursor: pointer;
-  &:hover, &.active { color: $accent; background: rgba(0, 220, 130, 0.08); }
+  &:hover, &.active { color: $accent; background: var(--bg-hover); }
 }
 .dock-bottom-toggle { margin: 0 5px; }
 .dock-content { display: flex; flex: 1; min-height: 0; overflow: hidden; }
@@ -1383,7 +1452,7 @@ input.field-input[type="checkbox"] {
 .dock-panel-header {
   display: flex; flex: 0 0 27px; align-items: center; justify-content: space-between;
   gap: 8px; min-height: 27px; padding: 3px 7px;
-  background: rgba(14, 19, 26, 0.98); border-bottom: 1px solid $accent-d;
+  background: var(--bg-elevated); border-bottom: 1px solid $accent-d;
   cursor: move; user-select: none;
 }
 .dock-panel-header .panel-title { margin: 0; }
