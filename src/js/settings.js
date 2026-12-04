@@ -128,7 +128,7 @@ const SETTINGS_DEFS = [
         label: "Theme overrides",
         type: "theme-overrides",
         default: {},
-        hint: "Override individual colour tokens on top of the selected theme. Unknown tokens are ignored.",
+        hint: "Override individual colour tokens on top of the selected theme. Pick with the swatch or type a CSS colour (rgb/rgba keeps transparency); clearing a value restores the theme colour.",
       },
       {
         key: "",
@@ -915,6 +915,9 @@ function findSettingField(key) {
 
 let settingsModalEl = null;
 let activeSettingsTab = "general";
+// Live sync callbacks for the colour editor rows, refreshed when the selected
+// theme changes without rebuilding the settings modal.
+let themeEditorSyncers = [];
 
 function settingsModalIsOpen() {
   const modal = document.getElementById("settings-modal");
@@ -1015,6 +1018,7 @@ function renderSettingsBody(tabId) {
   const modal = ensureSettingsModal();
   const host = modal.querySelector(".settings-body");
   host.innerHTML = "";
+  themeEditorSyncers = [];
 
   const tab = SETTINGS_DEFS.find(function (t) {
     return t.id === tabId;
@@ -1091,6 +1095,7 @@ function renderSettingsField(field) {
     }
     sel.addEventListener("change", function () {
       setSetting(field.key, sel.value);
+      if (field.key === "theme") refreshThemeEditorRows();
     });
     controlWrap.appendChild(sel);
   } else if (field.type === "color") {
@@ -1245,6 +1250,13 @@ function renderSettingsActionGroup(field) {
   return wrap;
 }
 
+function refreshThemeEditorRows() {
+  for (const sync of themeEditorSyncers) sync();
+}
+
+// Phase 5 colour editor: one row per curated token. Writes go through
+// setThemeOverride(), which stores only that token and re-applies the theme, so
+// rows update in place instead of re-rendering the whole settings modal.
 function renderSettingsThemeOverrides(field) {
   const wrap = document.createElement("div");
   wrap.className = "settings-action-group settings-theme-overrides";
@@ -1259,31 +1271,135 @@ function renderSettingsThemeOverrides(field) {
     wrap.appendChild(hint);
   }
 
-  const overrides = getSetting(field.key) || {};
-  const count = Object.keys(overrides).length;
   const summary = document.createElement("div");
   summary.className = "settings-theme-overrides-summary";
-  summary.textContent = count
-    ? count + (count === 1 ? " token overridden" : " tokens overridden")
-    : "No overrides — following the selected theme.";
   wrap.appendChild(summary);
 
-  // Phase 5: per-token colour pickers render here and persist through
-  // setThemeOverride(token, value) from themes.js.
-
-  const row = document.createElement("div");
-  row.className = "settings-action-row";
-  const reset = document.createElement("button");
-  reset.type = "button";
-  reset.className = "mini-btn";
-  reset.textContent = "Reset overrides";
-  reset.disabled = count === 0;
-  reset.addEventListener("click", function () {
+  const resetRow = document.createElement("div");
+  resetRow.className = "settings-action-row";
+  const resetAll = document.createElement("button");
+  resetAll.type = "button";
+  resetAll.className = "mini-btn";
+  resetAll.textContent = "Reset all overrides";
+  resetAll.addEventListener("click", function () {
     runSettingsAction("reset-theme-overrides");
   });
-  row.appendChild(reset);
-  wrap.appendChild(row);
+
+  const updateSummary = function () {
+    const count = Object.keys(getSetting(field.key) || {}).length;
+    summary.textContent = count
+      ? count + (count === 1 ? " token overridden" : " tokens overridden")
+      : "No overrides — following the selected theme.";
+    resetAll.disabled = count === 0;
+  };
+
+  const list = document.createElement("div");
+  list.className = "settings-theme-token-list";
+  let lastGroup = "";
+  for (const entry of THEME_EDITOR_TOKENS) {
+    if (entry.group !== lastGroup) {
+      lastGroup = entry.group;
+      const groupLabel = document.createElement("div");
+      groupLabel.className = "settings-theme-token-group";
+      groupLabel.textContent = entry.group;
+      list.appendChild(groupLabel);
+    }
+    list.appendChild(renderThemeTokenRow(entry, updateSummary));
+  }
+  wrap.appendChild(list);
+
+  resetRow.appendChild(resetAll);
+  wrap.appendChild(resetRow);
+  updateSummary();
   return wrap;
+}
+
+function renderThemeTokenRow(entry, onChange) {
+  const token = entry.token;
+  const row = document.createElement("div");
+  row.className = "settings-theme-token";
+  row.title = "--" + token;
+
+  const name = document.createElement("span");
+  name.className = "settings-theme-token-name";
+  name.textContent = entry.label;
+
+  const swatch = document.createElement("input");
+  swatch.type = "color";
+  swatch.className = "settings-theme-token-swatch";
+  swatch.setAttribute("aria-label", entry.label + " colour");
+
+  const value = document.createElement("input");
+  value.type = "text";
+  value.className = "settings-theme-token-value";
+  value.spellcheck = false;
+  value.setAttribute("aria-label", entry.label + " CSS colour value");
+
+  const reset = document.createElement("button");
+  reset.type = "button";
+  reset.className = "mini-btn settings-theme-token-reset";
+  reset.textContent = "↺";
+  reset.title = "Reset this token";
+
+  const isOverridden = function () {
+    const overrides = getSetting("themeOverrides");
+    return (
+      !!overrides &&
+      typeof overrides === "object" &&
+      Object.prototype.hasOwnProperty.call(overrides, token)
+    );
+  };
+
+  const sync = function () {
+    const effective =
+      typeof getThemeColor === "function" ? getThemeColor(token) : "";
+    swatch.value =
+      typeof themeColorToHex === "function"
+        ? themeColorToHex(effective, swatch.value || "#000000")
+        : swatch.value || "#000000";
+    value.value = effective;
+    const overridden = isOverridden();
+    row.classList.toggle("is-overridden", overridden);
+    reset.hidden = !overridden;
+  };
+  themeEditorSyncers.push(sync);
+
+  // An empty value deletes the token, which falls back to the active theme.
+  const apply = function (next) {
+    if (typeof setThemeOverride === "function") setThemeOverride(token, next);
+    sync();
+    onChange();
+  };
+
+  swatch.addEventListener("input", function () {
+    apply(swatch.value);
+  });
+
+  value.addEventListener("change", function () {
+    const next = value.value.trim();
+    if (
+      next &&
+      typeof isValidThemeColor === "function" &&
+      !isValidThemeColor(next)
+    ) {
+      sync();
+      return;
+    }
+    apply(next);
+  });
+
+  reset.addEventListener("click", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    apply("");
+  });
+
+  row.appendChild(name);
+  row.appendChild(swatch);
+  row.appendChild(value);
+  row.appendChild(reset);
+  sync();
+  return row;
 }
 
 function renderSettingsThemeManager(field) {

@@ -568,6 +568,68 @@ if (failures === 0) {
     "clearThemeOverrides empties the override map",
   );
 
+  // ---- live colour editor (Phase 5) ----
+  const editorTokens = JSON.parse(
+    run(
+      "JSON.stringify(THEME_EDITOR_TOKENS.map(function (t) { return t.token; }))",
+    ),
+  );
+  ok(
+    editorTokens.length >= 15 && editorTokens.length <= 20,
+    "the colour editor exposes a curated token subset",
+  );
+  ok(
+    new Set(editorTokens).size === editorTokens.length,
+    "curated editor tokens are unique",
+  );
+  ok(
+    run(
+      "THEME_EDITOR_TOKENS.every(function (t) { return THEME_TOKENS.indexOf(t.token) !== -1; })",
+    ),
+    "curated editor tokens exist in the theme table",
+  );
+  ok(
+    run(
+      'THEME_EDITOR_TOKENS.every(function (t) { return !!(t.label && t.group); })',
+    ),
+    "curated editor tokens carry labels and groups",
+  );
+  ok(
+    run('themeColorToHex("#00DC82")') === "#00dc82",
+    "hex colours normalise for the swatch",
+  );
+  ok(
+    run('themeColorToHex("#0c8")') === "#00cc88",
+    "short hex colours expand for the swatch",
+  );
+  ok(
+    run('themeColorToHex("rgb(255, 0, 16)")') === "#ff0010",
+    "rgb() colours convert for the swatch",
+  );
+  ok(
+    run('themeColorToHex("rgba(10, 13, 18, 0.94)")') === "#0a0d12",
+    "rgba() colours drop alpha for the swatch",
+  );
+  ok(
+    run('themeColorToHex("hsl(120, 100%, 50%)", "#123456")') === "#123456",
+    "unsupported syntax keeps the fallback swatch",
+  );
+
+  run('setSetting("themeOverrides", { accent: "#123456" });');
+  run('setThemeOverride("border", "#abcdef")');
+  ok(
+    run('getThemeOverrides().accent === "#123456" && getThemeOverrides().border === "#abcdef"'),
+    "setThemeOverride preserves other overrides",
+  );
+  run('setThemeOverride("border", "")');
+  ok(
+    run(
+      'getThemeOverrides().border === undefined && getThemeOverrides().accent === "#123456"',
+    ),
+    "clearing one token keeps the remaining overrides",
+  );
+  run("clearThemeOverrides()");
+
   run(`deleteUserTheme(${overrideUserJson})`);
   run('setSetting("theme", "dark");');
   run(

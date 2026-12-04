@@ -1,4 +1,4 @@
-// @anchor(arch) #26 3e362c3c-d2ec-4631-b8a4-9cd718d1ed30 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme.
+// @anchor(arch) #26 3e362c3c-d2ec-4631-b8a4-9cd718d1ed30 | Theme tokens | THEMES is the single source of truth for UI colours; applyTheme() emits them as CSS custom properties on <html> and exposes them to canvas code through getThemeColor(). Semantic surface tokens cover hover, buttons, terminal output, plots, selection and scrollbars; explicit canvas/plot settings still override them. User themes (Phase 3) merge a stored colour map over the last selected built-in theme; JSON import/export lives in this module. Partial overrides (Phase 4) merge a sanitised token map on top of the resolved base theme. Phase 5 adds THEME_EDITOR_TOKENS (curated token/label/group metadata for the Appearance colour editor) and themeColorToHex() for the <input type="color"> swatches.
 // ============================================================
 // THEMES — token table behind the CSS custom-property layer.
 // ============================================================
@@ -15,9 +15,10 @@
 //   * New tokens: add the key to both themes. The `:root` block in
 //     style-base.scss/.css only mirrors THEMES.dark so the first paint is not
 //     colourless; keep the two in sync.
-//   * Colour editor (later phase): the semantic surface tokens under the core
-//     palette (hover, buttons, terminal, plot, selection, scrollbars) are the
-//     intended editing surface rather than one-off component colours. Add a
+//   * Colour editor (Phase 5): THEME_EDITOR_TOKENS below is the curated list
+//     rendered by Settings ▸ Appearance. It is hard-coded for now; a later
+//     phase can derive it from THEME_TOKENS plus per-token metadata (label,
+//     group, alpha support) instead of maintaining the list by hand. Add a
 //     per-theme `base` field in mergeUserTheme() when inheritance becomes
 //     user-selectable.
 // ============================================================
@@ -110,6 +111,89 @@ const THEMES = {
 };
 
 const THEME_TOKENS = Object.keys(THEMES[THEME_DEFAULT_ID]);
+
+// ------------------------------------------------------------
+// Colour editor metadata (Phase 5).
+// The Appearance tab exposes this curated subset so the editor stays compact.
+// A later phase can derive the list from THEME_TOKENS plus per-token metadata
+// (label, group, alpha support) instead of maintaining it by hand.
+// ------------------------------------------------------------
+
+const THEME_EDITOR_TOKENS = [
+  { token: "bg-app", label: "App background", group: "Backgrounds" },
+  { token: "bg-panel", label: "Panel background", group: "Backgrounds" },
+  { token: "bg-elevated", label: "Elevated surface", group: "Backgrounds" },
+  { token: "bg-input", label: "Input background", group: "Backgrounds" },
+  { token: "fg-primary", label: "Primary text", group: "Foregrounds" },
+  { token: "fg-secondary", label: "Secondary text", group: "Foregrounds" },
+  { token: "fg-muted", label: "Muted text", group: "Foregrounds" },
+  { token: "accent", label: "Accent", group: "Accent" },
+  { token: "accent-hover", label: "Accent hover", group: "Accent" },
+  { token: "border", label: "Border", group: "Borders" },
+  { token: "border-subtle", label: "Subtle border", group: "Borders" },
+  { token: "canvas-bg", label: "Canvas background", group: "Canvas" },
+  { token: "grid-color", label: "Grid color", group: "Canvas" },
+  { token: "terminal-bg", label: "Terminal background", group: "Terminal" },
+  { token: "terminal-fg", label: "Terminal text", group: "Terminal" },
+  { token: "terminal-error", label: "Terminal error", group: "Terminal" },
+  { token: "terminal-warn", label: "Terminal warning", group: "Terminal" },
+  { token: "terminal-success", label: "Terminal success", group: "Terminal" },
+  { token: "selection-bg", label: "Selection fill", group: "Selection" },
+  { token: "selection-border", label: "Selection border", group: "Selection" },
+];
+
+// <input type="color"> only accepts #rrggbb, so swatches need an opaque hex.
+// The curated editor tokens use hex/rgb()/rgba(); other syntaxes (hsl, named)
+// keep the caller's fallback so the swatch never jumps to black unexpectedly.
+function themeColorToHex(value, fallback) {
+  const fallbackHex =
+    typeof fallback === "string" && /^#[0-9a-f]{6}$/i.test(fallback.trim())
+      ? fallback.trim().toLowerCase()
+      : "#000000";
+  if (typeof value !== "string") return fallbackHex;
+
+  const hex = /^#([0-9a-f]{3,8})$/i.exec(value.trim());
+  if (hex) {
+    let digits = hex[1];
+    if (digits.length === 3 || digits.length === 4)
+      digits = digits
+        .slice(0, 3)
+        .split("")
+        .map(function (c) {
+          return c + c;
+        })
+        .join("");
+    return digits.length === 6 || digits.length === 8
+      ? "#" + digits.slice(0, 6).toLowerCase()
+      : fallbackHex;
+  }
+
+  const rgb = /^rgba?\(([^)]*)\)$/i.exec(value.trim());
+  if (!rgb) return fallbackHex;
+  const parts = rgb[1].split(/[\s,/]+/).filter(Boolean).slice(0, 3);
+  if (parts.length !== 3) return fallbackHex;
+  const channels = parts.map(function (part) {
+    if (/%$/.test(part)) {
+      const pct = parseFloat(part);
+      return Number.isFinite(pct)
+        ? Math.round(Math.max(0, Math.min(100, pct)) * 2.55)
+        : NaN;
+    }
+    const n = parseFloat(part);
+    return Number.isFinite(n)
+      ? Math.max(0, Math.min(255, Math.round(n)))
+      : NaN;
+  });
+  if (!channels.every(Number.isFinite)) return fallbackHex;
+  return (
+    "#" +
+    channels
+      .map(function (c) {
+        return c.toString(16).padStart(2, "0");
+      })
+      .join("")
+  );
+}
 
 const USER_THEMES_STORAGE_KEY = "nodegroid:user-themes:v1";
 const THEME_BASE_STORAGE_KEY = "nodegroid:theme-base:v1";
