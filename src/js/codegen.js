@@ -238,6 +238,9 @@ function pushLine(ctx, s) {
 
 function emitExecChain(ctx, fromNode, fromOutPinIdx) {
   let conn = findConnInGraph(ctx.graph, fromNode.id, "out", fromOutPinIdx);
+  // Nodes on the current path. They stay marked until the chain unwinds, so a
+  // wire looping back to any of them is caught (merges between branches aren't).
+  const path = [];
   while (conn) {
     const node = ctx.nodesById.get(conn.toNodeId);
     if (!node) break;
@@ -249,10 +252,10 @@ function emitExecChain(ctx, fromNode, fromOutPinIdx) {
       break;
     }
     ctx.visitingExec.add(node.id);
+    path.push(node.id);
 
     const def = node.def();
     const stop = emitNode(ctx, node);
-    ctx.visitingExec.delete(node.id);
 
     if (stop) break;
 
@@ -260,6 +263,7 @@ function emitExecChain(ctx, fromNode, fromOutPinIdx) {
     if (nextOutIdx === -1) break;
     conn = findConnInGraph(ctx.graph, node.id, "out", nextOutIdx);
   }
+  for (const id of path) ctx.visitingExec.delete(id);
 }
 
 function emitNode(ctx, node) {
@@ -539,6 +543,22 @@ function emitNode(ctx, node) {
     case "entry":
     case "function_input":
       return false;
+    case "load_file": {
+      pushLine(ctx, "// load_file: browser file I/O — not available in generated code");
+      return false;
+    }
+    case "http_fetch": {
+      const url = exprForInput(ctx, node, "url");
+      const method = exprForInput(ctx, node, "method");
+      pushLine(ctx, "// http_fetch: " + method + " " + url + " — requires async runtime");
+      return false;
+    }
+    case "download_file": {
+      const content = exprForInput(ctx, node, "content");
+      const filename = exprForInput(ctx, node, "filename");
+      pushLine(ctx, "// download_file: " + filename + " — browser download, not available in generated code");
+      return false;
+    }
     default:
       return false;
   }
@@ -1211,6 +1231,35 @@ function exprForOutput(ctx, node, outPinIdx) {
         result =
           "(" + callExpr + ")." + (fn.outputPins[outPinIdx]?.name || "out");
       }
+      break;
+    }
+    case "load_file": {
+      const names = ["undefined", "null", '""', "false", '""'];
+      result = names[outPinIdx] || "undefined";
+      break;
+    }
+    case "http_fetch": {
+      const names = ["undefined", "null", "0", "false", '""'];
+      result = names[outPinIdx] || "undefined";
+      break;
+    }
+    case "parse_csv": {
+      const text = exprForInput(ctx, node, "text");
+      const hasHeader = exprForInput(ctx, node, "hasHeader");
+      result = "(" + text + ").split(/\\r?\\n/).filter(Boolean).slice(" + hasHeader + " ? 1 : 0).map((r) => r.split(','))";
+      break;
+    }
+    case "parse_json": {
+      const text = exprForInput(ctx, node, "text");
+      if (outPinIdx === 0) {
+        result = "(() => { try { return JSON.parse(" + text + "); } catch(_) { return null; } })()";
+      } else {
+        result = "(() => { try { JSON.parse(" + text + "); return true; } catch(_) { return false; } })()";
+      }
+      break;
+    }
+    case "data_stream": {
+      result = "0 /* data_stream: use in Play mode */";
       break;
     }
     default:

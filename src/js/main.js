@@ -210,14 +210,14 @@ function removeNode(nodeId) {
   const node = nodes[i];
 
   // Deleting a reroute heals the wire it was inserted into (UE5-style).
-  let healFrom = null;
-  let healTo = null;
+  let healFrom = [];
+  let healTo = [];
   if (
     node.type === "reroute" &&
     (typeof getSetting !== "function" || getSetting("rerouteHealing") !== false)
   ) {
-    healFrom = connections.find((c) => c.toNodeId === nodeId) || null;
-    healTo = connections.find((c) => c.fromNodeId === nodeId) || null;
+    healFrom = connections.filter((c) => c.toNodeId === nodeId);
+    healTo = connections.filter((c) => c.fromNodeId === nodeId);
   }
 
   nodes.splice(i, 1);
@@ -229,21 +229,19 @@ function removeNode(nodeId) {
       connections.splice(j, 1);
     }
   }
-  if (
-    healFrom &&
-    healTo &&
-    healFrom.fromNodeId !== healTo.toNodeId &&
-    getNodeById(healFrom.fromNodeId) &&
-    getNodeById(healTo.toNodeId)
-  ) {
-    tryConnect(
-      healFrom.fromNodeId,
-      "out",
-      healFrom.fromPin,
-      healTo.toNodeId,
-      "in",
-      healTo.toPin,
-    );
+  // Exec reroutes are many-in/one-out and data reroutes one-in/many-out, so
+  // pairing every source with every target restores the original wires.
+  for (const src of healFrom) {
+    for (const dst of healTo) {
+      tryConnect(
+        src.fromNodeId,
+        "out",
+        src.fromPin,
+        dst.toNodeId,
+        "in",
+        dst.toPin,
+      );
+    }
   }
   selectedNodeIds.delete(nodeId);
   if (primarySelectedNodeId === nodeId) {
@@ -390,8 +388,10 @@ function tryConnect(
   // renders as a type gradient and runtime/codegen apply the same coercion.
   if (!pinTypesCompatible(fromPin, toPin)) return false;
 
-  removeConnectionsTo(to.nodeId, to.index);
+  // UE5 rules: an exec output drives one target, but an exec input may be
+  // reached from many places (merges, loop-backs). A data input has one source.
   if (fromPin.type === PIN_EXEC) removeConnectionsFrom(from.nodeId, from.index);
+  else removeConnectionsTo(to.nodeId, to.index);
 
   connections.push(
     new GConnection(from.nodeId, from.index, to.nodeId, to.index),
@@ -493,7 +493,9 @@ function wireTargetAt(wx, wy, fromSide) {
 }
 
 function connectionAt(wx, wy) {
-  const HIT_DIST_SQ = 25; // 5px tolerance
+  const STEPS = 32;
+  let best = null;
+  let bestDist = 8 / view.zoom; // 8 screen pixels at any zoom level
   for (const c of connections) {
     const fromNode = getNodeById(c.fromNodeId);
     const toNode = getNodeById(c.toNodeId);
@@ -502,12 +504,13 @@ function connectionAt(wx, wy) {
     const b = toNode.pinPos("in", c.toPin);
     if (!a || !b) continue;
 
-    const steps = 20;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const dx = Math.max(40, Math.abs(a.x - b.x) * 0.5);
+    // Same control points as drawWire(). Measuring to each chord (not just to
+    // the sample points) leaves no dead gaps on long wires.
+    const dx = Math.max(40, Math.abs(a.x - b.x) * 0.5);
+    let prev = a;
+    for (let i = 1; i <= STEPS; i++) {
       const p = bezierPoint(
-        t,
+        i / STEPS,
         a.x,
         a.y,
         a.x + dx,
@@ -517,14 +520,49 @@ function connectionAt(wx, wy) {
         b.x,
         b.y,
       );
-      const distSq = (p.x - wx) * (p.x - wx) + (p.y - wy) * (p.y - wy);
-      if (distSq < HIT_DIST_SQ / view.zoom) {
-        // Adjust tolerance by zoom
-        return c;
+      const d = distanceToSegment(wx, wy, prev, p);
+      if (d < bestDist) {
+        bestDist = d;
+        best = c;
       }
+      prev = p;
     }
   }
+  return best;
+}
+
+function distanceToSegment(px, py, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  const t = lenSq
+    ? Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / lenSq))
+    : 0;
+  return Math.hypot(px - (a.x + t * dx), py - (a.y + t * dy));
+}
+
+// Which part of a reroute is under the point: "wire" (centre: drag out a new
+// connection), "move" (outer ring: drag the node) or null (miss).
+function rerouteZoneAt(node, wx, wy) {
+  const centre = node.pinPos("in", 0);
+  const dist = Math.hypot(wx - centre.x, wy - centre.y);
+  if (dist > node.w / 2) return null;
+  return dist <= node.w / 4 ? "wire" : "move";
+}
+
+// Topmost reroute whose "wire" zone is under the point, or null.
+function rerouteWireSourceAt(wx, wy) {
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i];
+    if (n.type === "reroute" && rerouteZoneAt(n, wx, wy) === "wire") return n;
+  }
   return null;
+}
+
+// A comment box's body sits behind the wires drawn across it, so wire actions
+// win there; its title bar still belongs to the comment.
+function commentBodyAllowsWire(node, wx, wy) {
+  return !!node && node.type === "comment" && !node.hitTitleBar(wx, wy);
 }
 
 function bezierPoint(t, x1, y1, cx1, cy1, cx2, cy2, x2, y2) {
@@ -1103,6 +1141,10 @@ function drawNode(node) {
       ctx.strokeStyle = "rgba(0,220,130,0.85)";
       ctx.lineWidth = 2;
       ctx.stroke();
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y + h / 2, w / 4, 0, Math.PI * 2);
+      ctx.fill();
     }
     return;
   }
@@ -1805,7 +1847,8 @@ function updateCursor() {
     if (drag.type === "resize-comment") return setCursor("nwse-resize");
   }
   if (hoveredCommentResize) return setCursor("nwse-resize");
-  if (hoveredPin) return setCursor("crosshair");
+  if (hoveredPin || rerouteWireSourceAt(mouseWorld.x, mouseWorld.y))
+    return setCursor("crosshair");
   if (hoveredNode) return setCursor("grab");
   if (spaceDown) return setCursor("grab");
   setCursor("default");
@@ -1962,6 +2005,23 @@ canvas.addEventListener("mousedown", function (e) {
     return;
   }
 
+  const knot = e.shiftKey
+    ? null
+    : rerouteWireSourceAt(mouseWorld.x, mouseWorld.y);
+  if (knot) {
+    selectOnly(knot.id); // a plain click still selects it (e.g. to delete)
+    drag = {
+      type: "wire",
+      fromNodeId: knot.id,
+      fromSide: "out",
+      fromIndex: 0,
+      startScreen: { x: e.clientX, y: e.clientY },
+      moved: false,
+    };
+    updateCursor();
+    return;
+  }
+
   const node = nodeAt(mouseWorld.x, mouseWorld.y);
   if (node) {
     if (e.shiftKey) {
@@ -2085,10 +2145,12 @@ window.addEventListener("mouseup", function (e) {
     if (drag.isRMB && !drag.moved) {
       const pinHit = pinAt(mouseWorld.x, mouseWorld.y, true);
       const node = nodeAt(mouseWorld.x, mouseWorld.y);
-      const conn = node ? null : connectionAt(mouseWorld.x, mouseWorld.y);
+      const wireFirst =
+        !node || commentBodyAllowsWire(node, mouseWorld.x, mouseWorld.y);
+      const conn = wireFirst ? connectionAt(mouseWorld.x, mouseWorld.y) : null;
       if (pinHit) {
         showPinContextMenu(e.clientX, e.clientY, pinHit);
-      } else if (node) {
+      } else if (node && !conn) {
         showNodeContextMenu(e.clientX, e.clientY, node);
       } else if (conn) {
         showConnectionContextMenu(
@@ -2134,7 +2196,10 @@ document.addEventListener(
 canvas.addEventListener("dblclick", function (e) {
   const wp = screenToWorld(e.clientX, e.clientY);
   const node = nodeAt(wp.x, wp.y);
-  if (node) {
+  const overWire = commentBodyAllowsWire(node, wp.x, wp.y)
+    ? connectionAt(wp.x, wp.y)
+    : null;
+  if (node && !overWire) {
     if (node.type === "function_call" && node.funcId) {
       enterFunctionGraph(node.funcId);
     } else if (node.type === "comment") {
@@ -4020,6 +4085,8 @@ function initCodePanel() {
         "  • Right-click a Get Variable — Convert to Validated Get\n" +
         "  • Double-click a wire (or right-click it) — add a reroute/joint\n" +
         "  • Delete a reroute — the wire heals automatically\n" +
+        "  • Drag a reroute's centre for a new wire, its rim to move it\n" +
+        "  • White (exec) inputs accept many wires, e.g. to loop back\n" +
         "  • Alt+G — snap to grid; Alt+L — lock/unlock selection\n" +
         "  • Alt+Arrows — align; Alt+H / Alt+V — centre; Alt+Shift+H/V — distribute\n" +
         "  • Ctrl+Shift+L — auto arrange\n\n" +

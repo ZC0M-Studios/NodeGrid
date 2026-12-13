@@ -282,6 +282,7 @@ function buildNodeReference() {
     instructions: [
       "Return exactly one JSON object that the Nodegroid web app can import via File ▸ Open Graph….",
       "Use only the node `type` strings listed in nodeTypes.",
+      "Exec inputs accept several connections (merges, loop-backs); exec outputs and data inputs accept one. Play runs loop-backs, code export does not.",
       "fromPin is a zero-based index into the source node's `out` array; toPin is a zero-based index into the target node's `in` array. Exec pins are included in those arrays.",
       "Exec pins must connect only to exec pins. Data pins connect to the same type, to `any`, or across an implicit conversion (number/string/boolean, array<->set).",
       "Connections that bridge different data types render as a gradient and are coerced automatically by the runtime and codegen.",

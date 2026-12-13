@@ -599,6 +599,18 @@ const NODE_DEFS = {
     in: [{ name: "", type: PIN_EXEC }],
     out: [{ name: "", type: PIN_EXEC }],
   },
+  download_file: {
+    title: "Download File",
+    category: "Output",
+    color: "#2196F3",
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "content", type: PIN_ANY },
+      { name: "filename", type: PIN_STRING, default: "download.txt" },
+      { name: "mime", type: PIN_STRING, default: "text/plain" },
+    ],
+    out: [{ name: "", type: PIN_EXEC }],
+  },
   plot_graph: {
     title: "Plot Graph",
     category: "Output",
@@ -686,6 +698,54 @@ const NODE_DEFS = {
     out: [
       { name: "x", type: PIN_NUMBER },
       { name: "y", type: PIN_NUMBER },
+    ],
+  },
+  load_file: {
+    title: "Load File",
+    category: "Input",
+    color: "#2196F3",
+    in: [{ name: "", type: PIN_EXEC }],
+    out: [
+      { name: "", type: PIN_EXEC },
+      { name: "data", type: PIN_ANY },
+      { name: "text", type: PIN_STRING },
+      { name: "success", type: PIN_BOOLEAN },
+      { name: "error", type: PIN_STRING },
+    ],
+    fields: [
+      { key: "format", label: "Format", kind: "select", options: ["auto", "json", "csv", "text"], default: "auto" },
+      { key: "hasHeader", label: "CSV has header", kind: "boolean", default: true },
+    ],
+  },
+  http_fetch: {
+    title: "HTTP Fetch",
+    category: "Input",
+    color: "#9C27B0",
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "url", type: PIN_STRING, default: "" },
+      { name: "method", type: PIN_STRING, default: "GET" },
+      { name: "body", type: PIN_ANY },
+    ],
+    out: [
+      { name: "", type: PIN_EXEC },
+      { name: "data", type: PIN_ANY },
+      { name: "status", type: PIN_NUMBER },
+      { name: "ok", type: PIN_BOOLEAN },
+      { name: "error", type: PIN_STRING },
+    ],
+  },
+  data_stream: {
+    title: "Data Stream",
+    category: "Input",
+    color: "#00BCD4",
+    in: [],
+    out: [{ name: "value", type: PIN_NUMBER }],
+    fields: [
+      { key: "source", label: "Source", kind: "select", options: ["sine", "random walk", "noise", "counter", "constant"], default: "sine" },
+      { key: "frequency", label: "Frequency", kind: "number", default: 0.1 },
+      { key: "amplitude", label: "Amplitude", kind: "number", default: 1 },
+      { key: "constant", label: "Value", kind: "number", default: 0 },
     ],
   },
 
@@ -1193,6 +1253,27 @@ const NODE_DEFS = {
       { name: "key", type: PIN_STRING, default: "key" },
     ],
     out: [{ name: "", type: PIN_BOOLEAN }],
+  },
+
+  parse_csv: {
+    title: "Parse CSV",
+    category: "Data",
+    color: "#FF9800",
+    in: [
+      { name: "text", type: PIN_STRING },
+      { name: "hasHeader", type: PIN_BOOLEAN, default: true },
+    ],
+    out: [{ name: "rows", type: PIN_ARRAY }],
+  },
+  parse_json: {
+    title: "Parse JSON",
+    category: "Data",
+    color: "#FF9800",
+    in: [{ name: "text", type: PIN_STRING }],
+    out: [
+      { name: "value", type: PIN_ANY },
+      { name: "success", type: PIN_BOOLEAN },
+    ],
   },
 
   // ---- Variables (specialized — varId set on instance) ----

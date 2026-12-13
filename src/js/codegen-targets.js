@@ -578,6 +578,9 @@ function returnExprForFunction(ctx, fOut) {
 
 function cgChain(ctx, fromNode, fromOutIdx) {
   let conn = findConnInGraph(ctx.graph, fromNode.id, "out", fromOutIdx);
+  // Nodes on the current path. They stay marked until the chain unwinds, so a
+  // wire looping back to any of them is caught (merges between branches aren't).
+  const path = [];
   while (conn) {
     const node = ctx.nodesById.get(conn.toNodeId);
     if (!node) break;
@@ -586,8 +589,8 @@ function cgChain(ctx, fromNode, fromOutIdx) {
       break;
     }
     ctx.visitingExec.add(node.id);
+    path.push(node.id);
     const stop = cgNode(ctx, node);
-    ctx.visitingExec.delete(node.id);
     if (stop) break;
 
     const def = node.def();
@@ -595,6 +598,7 @@ function cgChain(ctx, fromNode, fromOutIdx) {
     if (nextIdx === -1) break;
     conn = findConnInGraph(ctx.graph, node.id, "out", nextIdx);
   }
+  for (const id of path) ctx.visitingExec.delete(id);
 }
 
 function cgMakeCtx(out, graph, indent, profile, fnContext) {

@@ -166,13 +166,26 @@ function collapseToFunction(graph, selectedIds, suggestedName) {
     else if (fromIn && !toIn) outgoing.push(c);
   }
 
+  // Boundary wires share a function pin when they share a key. Data wires are
+  // grouped by source. Exec wires are grouped by destination: several may merge
+  // into one target, and a call node only follows one exec pin.
+  const boundaryKey = (c) => {
+    const src = graph.nodes.find((n) => n.id === c.fromNodeId);
+    const pin = src && src.def().out[c.fromPin];
+    return pin && pin.type === PIN_EXEC
+      ? "exec>" + c.toNodeId + "#" + c.toPin
+      : c.fromNodeId + "#" + c.fromPin;
+  };
+
   // Derive input pin definitions:
   // dedupe incoming wires by (outerSourceNodeId, outerSourcePin) so that
   // multiple inside destinations from the same outer source share one pin.
   const inputPinList = []; // [{ name, type, outerSrcNodeId, outerSrcPin }]
   const incomingPinIdx = new Map(); // key -> pinIdx
+  const keys = new Map(); // connection -> key, computed before nodes move
+  for (const c of incoming.concat(outgoing)) keys.set(c, boundaryKey(c));
   for (const c of incoming) {
-    const key = c.fromNodeId + "#" + c.fromPin;
+    const key = keys.get(c);
     if (incomingPinIdx.has(key)) continue;
     const fromNode = graph.nodes.find((n) => n.id === c.fromNodeId);
     if (!fromNode) continue;
@@ -202,7 +215,7 @@ function collapseToFunction(graph, selectedIds, suggestedName) {
   const outputPinList = []; // [{ name, type, insideSrcNodeId, insideSrcPin }]
   const outgoingPinIdx = new Map();
   for (const c of outgoing) {
-    const key = c.fromNodeId + "#" + c.fromPin;
+    const key = keys.get(c);
     if (outgoingPinIdx.has(key)) continue;
     const fromNode = graph.nodes.find((n) => n.id === c.fromNodeId);
     if (!fromNode) continue;
@@ -312,9 +325,17 @@ function collapseToFunction(graph, selectedIds, suggestedName) {
   // Inside graph: wire FunctionInput.outputPin -> original inside destination
   // (multiple inside destinations may share the same outer source — fan out)
   for (const c of incoming) {
-    const key = c.fromNodeId + "#" + c.fromPin;
+    const key = keys.get(c);
     const pinIdx = incomingPinIdx.get(key);
     if (pinIdx == null) continue;
+    const wired = fn.graph.connections.some(
+      (x) =>
+        x.fromNodeId === fInputNode.id &&
+        x.fromPin === pinIdx &&
+        x.toNodeId === c.toNodeId &&
+        x.toPin === c.toPin,
+    );
+    if (wired) continue;
     fn.graph.connections.push(
       new GConnection(fInputNode.id, pinIdx, c.toNodeId, c.toPin),
     );
@@ -322,7 +343,7 @@ function collapseToFunction(graph, selectedIds, suggestedName) {
 
   // Inside graph: wire inside source -> FunctionOutput.inputPin
   for (const c of outgoing) {
-    const key = c.fromNodeId + "#" + c.fromPin;
+    const key = keys.get(c);
     const pinIdx = outgoingPinIdx.get(key);
     if (pinIdx == null) continue;
     fn.graph.connections.push(
@@ -337,7 +358,7 @@ function collapseToFunction(graph, selectedIds, suggestedName) {
   // Outer graph: re-wire boundary connections through the call node
   // For incoming: original c (outerSrc -> originalInsideTarget) becomes outerSrc -> callNode.input[pinIdx]
   for (const c of incoming) {
-    const key = c.fromNodeId + "#" + c.fromPin;
+    const key = keys.get(c);
     const pinIdx = incomingPinIdx.get(key);
     if (pinIdx == null) continue;
     // Avoid duplicate outer connections when multiple incomings share the same outer source
@@ -359,12 +380,21 @@ function collapseToFunction(graph, selectedIds, suggestedName) {
   }
   // For outgoing: original c (insideSrc -> outerTarget) becomes callNode.output[pinIdx] -> outerTarget
   for (const c of outgoing) {
-    const key = c.fromNodeId + "#" + c.fromPin;
+    const key = keys.get(c);
     const pinIdx = outgoingPinIdx.get(key);
     if (pinIdx == null) continue;
-    graph.connections.push(
-      new GConnection(callNode.id, pinIdx, c.toNodeId, c.toPin),
+    const wired = graph.connections.some(
+      (x) =>
+        x.fromNodeId === callNode.id &&
+        x.fromPin === pinIdx &&
+        x.toNodeId === c.toNodeId &&
+        x.toPin === c.toPin,
     );
+    if (!wired) {
+      graph.connections.push(
+        new GConnection(callNode.id, pinIdx, c.toNodeId, c.toPin),
+      );
+    }
     const i = graph.connections.indexOf(c);
     if (i !== -1) graph.connections.splice(i, 1);
   }

@@ -617,6 +617,92 @@ async function execNode(graph, node, env) {
     case "entry":
     case "function_input":
       return null;
+    case "load_file": {
+      if (RUNTIME.silent) {
+        env.__fileData = env.__fileData || Object.create(null);
+        env.__fileData[node.id] = { data: null, text: "", success: false, error: "headless" };
+        return null;
+      }
+      const fileText = await new Promise((resolve) => {
+        const inp = document.createElement("input");
+        inp.type = "file";
+        inp.onchange = () => {
+          const file = inp.files && inp.files[0];
+          if (!file) { resolve(null); return; }
+          const reader = new FileReader();
+          reader.onload = (e) => resolve(e.target.result);
+          reader.onerror = () => resolve(null);
+          reader.readAsText(file);
+        };
+        inp.click();
+      });
+      if (fileText === null) {
+        env.__fileData = env.__fileData || Object.create(null);
+        env.__fileData[node.id] = { data: null, text: "", success: false, error: "No file selected" };
+        return null;
+      }
+      const fmt = (node.fields && node.fields.format) || "auto";
+      const hasHeader = node.fields ? node.fields.hasHeader !== false : true;
+      let parsed = null;
+      let parseError = "";
+      try {
+        const trimmed = fileText.trimStart();
+        const looksJson = trimmed[0] === "{" || trimmed[0] === "[";
+        if (fmt === "json" || (fmt === "auto" && looksJson)) {
+          parsed = JSON.parse(fileText);
+        } else if (fmt === "csv" || fmt === "auto") {
+          parsed = rtParseCsv(fileText, hasHeader);
+        } else {
+          parsed = fileText;
+        }
+      } catch (e) {
+        parseError = e.message || String(e);
+      }
+      env.__fileData = env.__fileData || Object.create(null);
+      env.__fileData[node.id] = { data: parsed, text: fileText, success: !parseError, error: parseError };
+      return null;
+    }
+    case "http_fetch": {
+      const url = String(evalInput(graph, node, "url", env) || "");
+      const method = String(evalInput(graph, node, "method", env) || "GET").toUpperCase();
+      const bodyVal = evalInput(graph, node, "body", env);
+      env.__fetchData = env.__fetchData || Object.create(null);
+      if (!url) {
+        env.__fetchData[node.id] = { data: null, status: 0, ok: false, error: "No URL" };
+        return null;
+      }
+      try {
+        const opts = { method };
+        if (method !== "GET" && method !== "HEAD" && bodyVal !== null && bodyVal !== undefined) {
+          opts.body = typeof bodyVal === "string" ? bodyVal : JSON.stringify(bodyVal);
+          if (typeof bodyVal !== "string")
+            opts.headers = { "Content-Type": "application/json" };
+        }
+        const resp = await fetch(url, opts);
+        const text = await resp.text();
+        let data;
+        try { data = JSON.parse(text); } catch (_) { data = text; }
+        env.__fetchData[node.id] = { data, status: resp.status, ok: resp.ok, error: resp.ok ? "" : resp.statusText };
+      } catch (e) {
+        env.__fetchData[node.id] = { data: null, status: 0, ok: false, error: e.message || String(e) };
+      }
+      return null;
+    }
+    case "download_file": {
+      if (RUNTIME.silent) return null;
+      const content = evalInput(graph, node, "content", env);
+      const filename = String(evalInput(graph, node, "filename", env) || "download.txt");
+      const mime = String(evalInput(graph, node, "mime", env) || "text/plain");
+      const str = typeof content === "string" ? content : JSON.stringify(content, null, 2);
+      const blob = new Blob([str], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return null;
+    }
     default:
       return null;
   }
@@ -1177,6 +1263,55 @@ function evalOutputActive(graph, node, outPinIdx, env) {
         return pin ? result[pin.name] : undefined;
       }
     }
+    case "load_file": {
+      const fd = env.__fileData && env.__fileData[node.id];
+      if (!fd) return outPinIdx === 3 ? false : outPinIdx === 4 ? "" : null;
+      const names = ["", "data", "text", "success", "error"];
+      const key = names[outPinIdx];
+      return key ? fd[key] : undefined;
+    }
+    case "http_fetch": {
+      const hd = env.__fetchData && env.__fetchData[node.id];
+      if (!hd) return outPinIdx === 3 ? false : outPinIdx === 4 ? "" : null;
+      const names = ["", "data", "status", "ok", "error"];
+      const key = names[outPinIdx];
+      return key ? hd[key] : undefined;
+    }
+    case "parse_csv": {
+      const text = String(evalInput(graph, node, "text", env) || "");
+      const hasHeader = !!evalInput(graph, node, "hasHeader", env);
+      return rtParseCsv(text, hasHeader);
+    }
+    case "parse_json": {
+      const text = String(evalInput(graph, node, "text", env) || "");
+      try {
+        const val = JSON.parse(text);
+        return outPinIdx === 0 ? val : true;
+      } catch (_) {
+        return outPinIdx === 0 ? null : false;
+      }
+    }
+    case "data_stream": {
+      env.__streamStep = env.__streamStep || Object.create(null);
+      const step = (env.__streamStep[node.id] || 0);
+      env.__streamStep[node.id] = step + 1;
+      const src = (node.fields && node.fields.source) || "sine";
+      const freq = Number((node.fields && node.fields.frequency) || 1);
+      const amp = Number((node.fields && node.fields.amplitude) || 1);
+      const t = step * freq;
+      if (src === "sine") return amp * Math.sin(2 * Math.PI * t);
+      if (src === "counter") return step;
+      if (src === "constant") return Number((node.fields && node.fields.constant) || 0);
+      if (src === "random walk") {
+        const prev = env.__streamPrev ? (env.__streamPrev[node.id] || 0) : 0;
+        env.__streamPrev = env.__streamPrev || Object.create(null);
+        const next = prev + (Math.random() * 2 - 1) * amp;
+        env.__streamPrev[node.id] = next;
+        return next;
+      }
+      // noise
+      return (Math.random() * 2 - 1) * amp;
+    }
     default:
       return undefined;
   }
@@ -1185,6 +1320,31 @@ function evalOutputActive(graph, node, outPinIdx, env) {
 // ============================================================
 // HELPERS
 // ============================================================
+
+function rtParseCsv(text, hasHeader) {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
+  if (lines.length === 0) return [];
+  const splitRow = (row) => {
+    const cells = [];
+    let cur = "", inQ = false;
+    for (let i = 0; i < row.length; i++) {
+      const ch = row[i];
+      if (ch === '"') { inQ = !inQ; continue; }
+      if (ch === "," && !inQ) { cells.push(cur); cur = ""; continue; }
+      cur += ch;
+    }
+    cells.push(cur);
+    return cells;
+  };
+  if (!hasHeader) return lines.map(splitRow);
+  const headers = splitRow(lines[0]);
+  return lines.slice(1).map((line) => {
+    const vals = splitRow(line);
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = vals[i] !== undefined ? vals[i] : ""; });
+    return obj;
+  });
+}
 
 function deepCloneValue(v) {
   if (v === null || typeof v !== "object") return v;

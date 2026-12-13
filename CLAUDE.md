@@ -209,7 +209,11 @@ configurable title color (Settings → Appearance).
 - **Gradient conversion wires** for implicit casts, live compatibility preview
   while dragging, and container-shaped pins (circle/square/diamond/hexagon)
 - **Reroute/joint** editing: double-click a wire or use its context menu to
-  insert one, drop wires onto it, delete it to heal the connection
+  insert one, drop wires onto it, drag its centre for a new wire or its rim to
+  move it, delete it to heal the connections
+- **Wire cardinality** (as in UE5): exec inputs accept many wires, exec outputs
+  one; data inputs one, data outputs many. Play follows exec loop-backs
+  (bounded by `maxIterations`); Generate Code only warns on them
 - **Node locking** (`Alt+L`, context menu, Edit menu) blocks move/delete
 - **Smart drag**: grid snap + edge/centre alignment guides (configurable)
 - **Align / distribute / auto-arrange** commands and shortcuts
