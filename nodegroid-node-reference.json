@@ -2,10 +2,11 @@
   "format": "nodegroid-node-reference",
   "version": 1,
   "saveFileVersion": 2,
-  "generatedAt": "2026-12-03T00:36:09.383Z",
+  "generatedAt": "2026-12-13T02:16:29.153Z",
   "instructions": [
     "Return exactly one JSON object that the Nodegroid web app can import via File ▸ Open Graph….",
     "Use only the node `type` strings listed in nodeTypes.",
+    "Exec inputs accept several connections (merges, loop-backs); exec outputs and data inputs accept one. Play runs loop-backs, code export does not.",
     "fromPin is a zero-based index into the source node's `out` array; toPin is a zero-based index into the target node's `in` array. Exec pins are included in those arrays.",
     "Exec pins must connect only to exec pins. Data pins connect to the same type, to `any`, or across an implicit conversion (number/string/boolean, array<->set).",
     "Connections that bridge different data types render as a gradient and are coerced automatically by the runtime and codegen.",
@@ -576,6 +577,42 @@
       ]
     },
     {
+      "type": "download_file",
+      "title": "Download File",
+      "category": "Output",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "content",
+          "type": "any"
+        },
+        {
+          "index": 2,
+          "name": "filename",
+          "type": "string",
+          "default": "download.txt"
+        },
+        {
+          "index": 3,
+          "name": "mime",
+          "type": "string",
+          "default": "text/plain"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
       "type": "plot_graph",
       "title": "Plot Graph",
       "category": "Output",
@@ -819,6 +856,161 @@
           "index": 1,
           "name": "y",
           "type": "number"
+        }
+      ]
+    },
+    {
+      "type": "load_file",
+      "title": "Load File",
+      "category": "Input",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "data",
+          "type": "any"
+        },
+        {
+          "index": 2,
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "index": 3,
+          "name": "success",
+          "type": "boolean"
+        },
+        {
+          "index": 4,
+          "name": "error",
+          "type": "string"
+        }
+      ],
+      "fields": [
+        {
+          "key": "format",
+          "kind": "select",
+          "default": "auto",
+          "options": [
+            "auto",
+            "json",
+            "csv",
+            "text"
+          ]
+        },
+        {
+          "key": "hasHeader",
+          "kind": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "type": "http_fetch",
+      "title": "HTTP Fetch",
+      "category": "Input",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "url",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "index": 2,
+          "name": "method",
+          "type": "string",
+          "default": "GET"
+        },
+        {
+          "index": 3,
+          "name": "body",
+          "type": "any"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "data",
+          "type": "any"
+        },
+        {
+          "index": 2,
+          "name": "status",
+          "type": "number"
+        },
+        {
+          "index": 3,
+          "name": "ok",
+          "type": "boolean"
+        },
+        {
+          "index": 4,
+          "name": "error",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "data_stream",
+      "title": "Data Stream",
+      "category": "Input",
+      "inputs": [],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "number"
+        }
+      ],
+      "fields": [
+        {
+          "key": "source",
+          "kind": "select",
+          "default": "sine",
+          "options": [
+            "sine",
+            "random walk",
+            "noise",
+            "counter",
+            "constant"
+          ]
+        },
+        {
+          "key": "frequency",
+          "kind": "number",
+          "default": 0.1
+        },
+        {
+          "key": "amplitude",
+          "kind": "number",
+          "default": 1
+        },
+        {
+          "key": "constant",
+          "kind": "number",
+          "default": 0
         }
       ]
     },
@@ -2770,6 +2962,55 @@
         {
           "index": 0,
           "name": "",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "parse_csv",
+      "title": "Parse CSV",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "index": 1,
+          "name": "hasHeader",
+          "type": "boolean",
+          "default": true
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "rows",
+          "type": "array"
+        }
+      ]
+    },
+    {
+      "type": "parse_json",
+      "title": "Parse JSON",
+      "category": "Data",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "value",
+          "type": "any"
+        },
+        {
+          "index": 1,
+          "name": "success",
           "type": "boolean"
         }
       ]

@@ -338,6 +338,23 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | (exec) | `exec` |  |
 
+#### `download_file` — Download File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | content | `any` |  |
+| 2 | filename | `string` | `"download.txt"` |
+| 3 | mime | `string` | `"text/plain"` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+
 #### `plot_graph` — Plot Graph
 
 Dynamic: `fields.seriesCount` (min 1, max 16, default 3). Inputs are exec (index 0), x (index 1), then series1..seriesCount. Wire a Plot Series output to the matching series input index (series1 starts at index 2).
@@ -440,6 +457,73 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | x | `number` |  |
 | 1 | y | `number` |  |
+
+#### `load_file` — Load File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | data | `any` |  |
+| 2 | text | `string` |  |
+| 3 | success | `boolean` |  |
+| 4 | error | `string` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `format` | select | `"auto"` | `auto`, `json`, `csv`, `text` |
+| `hasHeader` | boolean | `true` |  |
+
+#### `http_fetch` — HTTP Fetch
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | url | `string` | `""` |
+| 2 | method | `string` | `"GET"` |
+| 3 | body | `any` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | data | `any` |  |
+| 2 | status | `number` |  |
+| 3 | ok | `boolean` |  |
+| 4 | error | `string` |  |
+
+#### `data_stream` — Data Stream
+
+Inputs:
+
+_none_
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | value | `number` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `source` | select | `"sine"` | `sine`, `random walk`, `noise`, `counter`, `constant` |
+| `frequency` | number | `0.1` |  |
+| `amplitude` | number | `1` |  |
+| `constant` | number | `0` |  |
 
 ### Constants
 
@@ -1686,6 +1770,36 @@ Outputs:
 | Index | Name | Type | Default |
 | --- | --- | --- | --- |
 | 0 | (unnamed) | `boolean` |  |
+
+#### `parse_csv` — Parse CSV
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | text | `string` |  |
+| 1 | hasHeader | `boolean` | `true` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | rows | `array` |  |
+
+#### `parse_json` — Parse JSON
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | text | `string` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | value | `any` |  |
+| 1 | success | `boolean` |  |
 
 ### Variables
 
