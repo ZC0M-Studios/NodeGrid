@@ -4,7 +4,9 @@
 
 Every comment anchor in this repository is indexed here with its stable short ID, UUID, source location, title and note. Use the ID or UUID with `npm run ws -- anchor get <id|uuid>`.
 
-**26 anchors** in 26 files · 23 Architecture · 2 Test · 1 Reference
+**27 anchors** in 26 files · 23 Architecture · 1 Risk · 2 Test · 1 Reference
+
+**Open items:** 1 (risk)
 
 ## Index
 
@@ -36,6 +38,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | 24 | Test | `681d6980-4826-40cb-b69b-09966851a208` | [`tools/verify.mjs:1`](tools/verify.mjs#L1) | Headless verifier |
 | 25 | Architecture | `93be0a2b-3ac1-4fe6-8b44-36c6bb929eeb` | [`tools/workspace.mjs:2`](tools/workspace.mjs#L2) | Workspace CLI |
 | 26 | Architecture | `3e362c3c-d2ec-4631-b8a4-9cd718d1ed30` | [`src/js/themes.js:1`](src/js/themes.js#L1) | Theme tokens |
+| 27 | Risk | `1bc16d3c-dfb4-459d-90ca-168dc32b0a05` | [`src/js/presets.js:582`](src/js/presets.js#L582) | Recursive presets avoid two codegen gaps |
 
 ## Anchors by file
 
@@ -128,6 +131,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | ID | Kind | Lines | Title | Note |
 | ---: | --- | --- | --- | --- |
 | 15 | Architecture | 1 | Graph presets | Built-in and browser-stored custom graph presets. |
+| 27 | Risk | 582 | Recursive presets avoid two codegen gaps | Python/C++ targets emit no `global` for functions that assign globals, and repeat a call for each read of its result; keep preset functions to locals, array writes and no data outputs until fixed. |
 
 ### src/js/runtime.js
 
@@ -200,8 +204,15 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | Kind | Count | IDs |
 | --- | ---: | --- |
 | Architecture | 23 | #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #25, #26 |
+| Risk | 1 | #27 |
 | Test | 2 | #22, #24 |
 | Reference | 1 | #23 |
+
+## Open items
+
+| ID | Kind | Location | Title | Note |
+| ---: | --- | --- | --- | --- |
+| 27 | Risk | [`src/js/presets.js:582`](src/js/presets.js#L582) | Recursive presets avoid two codegen gaps | Python/C++ targets emit no `global` for functions that assign globals, and repeat a call for each read of its result; keep preset functions to locals, array writes and no data outputs until fixed. |
 
 ## Anchor kinds
 

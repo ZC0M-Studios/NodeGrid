@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "nextId": 27,
+  "nextId": 28,
   "anchors": [
     {
       "id": 1,
@@ -339,6 +339,19 @@
       "hash": "312bcab34dd402e0a00a0a309a8abd0ba4de5c519123e742cdae6cd8187dc542",
       "createdAt": "2026-12-04T10:44:13.632Z",
       "updatedAt": "2026-12-04T21:37:22.996Z"
+    },
+    {
+      "id": 27,
+      "uuid": "1bc16d3c-dfb4-459d-90ca-168dc32b0a05",
+      "kind": "risk",
+      "file": "src/js/presets.js",
+      "startLine": 582,
+      "endLine": 582,
+      "title": "Recursive presets avoid two codegen gaps",
+      "note": "Python/C++ targets emit no `global` for functions that assign globals, and repeat a call for each read of its result; keep preset functions to locals, array writes and no data outputs until fixed.",
+      "hash": "5187c9b4ece7b68f1a461d70a71ffa23041c90909dbe74abc1b26e024e669bba",
+      "createdAt": "2026-12-13T05:38:39.052Z",
+      "updatedAt": "2026-12-13T05:40:03.252Z"
     }
   ],
   "tombstones": []

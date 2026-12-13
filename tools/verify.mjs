@@ -1209,6 +1209,20 @@ if (failures === 0) {
     } catch (e) {
       jsError = e;
     }
+    // Parity alone would pass a wrong answer that all targets agree on.
+    const expectedTail = {
+      binarysearch: ["Found 42 at index 6"],
+      quicksort: ["Sorted: 3, 10, 14, 29, 33, 47, 55, 62, 71, 90"],
+      dijkstra: ["distance to F = 12", "Shortest path: A → C → B → D → E → F"],
+    }[id];
+    if (expectedTail) {
+      ok(
+        JSON.stringify(runtimeLines.slice(-expectedTail.length)) ===
+          JSON.stringify(expectedTail),
+        "preset '" + id + "': computes the right answer (got " +
+          JSON.stringify(runtimeLines.slice(-expectedTail.length)) + ")",
+      );
+    }
     if (id === "sum") {
       const loops = run("traceGetRun() && traceGetRun().loops");
       ok(

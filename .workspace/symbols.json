@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 920,
+  "count": 928,
   "symbols": [
     {
       "name": "CODEGEN_TARGETS",
@@ -3291,94 +3291,142 @@
       "line": 94
     },
     {
+      "name": "_localVar",
+      "kind": "function",
+      "file": "src/js/presets.js",
+      "line": 107
+    },
+    {
+      "name": "_op",
+      "kind": "function",
+      "file": "src/js/presets.js",
+      "line": 116
+    },
+    {
+      "name": "_get",
+      "kind": "function",
+      "file": "src/js/presets.js",
+      "line": 131
+    },
+    {
+      "name": "_set",
+      "kind": "function",
+      "file": "src/js/presets.js",
+      "line": 135
+    },
+    {
+      "name": "_comment",
+      "kind": "function",
+      "file": "src/js/presets.js",
+      "line": 139
+    },
+    {
       "name": "presetHelloWorld",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 110
+      "line": 156
     },
     {
       "name": "presetSumToN",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 124
+      "line": 170
     },
     {
       "name": "presetFizzBuzz",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 181
+      "line": 227
     },
     {
       "name": "presetQuadratic",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 258
+      "line": 304
     },
     {
       "name": "presetDistance",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 375
+      "line": 421
     },
     {
-      "name": "PRESETS",
-      "kind": "variable",
-      "file": "src/js/presets.js",
-      "line": 450
-    },
-    {
-      "name": "CUSTOM_PRESETS_KEY",
-      "kind": "variable",
-      "file": "src/js/presets.js",
-      "line": 483
-    },
-    {
-      "name": "getCustomPresets",
-      "kind": "function",
-      "file": "src/js/presets.js",
-      "line": 485
-    },
-    {
-      "name": "saveCustomPreset",
+      "name": "presetBinarySearch",
       "kind": "function",
       "file": "src/js/presets.js",
       "line": 496
     },
     {
+      "name": "presetQuicksort",
+      "kind": "function",
+      "file": "src/js/presets.js",
+      "line": 583
+    },
+    {
+      "name": "presetDijkstra",
+      "kind": "function",
+      "file": "src/js/presets.js",
+      "line": 704
+    },
+    {
+      "name": "PRESETS",
+      "kind": "variable",
+      "file": "src/js/presets.js",
+      "line": 831
+    },
+    {
+      "name": "CUSTOM_PRESETS_KEY",
+      "kind": "variable",
+      "file": "src/js/presets.js",
+      "line": 882
+    },
+    {
+      "name": "getCustomPresets",
+      "kind": "function",
+      "file": "src/js/presets.js",
+      "line": 884
+    },
+    {
+      "name": "saveCustomPreset",
+      "kind": "function",
+      "file": "src/js/presets.js",
+      "line": 895
+    },
+    {
       "name": "renameCustomPreset",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 514
+      "line": 913
     },
     {
       "name": "deleteCustomPreset",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 525
+      "line": 924
     },
     {
       "name": "exportCustomPresetsJSON",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 531
+      "line": 930
     },
     {
       "name": "importCustomPresetsData",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 535
+      "line": 934
     },
     {
       "name": "getPresetById",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 560
+      "line": 959
     },
     {
       "name": "loadPresetById",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 564
+      "line": 963
     },
     {
       "name": "RUNTIME",

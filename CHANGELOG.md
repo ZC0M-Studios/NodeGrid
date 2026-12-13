@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Built-in presets: Binary Search (beginner), recursive Quicksort (advanced) and Dijkstra Shortest Path (expert), with verifier checks on their results. (src/js/presets.js, tools/verify.mjs)
 - Built-in themes (Phase 7): High Contrast (black/white surfaces, brighter green accent) and Midnight (deep navy surfaces, teal accent) inherit `dark` through THEME_BUILTIN_EXTENDS and are listed automatically by getThemeOptions() via THEME_BUILTIN_NAMES; overrides, export naming and imported themes that extend a variant keep working. (src/js/themes.js, tools/verify.mjs, README.md)
 - Theme inheritance (Phase 6): user themes and built-ins can declare an `extends` parent, resolved parent-first with cycle protection before `themeOverrides`; import validates the parent (dangling references are dropped) and export round-trips the field. Settings → Appearance shows the parent next to the token count. (src/js/themes.js, src/js/settings.js, tools/verify.mjs, README.md)
 - Theme overrides (Phase 5): Settings → Appearance now has a live colour editor for 20 curated tokens (backgrounds, text, accent, borders, canvas, terminal, selection). Swatches and raw CSS value fields write through setThemeOverride()/clearThemeOverrides(), per-token reset falls back to the active theme, and Reset all overrides clears the map without a modal re-render on each pick. (src/js/themes.js, src/js/settings.js, src/css/style-base.scss, src/css/style-base.css, tools/verify.mjs, README.md)
