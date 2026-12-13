@@ -170,6 +170,7 @@
       "src/js/variables.js",
       "src/js/nodes.js",
       "src/js/functions.js",
+      "src/js/files.js",
       "src/js/codegen-targets.js",
       "src/js/codegen.js",
       "src/js/mathnotation.js",

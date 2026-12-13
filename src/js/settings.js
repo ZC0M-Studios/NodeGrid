@@ -28,6 +28,7 @@ const DEFAULT_CATEGORY_COLORS = {
   Variables: "#6D4C41",
   Validation: "#26A69A",
   Functions: "#3949AB",
+  Files: "#827717",
 };
 
 const SETTINGS_TABS = [

@@ -141,6 +141,13 @@ function importGraph(data) {
 
   if (typeof rtIsRunning === "function" && rtIsRunning()) rtStop();
 
+  // Picked files belong to the open document; undo/redo must keep them.
+  if (typeof isUndoRedoAction === "undefined" || !isUndoRedoAction) {
+    if (typeof clearPickedFiles === "function") clearPickedFiles();
+  }
+  const migrate = (g) =>
+    typeof migrateFileNodes === "function" ? migrateFileNodes(g) : g;
+
   // ---- Clear existing state (mutate in place so external refs stay valid) ----
   variables.length = 0;
   functions.clear();
@@ -189,9 +196,10 @@ function importGraph(data) {
     rec.graph.nodes.length = 0;
     rec.graph.connections.length = 0;
     if (fdata.graph) {
-      for (const ndata of fdata.graph.nodes || [])
+      const graphData = migrate(fdata.graph);
+      for (const ndata of graphData.nodes || [])
         rec.graph.nodes.push(deserializeNode(ndata));
-      for (const cdata of fdata.graph.connections || []) {
+      for (const cdata of graphData.connections || []) {
         rec.graph.connections.push(
           new GConnection(
             cdata.fromNodeId,
@@ -206,9 +214,10 @@ function importGraph(data) {
   }
 
   // ---- Restore main graph ----
-  for (const ndata of data.mainGraph.nodes || [])
+  const mainData = migrate(data.mainGraph);
+  for (const ndata of mainData.nodes || [])
     mainGraph.nodes.push(deserializeNode(ndata));
-  for (const cdata of data.mainGraph.connections || []) {
+  for (const cdata of mainData.connections || []) {
     mainGraph.connections.push(
       new GConnection(
         cdata.fromNodeId,

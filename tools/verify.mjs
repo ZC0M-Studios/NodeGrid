@@ -44,6 +44,7 @@ const ORDER = [
   "variables.js",
   "nodes.js",
   "functions.js",
+  "files.js",
   "codegen-targets.js",
   "codegen.js",
   "mathnotation.js",
@@ -1803,6 +1804,201 @@ if (failures === 0) {
       (refJson.pinContainers || []).indexOf("set") !== -1 &&
       refJson.graphFormat.variable.container.indexOf("array") !== -1,
     "node reference exports Is Valid and container metadata",
+  );
+
+  // ---- Files category: helpers ----
+  const helper = (expr) => JSON.parse(run("JSON.stringify(" + expr + ")"));
+  const same = (actual, expected, label) => {
+    const good = JSON.stringify(actual) === JSON.stringify(expected);
+    ok(good, label);
+    if (!good) console.log("  got:", JSON.stringify(actual));
+  };
+
+  same(
+    helper(
+      String.raw`ngParseCsv('﻿name,note,code\r\n"Ada, L.","say ""hi""\nbye",007\r\n\r\nBob,,3.5', ",", true, true, "null").rows`,
+    ),
+    [
+      { name: "Ada, L.", note: 'say "hi"\nbye', code: "007" },
+      { name: "Bob", note: null, code: 3.5 },
+    ],
+    "CSV: quotes, embedded newlines, BOM, blank lines, leading zeros",
+  );
+  same(
+    helper(String.raw`ngParseCsv("a\ta\t\n1\t2\t3\t4", "\\t", true, false, "text").headers`),
+    ["a", "a_2", "column_3", "column_4"],
+    "CSV: tab delimiter; repeated, blank and missing headers stay distinct",
+  );
+  same(
+    helper(`ngParseCsv('a\\n"open', ",", true, true, "text")`),
+    { rows: [], headers: [], rowCount: 0, ok: false, error: "Unterminated quoted field." },
+    "CSV: unterminated quote reports an error",
+  );
+  same(
+    helper(
+      `ngParseCsv(ngToCsv([{ a: "x,y", b: 1 }, { b: 'q"q', c: " pad " }], ",").text, ",", true, true, "text").rows`,
+    ),
+    [
+      { a: "x,y", b: 1, c: "" },
+      { a: "", b: 'q"q', c: " pad " },
+    ],
+    "CSV: export collects headers across rows and round-trips",
+  );
+  same(
+    helper(
+      `[ngJoinPath("experiments/", "run_01", "csv").path, ngJoinPath("", "a.csv", ".csv").path, ngJoinPath("/", "a", "").path]`,
+    ),
+    ["experiments/run_01.csv", "a.csv", "/a"],
+    "Format Path: separators and extensions are not doubled",
+  );
+  same(
+    helper(`[ngFileInfo("dir/data.CSV"), ngFileInfo(".env").extension]`),
+    [{ baseName: "data", extension: ".CSV", mimeType: "text/csv" }, ""],
+    "File Info: base name, extension, MIME type",
+  );
+
+  // ---- Files category: interpreter vs generated JavaScript ----
+  run(`(function () {
+    const b = _builder();
+    const entry = _node(b, "entry", 0, 0);
+    const open = _node(b, "open_file", 0, 0);
+    const csv = _node(b, "parse_csv", 0, 0);
+    const count = _node(b, "print", 0, 0);
+    const each = _node(b, "foreach", 0, 0);
+    const get = _node(b, "object_get", 0, 0, { inputDefaults: { key: "name" } });
+    const item = _node(b, "print", 0, 0);
+    const path = _node(b, "format_path", 0, 0, {
+      inputDefaults: { folder: "out", name: "copy", extension: "csv" } });
+    const csvOut = _node(b, "export_csv", 0, 0);
+    const read = _node(b, "read_text_file", 0, 0);
+    const back = _node(b, "print", 0, 0);
+    const parsed = _node(b, "parse_json", 0, 0, { inputDefaults: { jsonText: "{bad" } });
+    const bad = _node(b, "print", 0, 0);
+    const json = _node(b, "export_json", 0, 0, { fields: { prettyPrint: false } });
+    const jsonOut = _node(b, "print", 0, 0);
+    const txt = _node(b, "write_text_file", 0, 0);
+    const info = _node(b, "file_info", 0, 0);
+    const mime = _node(b, "print", 0, 0);
+
+    _wire(b, entry, 0, open, 0);
+    _wire(b, open, 0, count, 0);
+    _wire(b, open, 1, csv, 0);
+    _wire(b, csv, 2, count, 1);
+    _wire(b, count, 0, each, 0);
+    _wire(b, csv, 0, each, 1);
+    _wire(b, each, 0, item, 0);
+    _wire(b, each, 1, get, 0);
+    _wire(b, get, 0, item, 1);
+    _wire(b, each, 3, csvOut, 0);
+    _wire(b, csv, 0, csvOut, 1);
+    _wire(b, path, 0, csvOut, 2);
+    _wire(b, csvOut, 0, read, 0);
+    _wire(b, path, 0, read, 1);
+    _wire(b, read, 0, back, 0);
+    _wire(b, read, 1, back, 1);
+    _wire(b, back, 0, bad, 0);
+    _wire(b, parsed, 1, bad, 1);
+    _wire(b, bad, 0, json, 0);
+    _wire(b, csv, 1, json, 1);
+    _wire(b, json, 0, jsonOut, 0);
+    _wire(b, json, 1, jsonOut, 1);
+    _wire(b, jsonOut, 0, txt, 0);
+    _wire(b, read, 1, txt, 1);
+    _wire(b, txt, 0, mime, 0);
+    _wire(b, path, 0, info, 0);
+    _wire(b, info, 2, mime, 1);
+
+    importGraph(_build(b));
+    FILE_STORE.set(open.id, { name: "people.csv", text: "name,age\\nAda,36\\nBob,41\\n", size: 23 });
+  })()`);
+
+  const appRun = JSON.parse(
+    await asyncRun(`
+      const res = await rtExecute({ graph: mainGraph, silent: false, animate: false, captureTrace: true });
+      return JSON.stringify({
+        status: res.status,
+        lines: traceGetRun().steps.filter((s) => s.log).map((s) => s.log.text),
+        files: Array.from(RUNTIME.runFiles),
+      });
+    `),
+  );
+  same(
+    appRun.lines,
+    [
+      "2",
+      "Ada",
+      "Bob",
+      "name,age\nAda,36\nBob,41",
+      "false",
+      '["name","age"]',
+      "text/csv",
+    ],
+    "Files graph: interpreter output",
+  );
+
+  const fileCode = run("generateCode('javascript')");
+  const written = new Map();
+  const genLines = [];
+  const fakeRequire = (name) =>
+    name === "path"
+      ? path.posix
+      : {
+          readFileSync: (f) =>
+            f === "people.csv" ? "name,age\nAda,36\nBob,41\n" : written.get(f),
+          statSync: () => ({ size: 23 }),
+          mkdirSync() {},
+          writeFileSync: (f, text) => written.set(f, text),
+        };
+  let genError = null;
+  try {
+    vm.runInContext(
+      fileCode,
+      vm.createContext({
+        console: { log: (...a) => genLines.push(a.map(String).join(" ")) },
+        require: fakeRequire,
+      }),
+    );
+  } catch (e) {
+    genError = e;
+    console.log("  " + e.message);
+  }
+  ok(!genError && !fileCode.includes("// WARNING"), "Files graph: generated JS runs cleanly");
+  // console.log prints arrays with String(); the interpreter prints JSON.
+  same(genLines, appRun.lines, "Files graph: generated JS output matches");
+  same(Array.from(written), appRun.files, "Files graph: generated JS writes the same files");
+
+  const headless = await asyncRun(`
+    const res = await rtExecute({ graph: mainGraph, silent: true, captureTrace: false });
+    return res.status + ":" + RUNTIME.runFiles.size;
+  `);
+  same(headless, "done:3", "Files graph: headless run still round-trips written files");
+
+  same(
+    helper(`(function () {
+      const before = FILE_STORE.size;
+      isUndoRedoAction = true;
+      importGraph(exportGraph());
+      isUndoRedoAction = false;
+      const afterUndo = FILE_STORE.size;
+      importGraph(exportGraph());
+      return [before, afterUndo, FILE_STORE.size, JSON.stringify(exportGraph()).includes("Ada,36")];
+    })()`),
+    [1, 1, 0, false],
+    "picked files survive undo, clear on load, and are never saved",
+  );
+
+  same(
+    helper(`(function () {
+      const b = _builder();
+      const flag = _node(b, "bool_literal", 0, 0);
+      const csv = _node(b, "parse_csv", 0, 0, { inputDefaults: { text: "1,2", hasHeader: false } });
+      _wire(b, flag, 0, csv, 1);
+      importGraph(_build(b));
+      const n = mainGraph.nodes.find((x) => x.type === "parse_csv");
+      return [n.inputDefaults, n.fields.hasHeader, n.fields.autoNumber, mainGraph.connections.length];
+    })()`),
+    [{ csvText: "1,2", delimiter: "," }, false, false, 0],
+    "old Parse CSV saves migrate (header flag to inspector, strings stay strings)",
   );
 }
 

@@ -25,7 +25,7 @@ function generateCode(language) {
 }
 
 function generateJavaScript() {
-  const ctxOut = { lines: [], warnings: [] };
+  const ctxOut = { lines: [], warnings: [], helpers: new Set() };
 
   // ---- Module-level globals (shared by main() and every function) ----
   const globals =
@@ -59,6 +59,10 @@ function generateJavaScript() {
   ctxOut.lines.push("}");
   ctxOut.lines.push("");
   ctxOut.lines.push("main();");
+
+  if (ctxOut.helpers.size) {
+    ctxOut.lines = ngHelperSource(ctxOut.helpers).concat("", ctxOut.lines);
+  }
 
   if (ctxOut.warnings.length) {
     const head = [];
@@ -216,16 +220,50 @@ function emitGraphBody(ctxOut, graph, indent, isMain) {
   emitExecChain(ctx, entry, 0);
 }
 
-// Do Once nodes need a persistent flag declared in the enclosing scope.
+// Do Once nodes need a persistent flag, and file nodes a result slot, declared
+// in the enclosing scope so reads outside a loop or branch can still see them.
 function emitDoOnceDecls(ctx, graph) {
   let emitted = false;
   for (const n of graph.nodes) {
+    if (isExecFileNode(graph, n)) {
+      const initial = {};
+      for (const key of FILE_OUTPUT_KEYS[n.type])
+        if (key) initial[key] = FILE_OUTPUT_DEFAULTS[key];
+      pushLine(ctx, "let _file_" + n.id + " = " + JSON.stringify(initial) + ";");
+      emitted = true;
+    }
     if (n.type === "do_once") {
       pushLine(ctx, "let _once_" + n.id + " = false;");
       emitted = true;
     }
   }
   if (emitted) ctx.out.lines.push("");
+}
+
+// Writers always run on the exec chain; readers only when their exec is wired.
+function isExecFileNode(graph, node) {
+  if (FILE_WRITE_NODES[node.type]) return true;
+  return !!FILE_READ_NODES[node.type] && !!findConnInGraph(graph, node.id, "in", 0);
+}
+
+// Call expression for a Files-category node's helper.
+function exprForFileCall(ctx, node) {
+  if (FILE_READ_NODES[node.type]) {
+    ctx.out.helpers.add("ngReadFile");
+    if (node.type === "read_text_file")
+      return "ngReadFile(" + exprForInput(ctx, node, "fileName") + ")";
+    // Generated programs have no picker: read the chosen file by name.
+    const file = FILE_STORE.get(node.id);
+    return "ngReadFile(" + JSON.stringify(file ? file.name : "") + ")";
+  }
+  const writer = FILE_WRITE_NODES[node.type];
+  const spec = writer || FILE_PURE_NODES[node.type];
+  ctx.out.helpers.add(spec.fn);
+  const args = spec.inputs
+    .map((name) => exprForInput(ctx, node, name))
+    .concat(spec.fields.map((key) => JSON.stringify(fileFieldValue(node, key))));
+  if (writer) args.unshift("ngSaveFile");
+  return spec.fn + "(" + args.join(", ") + ")";
 }
 
 function pushLine(ctx, s) {
@@ -543,6 +581,14 @@ function emitNode(ctx, node) {
     case "entry":
     case "function_input":
       return false;
+    case "open_file":
+    case "read_text_file":
+    case "write_text_file":
+    case "export_json":
+    case "export_csv": {
+      pushLine(ctx, "_file_" + node.id + " = " + exprForFileCall(ctx, node) + ";");
+      return false;
+    }
     case "load_file": {
       pushLine(ctx, "// load_file: browser file I/O — not available in generated code");
       return false;
@@ -1243,19 +1289,19 @@ function exprForOutput(ctx, node, outPinIdx) {
       result = names[outPinIdx] || "undefined";
       break;
     }
-    case "parse_csv": {
-      const text = exprForInput(ctx, node, "text");
-      const hasHeader = exprForInput(ctx, node, "hasHeader");
-      result = "(" + text + ").split(/\\r?\\n/).filter(Boolean).slice(" + hasHeader + " ? 1 : 0).map((r) => r.split(','))";
-      break;
-    }
-    case "parse_json": {
-      const text = exprForInput(ctx, node, "text");
-      if (outPinIdx === 0) {
-        result = "(() => { try { return JSON.parse(" + text + "); } catch(_) { return null; } })()";
-      } else {
-        result = "(() => { try { JSON.parse(" + text + "); return true; } catch(_) { return false; } })()";
-      }
+    case "parse_json":
+    case "parse_csv":
+    case "file_info":
+    case "format_path":
+    case "open_file":
+    case "read_text_file":
+    case "write_text_file":
+    case "export_json":
+    case "export_csv": {
+      const key = FILE_OUTPUT_KEYS[node.type][outPinIdx];
+      result = isExecFileNode(ctx.graph, node)
+        ? "_file_" + node.id + "." + key
+        : exprForFileCall(ctx, node) + "." + key;
       break;
     }
     case "data_stream": {

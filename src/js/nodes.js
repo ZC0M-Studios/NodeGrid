@@ -599,18 +599,6 @@ const NODE_DEFS = {
     in: [{ name: "", type: PIN_EXEC }],
     out: [{ name: "", type: PIN_EXEC }],
   },
-  download_file: {
-    title: "Download File",
-    category: "Output",
-    color: "#2196F3",
-    in: [
-      { name: "", type: PIN_EXEC },
-      { name: "content", type: PIN_ANY },
-      { name: "filename", type: PIN_STRING, default: "download.txt" },
-      { name: "mime", type: PIN_STRING, default: "text/plain" },
-    ],
-    out: [{ name: "", type: PIN_EXEC }],
-  },
   plot_graph: {
     title: "Plot Graph",
     category: "Output",
@@ -698,23 +686,6 @@ const NODE_DEFS = {
     out: [
       { name: "x", type: PIN_NUMBER },
       { name: "y", type: PIN_NUMBER },
-    ],
-  },
-  load_file: {
-    title: "Load File",
-    category: "Input",
-    color: "#2196F3",
-    in: [{ name: "", type: PIN_EXEC }],
-    out: [
-      { name: "", type: PIN_EXEC },
-      { name: "data", type: PIN_ANY },
-      { name: "text", type: PIN_STRING },
-      { name: "success", type: PIN_BOOLEAN },
-      { name: "error", type: PIN_STRING },
-    ],
-    fields: [
-      { key: "format", label: "Format", kind: "select", options: ["auto", "json", "csv", "text"], default: "auto" },
-      { key: "hasHeader", label: "CSV has header", kind: "boolean", default: true },
     ],
   },
   http_fetch: {
@@ -1255,25 +1226,183 @@ const NODE_DEFS = {
     out: [{ name: "", type: PIN_BOOLEAN }],
   },
 
-  parse_csv: {
-    title: "Parse CSV",
-    category: "Data",
-    color: "#FF9800",
-    in: [
+  // ---- Files ----
+  // Helpers and node tables live in files.js.
+  open_file: {
+    title: "Open File",
+    category: "Files",
+    color: "#827717",
+    in: [{ name: "", type: PIN_EXEC }],
+    out: [
+      { name: "", type: PIN_EXEC },
       { name: "text", type: PIN_STRING },
-      { name: "hasHeader", type: PIN_BOOLEAN, default: true },
+      { name: "fileName", type: PIN_STRING },
+      { name: "size", type: PIN_NUMBER },
+      { name: "ok", type: PIN_BOOLEAN },
+      { name: "error", type: PIN_STRING },
     ],
-    out: [{ name: "rows", type: PIN_ARRAY }],
+  },
+  read_text_file: {
+    title: "Read Text File",
+    category: "Files",
+    color: "#827717",
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "fileName", type: PIN_STRING, default: "" },
+    ],
+    out: [
+      { name: "", type: PIN_EXEC },
+      { name: "text", type: PIN_STRING },
+      { name: "lines", type: PIN_ARRAY },
+      { name: "ok", type: PIN_BOOLEAN },
+      { name: "error", type: PIN_STRING },
+    ],
+  },
+  load_file: {
+    title: "Load File",
+    category: "Files",
+    color: "#2196F3",
+    in: [{ name: "", type: PIN_EXEC }],
+    out: [
+      { name: "", type: PIN_EXEC },
+      { name: "data", type: PIN_ANY },
+      { name: "text", type: PIN_STRING },
+      { name: "success", type: PIN_BOOLEAN },
+      { name: "error", type: PIN_STRING },
+    ],
+    fields: [
+      { key: "format", label: "Format", kind: "select", options: ["auto", "json", "csv", "text"], default: "auto" },
+      { key: "hasHeader", label: "CSV has header", kind: "boolean", default: true },
+    ],
   },
   parse_json: {
     title: "Parse JSON",
-    category: "Data",
-    color: "#FF9800",
-    in: [{ name: "text", type: PIN_STRING }],
+    category: "Files",
+    color: "#827717",
+    in: [{ name: "jsonText", type: PIN_STRING, default: "" }],
+    // data/ok stay first so wires saved by the older node still line up.
     out: [
-      { name: "value", type: PIN_ANY },
-      { name: "success", type: PIN_BOOLEAN },
+      { name: "data", type: PIN_ANY },
+      { name: "ok", type: PIN_BOOLEAN },
+      { name: "isArray", type: PIN_BOOLEAN },
+      { name: "error", type: PIN_STRING },
     ],
+  },
+  parse_csv: {
+    title: "Parse CSV",
+    category: "Files",
+    color: "#827717",
+    in: [
+      { name: "csvText", type: PIN_STRING, default: "" },
+      { name: "delimiter", type: PIN_STRING, default: "," },
+    ],
+    out: [
+      { name: "rows", type: PIN_ARRAY },
+      { name: "headers", type: PIN_ARRAY },
+      { name: "rowCount", type: PIN_NUMBER },
+      { name: "ok", type: PIN_BOOLEAN },
+      { name: "error", type: PIN_STRING },
+    ],
+    fields: [
+      { key: "hasHeader", label: "Has header", kind: "boolean", default: true },
+      { key: "autoNumber", label: "Auto number", kind: "boolean", default: true },
+      {
+        key: "emptyCell",
+        label: "Empty cell",
+        kind: "select",
+        options: [
+          { value: "text", label: 'empty text ""' },
+          { value: "null", label: "null" },
+          { value: "zero", label: "0" },
+        ],
+        default: "text",
+      },
+    ],
+  },
+  write_text_file: {
+    title: "Write Text File",
+    category: "Files",
+    color: "#827717",
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "text", type: PIN_STRING, default: "" },
+      { name: "fileName", type: PIN_STRING, default: "output.txt" },
+    ],
+    out: [
+      { name: "", type: PIN_EXEC },
+      { name: "ok", type: PIN_BOOLEAN },
+      { name: "error", type: PIN_STRING },
+    ],
+  },
+  export_json: {
+    title: "Export JSON",
+    category: "Files",
+    color: "#827717",
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "data", type: PIN_ANY, default: null },
+      { name: "fileName", type: PIN_STRING, default: "data.json" },
+    ],
+    out: [
+      { name: "", type: PIN_EXEC },
+      { name: "jsonText", type: PIN_STRING },
+      { name: "ok", type: PIN_BOOLEAN },
+      { name: "error", type: PIN_STRING },
+    ],
+    fields: [
+      { key: "prettyPrint", label: "Pretty print", kind: "boolean", default: true },
+    ],
+  },
+  export_csv: {
+    title: "Export CSV",
+    category: "Files",
+    color: "#827717",
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "rows", type: PIN_ARRAY },
+      { name: "fileName", type: PIN_STRING, default: "data.csv" },
+      { name: "delimiter", type: PIN_STRING, default: "," },
+    ],
+    out: [
+      { name: "", type: PIN_EXEC },
+      { name: "csvText", type: PIN_STRING },
+      { name: "ok", type: PIN_BOOLEAN },
+      { name: "error", type: PIN_STRING },
+    ],
+  },
+  download_file: {
+    title: "Download File",
+    category: "Files",
+    color: "#2196F3",
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "content", type: PIN_ANY },
+      { name: "filename", type: PIN_STRING, default: "download.txt" },
+      { name: "mime", type: PIN_STRING, default: "text/plain" },
+    ],
+    out: [{ name: "", type: PIN_EXEC }],
+  },
+  file_info: {
+    title: "File Info",
+    category: "Files",
+    color: "#827717",
+    in: [{ name: "fileName", type: PIN_STRING, default: "" }],
+    out: [
+      { name: "baseName", type: PIN_STRING },
+      { name: "extension", type: PIN_STRING },
+      { name: "mimeType", type: PIN_STRING },
+    ],
+  },
+  format_path: {
+    title: "Format Path",
+    category: "Files",
+    color: "#827717",
+    in: [
+      { name: "folder", type: PIN_STRING, default: "" },
+      { name: "name", type: PIN_STRING, default: "file" },
+      { name: "extension", type: PIN_STRING, default: ".txt" },
+    ],
+    out: [{ name: "path", type: PIN_STRING }],
   },
 
   // ---- Variables (specialized — varId set on instance) ----

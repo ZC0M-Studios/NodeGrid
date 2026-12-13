@@ -2,7 +2,7 @@
   "format": "nodegroid-node-reference",
   "version": 1,
   "saveFileVersion": 2,
-  "generatedAt": "2026-12-13T02:16:29.153Z",
+  "generatedAt": "2026-12-13T03:37:03.962Z",
   "instructions": [
     "Return exactly one JSON object that the Nodegroid web app can import via File ▸ Open Graph….",
     "Use only the node `type` strings listed in nodeTypes.",
@@ -577,42 +577,6 @@
       ]
     },
     {
-      "type": "download_file",
-      "title": "Download File",
-      "category": "Output",
-      "inputs": [
-        {
-          "index": 0,
-          "name": "",
-          "type": "exec"
-        },
-        {
-          "index": 1,
-          "name": "content",
-          "type": "any"
-        },
-        {
-          "index": 2,
-          "name": "filename",
-          "type": "string",
-          "default": "download.txt"
-        },
-        {
-          "index": 3,
-          "name": "mime",
-          "type": "string",
-          "default": "text/plain"
-        }
-      ],
-      "outputs": [
-        {
-          "index": 0,
-          "name": "",
-          "type": "exec"
-        }
-      ]
-    },
-    {
       "type": "plot_graph",
       "title": "Plot Graph",
       "category": "Output",
@@ -856,63 +820,6 @@
           "index": 1,
           "name": "y",
           "type": "number"
-        }
-      ]
-    },
-    {
-      "type": "load_file",
-      "title": "Load File",
-      "category": "Input",
-      "inputs": [
-        {
-          "index": 0,
-          "name": "",
-          "type": "exec"
-        }
-      ],
-      "outputs": [
-        {
-          "index": 0,
-          "name": "",
-          "type": "exec"
-        },
-        {
-          "index": 1,
-          "name": "data",
-          "type": "any"
-        },
-        {
-          "index": 2,
-          "name": "text",
-          "type": "string"
-        },
-        {
-          "index": 3,
-          "name": "success",
-          "type": "boolean"
-        },
-        {
-          "index": 4,
-          "name": "error",
-          "type": "string"
-        }
-      ],
-      "fields": [
-        {
-          "key": "format",
-          "kind": "select",
-          "default": "auto",
-          "options": [
-            "auto",
-            "json",
-            "csv",
-            "text"
-          ]
-        },
-        {
-          "key": "hasHeader",
-          "kind": "boolean",
-          "default": true
         }
       ]
     },
@@ -2967,20 +2874,202 @@
       ]
     },
     {
-      "type": "parse_csv",
-      "title": "Parse CSV",
-      "category": "Data",
+      "type": "open_file",
+      "title": "Open File",
+      "category": "Files",
       "inputs": [
         {
           "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
           "name": "text",
           "type": "string"
         },
         {
+          "index": 2,
+          "name": "fileName",
+          "type": "string"
+        },
+        {
+          "index": 3,
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "index": 4,
+          "name": "ok",
+          "type": "boolean"
+        },
+        {
+          "index": 5,
+          "name": "error",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "read_text_file",
+      "title": "Read Text File",
+      "category": "Files",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
           "index": 1,
-          "name": "hasHeader",
-          "type": "boolean",
+          "name": "fileName",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "index": 2,
+          "name": "lines",
+          "type": "array"
+        },
+        {
+          "index": 3,
+          "name": "ok",
+          "type": "boolean"
+        },
+        {
+          "index": 4,
+          "name": "error",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "load_file",
+      "title": "Load File",
+      "category": "Files",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "data",
+          "type": "any"
+        },
+        {
+          "index": 2,
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "index": 3,
+          "name": "success",
+          "type": "boolean"
+        },
+        {
+          "index": 4,
+          "name": "error",
+          "type": "string"
+        }
+      ],
+      "fields": [
+        {
+          "key": "format",
+          "kind": "select",
+          "default": "auto",
+          "options": [
+            "auto",
+            "json",
+            "csv",
+            "text"
+          ]
+        },
+        {
+          "key": "hasHeader",
+          "kind": "boolean",
           "default": true
+        }
+      ]
+    },
+    {
+      "type": "parse_json",
+      "title": "Parse JSON",
+      "category": "Files",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "jsonText",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "data",
+          "type": "any"
+        },
+        {
+          "index": 1,
+          "name": "ok",
+          "type": "boolean"
+        },
+        {
+          "index": 2,
+          "name": "isArray",
+          "type": "boolean"
+        },
+        {
+          "index": 3,
+          "name": "error",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "parse_csv",
+      "title": "Parse CSV",
+      "category": "Files",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "csvText",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "index": 1,
+          "name": "delimiter",
+          "type": "string",
+          "default": ","
         }
       ],
       "outputs": [
@@ -2988,30 +3077,291 @@
           "index": 0,
           "name": "rows",
           "type": "array"
+        },
+        {
+          "index": 1,
+          "name": "headers",
+          "type": "array"
+        },
+        {
+          "index": 2,
+          "name": "rowCount",
+          "type": "number"
+        },
+        {
+          "index": 3,
+          "name": "ok",
+          "type": "boolean"
+        },
+        {
+          "index": 4,
+          "name": "error",
+          "type": "string"
+        }
+      ],
+      "fields": [
+        {
+          "key": "hasHeader",
+          "kind": "boolean",
+          "default": true
+        },
+        {
+          "key": "autoNumber",
+          "kind": "boolean",
+          "default": true
+        },
+        {
+          "key": "emptyCell",
+          "kind": "select",
+          "default": "text",
+          "options": [
+            "text",
+            "null",
+            "zero"
+          ]
         }
       ]
     },
     {
-      "type": "parse_json",
-      "title": "Parse JSON",
-      "category": "Data",
+      "type": "write_text_file",
+      "title": "Write Text File",
+      "category": "Files",
       "inputs": [
         {
           "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
           "name": "text",
-          "type": "string"
+          "type": "string",
+          "default": ""
+        },
+        {
+          "index": 2,
+          "name": "fileName",
+          "type": "string",
+          "default": "output.txt"
         }
       ],
       "outputs": [
         {
           "index": 0,
-          "name": "value",
-          "type": "any"
+          "name": "",
+          "type": "exec"
         },
         {
           "index": 1,
-          "name": "success",
+          "name": "ok",
           "type": "boolean"
+        },
+        {
+          "index": 2,
+          "name": "error",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "export_json",
+      "title": "Export JSON",
+      "category": "Files",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "data",
+          "type": "any",
+          "default": null
+        },
+        {
+          "index": 2,
+          "name": "fileName",
+          "type": "string",
+          "default": "data.json"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "jsonText",
+          "type": "string"
+        },
+        {
+          "index": 2,
+          "name": "ok",
+          "type": "boolean"
+        },
+        {
+          "index": 3,
+          "name": "error",
+          "type": "string"
+        }
+      ],
+      "fields": [
+        {
+          "key": "prettyPrint",
+          "kind": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "type": "export_csv",
+      "title": "Export CSV",
+      "category": "Files",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "rows",
+          "type": "array"
+        },
+        {
+          "index": 2,
+          "name": "fileName",
+          "type": "string",
+          "default": "data.csv"
+        },
+        {
+          "index": 3,
+          "name": "delimiter",
+          "type": "string",
+          "default": ","
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "csvText",
+          "type": "string"
+        },
+        {
+          "index": 2,
+          "name": "ok",
+          "type": "boolean"
+        },
+        {
+          "index": 3,
+          "name": "error",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "download_file",
+      "title": "Download File",
+      "category": "Files",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "content",
+          "type": "any"
+        },
+        {
+          "index": 2,
+          "name": "filename",
+          "type": "string",
+          "default": "download.txt"
+        },
+        {
+          "index": 3,
+          "name": "mime",
+          "type": "string",
+          "default": "text/plain"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "file_info",
+      "title": "File Info",
+      "category": "Files",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "fileName",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "baseName",
+          "type": "string"
+        },
+        {
+          "index": 1,
+          "name": "extension",
+          "type": "string"
+        },
+        {
+          "index": 2,
+          "name": "mimeType",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "type": "format_path",
+      "title": "Format Path",
+      "category": "Files",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "folder",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "index": 1,
+          "name": "name",
+          "type": "string",
+          "default": "file"
+        },
+        {
+          "index": 2,
+          "name": "extension",
+          "type": "string",
+          "default": ".txt"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "path",
+          "type": "string"
         }
       ]
     },

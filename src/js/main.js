@@ -3745,6 +3745,9 @@ function refreshNodeDetails() {
     panel.appendChild(makeCountControl(node, "Cases", 1, 10));
   }
 
+  // Files nodes: the file bound to this node for the session.
+  if (FILE_READ_NODES[node.type]) panel.appendChild(makeFileBindingControl(node));
+
   // Field editors
   if (def.fields) {
     for (const f of def.fields) {
@@ -3812,6 +3815,39 @@ function appendMathNotation(panel, node) {
     "overflow-x:auto;padding:8px 4px;font-size:17px;line-height:1.4;";
   box.innerHTML = mml;
   panel.appendChild(box);
+}
+
+function makeFileBindingControl(node) {
+  const wrap = document.createElement("div");
+  wrap.className = "field-row";
+  const lbl = document.createElement("span");
+  lbl.className = "field-label";
+  const file = FILE_STORE.get(node.id);
+  lbl.textContent = file ? file.name + " (" + file.size + " bytes)" : "No file chosen";
+  wrap.appendChild(lbl);
+
+  const choose = document.createElement("button");
+  choose.className = "mini-btn";
+  choose.textContent = "Choose File…";
+  choose.onclick = async () => {
+    const picked = await pickTextFile();
+    if (!picked.file) return;
+    FILE_STORE.set(node.id, picked.file);
+    refreshNodeDetails();
+  };
+  wrap.appendChild(choose);
+
+  if (file) {
+    const clear = document.createElement("button");
+    clear.className = "mini-btn";
+    clear.textContent = "Clear";
+    clear.onclick = () => {
+      FILE_STORE.delete(node.id);
+      refreshNodeDetails();
+    };
+    wrap.appendChild(clear);
+  }
+  return wrap;
 }
 
 function makeFieldRow(label, f, value, onChange, disabled) {
@@ -5392,6 +5428,7 @@ function newGraphDocument() {
     !confirm("Start a new graph? Unsaved changes will be lost.")
   )
     return;
+  clearPickedFiles();
   variables.length = 0;
   functions.clear();
   mainGraph.nodes.length = 0;

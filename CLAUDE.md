@@ -37,6 +37,8 @@ src/
     variables.js      # Variable model + Variables inspector panel
     nodes.js          # PIN_* types, NODE_DEFS (the node library), GNode/GConnection
     functions.js      # User-defined functions (collapse-to-function, FunctionRec)
+    files.js          # Files-category helpers (CSV/JSON/paths, shared with codegen),
+                      # picked-file store, legacy node migration
     codegen-targets.js # Python / C++ / pseudocode emitters (CODEGEN_TARGETS)
     codegen.js        # Graph → JavaScript source (emitNode / exprForOutput)
     mathnotation.js   # Expression AST → MathML / LaTeX / plain text
@@ -141,6 +143,10 @@ panels → main`.
   `{ id, name, type, container, defaultValue, scope, graphId }` (sets are written
   as arrays). Settings are stored separately in localStorage and exported by
   `settings.js` — graph JSON and config JSON are independent formats.
+- **Files:** `files.js` owns the Files nodes. Its `ng*` helpers are used by the
+  interpreter and copied into generated JS via `toString()`, so they must stay
+  self-contained. Picked files live in `FILE_STORE` (memory only, never saved).
+  Python/C++/pseudocode targets do not cover these nodes yet.
 - **Variables:** `get_variable` / `set_variable` defs are built dynamically from
   the referenced variable's type + container via `buildVariableDef()`. A third
   kind, `get_variable_validated`, outputs `value` + `is valid`; the standalone
@@ -220,7 +226,7 @@ configurable title color (Settings → Appearance).
 - **Full menu bar** (File/Edit/View/Graph/Run/Help) dispatching `runMenuCommand`
 - **Schema-driven Settings modal** with General/Appearance/Editor/Execution/
   Plotting/Config tabs and config JSON import/export
-- **Unique category colors** for all 13 node categories (configurable)
+- **Unique category colors** for all 14 node categories (configurable)
 - Save/Load JSON, browser session snapshots, load presets, generate JS, live
   plotting panel
 - Dockable left/right/bottom panels, workspace import/export/autosave, custom

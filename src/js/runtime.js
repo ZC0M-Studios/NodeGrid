@@ -28,6 +28,7 @@ const RUNTIME = {
   pauseDepth: 0,
   loopStack: [],
   seedCache: new Map(),
+  runFiles: new Map(), // files written during the current run: name -> text
   lastError: null,
   env: null, // env of the most recent run (used by the hover tooltip)
 };
@@ -142,6 +143,7 @@ async function rtExecute(opts) {
   RUNTIME.pauseMode = null;
   RUNTIME.loopStack.length = 0;
   RUNTIME.seedCache.clear();
+  RUNTIME.runFiles = new Map();
   RUNTIME.pulseUntil.clear();
   RUNTIME.wirePulseUntil.clear();
   RUNTIME.lastError = null;
@@ -617,28 +619,44 @@ async function execNode(graph, node, env) {
     case "entry":
     case "function_input":
       return null;
+    case "open_file": {
+      let file = FILE_STORE.get(node.id);
+      let error = "No file loaded.";
+      if (!file && !RUNTIME.silent) {
+        const picked = await pickTextFile();
+        file = picked.file;
+        error = picked.error;
+        if (file) FILE_STORE.set(node.id, file);
+      }
+      rtSetFileResult(
+        env,
+        node,
+        file ? ngTextResult(file.name, file.text, file.size) : ngFileError("", error),
+      );
+      return null;
+    }
+    case "read_text_file":
+      rtSetFileResult(env, node, rtReadTextFile(graph, node, env));
+      return null;
+    case "write_text_file":
+    case "export_json":
+    case "export_csv": {
+      const spec = FILE_WRITE_NODES[node.type];
+      const args = rtFileArgs(graph, node, env, spec);
+      rtSetFileResult(env, node, globalThis[spec.fn](rtSaveFile, ...args));
+      return null;
+    }
     case "load_file": {
       if (RUNTIME.silent) {
         env.__fileData = env.__fileData || Object.create(null);
         env.__fileData[node.id] = { data: null, text: "", success: false, error: "headless" };
         return null;
       }
-      const fileText = await new Promise((resolve) => {
-        const inp = document.createElement("input");
-        inp.type = "file";
-        inp.onchange = () => {
-          const file = inp.files && inp.files[0];
-          if (!file) { resolve(null); return; }
-          const reader = new FileReader();
-          reader.onload = (e) => resolve(e.target.result);
-          reader.onerror = () => resolve(null);
-          reader.readAsText(file);
-        };
-        inp.click();
-      });
+      const picked = await pickTextFile();
+      const fileText = picked.file ? picked.file.text : null;
       if (fileText === null) {
         env.__fileData = env.__fileData || Object.create(null);
-        env.__fileData[node.id] = { data: null, text: "", success: false, error: "No file selected" };
+        env.__fileData[node.id] = { data: null, text: "", success: false, error: picked.error };
         return null;
       }
       const fmt = (node.fields && node.fields.format) || "auto";
@@ -1277,19 +1295,25 @@ function evalOutputActive(graph, node, outPinIdx, env) {
       const key = names[outPinIdx];
       return key ? hd[key] : undefined;
     }
-    case "parse_csv": {
-      const text = String(evalInput(graph, node, "text", env) || "");
-      const hasHeader = !!evalInput(graph, node, "hasHeader", env);
-      return rtParseCsv(text, hasHeader);
+    case "parse_json":
+    case "parse_csv":
+    case "file_info":
+    case "format_path": {
+      const spec = FILE_PURE_NODES[node.type];
+      const result = globalThis[spec.fn](...rtFileArgs(graph, node, env, spec));
+      return result[FILE_OUTPUT_KEYS[node.type][outPinIdx]];
     }
-    case "parse_json": {
-      const text = String(evalInput(graph, node, "text", env) || "");
-      try {
-        const val = JSON.parse(text);
-        return outPinIdx === 0 ? val : true;
-      } catch (_) {
-        return outPinIdx === 0 ? null : false;
-      }
+    case "open_file":
+    case "read_text_file":
+    case "write_text_file":
+    case "export_json":
+    case "export_csv": {
+      const key = FILE_OUTPUT_KEYS[node.type][outPinIdx];
+      let result = env.__fileOut && env.__fileOut[node.id];
+      // With no exec wire, a reader behaves like a pure node.
+      if (!result && FILE_READ_NODES[node.type] && !findConnInGraph(graph, node.id, "in", 0))
+        result = rtReadNode(graph, node, env);
+      return result ? result[key] : deepCloneValue(FILE_OUTPUT_DEFAULTS[key]);
     }
     case "data_stream": {
       env.__streamStep = env.__streamStep || Object.create(null);
@@ -1321,29 +1345,58 @@ function evalOutputActive(graph, node, outPinIdx, env) {
 // HELPERS
 // ============================================================
 
+// Used by the Load File node: every value stays a string.
 function rtParseCsv(text, hasHeader) {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
-  if (lines.length === 0) return [];
-  const splitRow = (row) => {
-    const cells = [];
-    let cur = "", inQ = false;
-    for (let i = 0; i < row.length; i++) {
-      const ch = row[i];
-      if (ch === '"') { inQ = !inQ; continue; }
-      if (ch === "," && !inQ) { cells.push(cur); cur = ""; continue; }
-      cur += ch;
-    }
-    cells.push(cur);
-    return cells;
-  };
-  if (!hasHeader) return lines.map(splitRow);
-  const headers = splitRow(lines[0]);
-  return lines.slice(1).map((line) => {
-    const vals = splitRow(line);
-    const obj = {};
-    headers.forEach((h, i) => { obj[h] = vals[i] !== undefined ? vals[i] : ""; });
-    return obj;
-  });
+  const result = ngParseCsv(text, ",", hasHeader, false, "text");
+  if (!result.ok) throw new Error(result.error);
+  return result.rows;
+}
+
+// Arguments for a Files-category helper: data pins, then inspector fields.
+function rtFileArgs(graph, node, env, spec) {
+  return spec.inputs
+    .map((name) => evalInput(graph, node, name, env))
+    .concat(spec.fields.map((key) => fileFieldValue(node, key)));
+}
+
+function rtSetFileResult(env, node, result) {
+  env.__fileOut = env.__fileOut || Object.create(null);
+  env.__fileOut[node.id] = result;
+}
+
+// A name resolves to a file written this run, then to a picked file.
+// A blank name means the file bound to this node in the inspector.
+function rtReadTextFile(graph, node, env) {
+  const raw = evalInput(graph, node, "fileName", env);
+  const name = String(raw === null || raw === undefined ? "" : raw);
+  if (name && RUNTIME.runFiles.has(name)) {
+    const text = RUNTIME.runFiles.get(name);
+    return ngTextResult(name, text, text.length);
+  }
+  const file = name ? pickedFileByName(name) : FILE_STORE.get(node.id);
+  if (file) return ngTextResult(file.name, file.text, file.size);
+  return ngFileError(
+    name,
+    name
+      ? 'No file named "' + name + '" is loaded. Choose it in the node inspector.'
+      : "No file chosen. Use the node inspector or set fileName.",
+  );
+}
+
+// Current contents of a reader node that is not on the exec chain.
+function rtReadNode(graph, node, env) {
+  if (node.type === "read_text_file") return rtReadTextFile(graph, node, env);
+  const file = FILE_STORE.get(node.id);
+  return file
+    ? ngTextResult(file.name, file.text, file.size)
+    : ngFileError("", "No file loaded.");
+}
+
+// Headless runs (tests, complexity scans) never trigger downloads.
+function rtSaveFile(name, text, mime) {
+  const error = RUNTIME.silent ? "" : ngSaveFile(name, text, mime);
+  if (!error) RUNTIME.runFiles.set(name, text);
+  return error;
 }
 
 function deepCloneValue(v) {

@@ -338,23 +338,6 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | (exec) | `exec` |  |
 
-#### `download_file` — Download File
-
-Inputs:
-
-| Index | Name | Type | Default |
-| --- | --- | --- | --- |
-| 0 | (exec) | `exec` |  |
-| 1 | content | `any` |  |
-| 2 | filename | `string` | `"download.txt"` |
-| 3 | mime | `string` | `"text/plain"` |
-
-Outputs:
-
-| Index | Name | Type | Default |
-| --- | --- | --- | --- |
-| 0 | (exec) | `exec` |  |
-
 #### `plot_graph` — Plot Graph
 
 Dynamic: `fields.seriesCount` (min 1, max 16, default 3). Inputs are exec (index 0), x (index 1), then series1..seriesCount. Wire a Plot Series output to the matching series input index (series1 starts at index 2).
@@ -457,31 +440,6 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | x | `number` |  |
 | 1 | y | `number` |  |
-
-#### `load_file` — Load File
-
-Inputs:
-
-| Index | Name | Type | Default |
-| --- | --- | --- | --- |
-| 0 | (exec) | `exec` |  |
-
-Outputs:
-
-| Index | Name | Type | Default |
-| --- | --- | --- | --- |
-| 0 | (exec) | `exec` |  |
-| 1 | data | `any` |  |
-| 2 | text | `string` |  |
-| 3 | success | `boolean` |  |
-| 4 | error | `string` |  |
-
-Fields:
-
-| Key | Kind | Default | Options |
-| --- | --- | --- | --- |
-| `format` | select | `"auto"` | `auto`, `json`, `csv`, `text` |
-| `hasHeader` | boolean | `true` |  |
 
 #### `http_fetch` — HTTP Fetch
 
@@ -1771,20 +1729,70 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | (unnamed) | `boolean` |  |
 
-#### `parse_csv` — Parse CSV
+### Files
+
+#### `open_file` — Open File
 
 Inputs:
 
 | Index | Name | Type | Default |
 | --- | --- | --- | --- |
-| 0 | text | `string` |  |
-| 1 | hasHeader | `boolean` | `true` |
+| 0 | (exec) | `exec` |  |
 
 Outputs:
 
 | Index | Name | Type | Default |
 | --- | --- | --- | --- |
-| 0 | rows | `array` |  |
+| 0 | (exec) | `exec` |  |
+| 1 | text | `string` |  |
+| 2 | fileName | `string` |  |
+| 3 | size | `number` |  |
+| 4 | ok | `boolean` |  |
+| 5 | error | `string` |  |
+
+#### `read_text_file` — Read Text File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | fileName | `string` | `""` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | text | `string` |  |
+| 2 | lines | `array` |  |
+| 3 | ok | `boolean` |  |
+| 4 | error | `string` |  |
+
+#### `load_file` — Load File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | data | `any` |  |
+| 2 | text | `string` |  |
+| 3 | success | `boolean` |  |
+| 4 | error | `string` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `format` | select | `"auto"` | `auto`, `json`, `csv`, `text` |
+| `hasHeader` | boolean | `true` |  |
 
 #### `parse_json` — Parse JSON
 
@@ -1792,14 +1800,155 @@ Inputs:
 
 | Index | Name | Type | Default |
 | --- | --- | --- | --- |
-| 0 | text | `string` |  |
+| 0 | jsonText | `string` | `""` |
 
 Outputs:
 
 | Index | Name | Type | Default |
 | --- | --- | --- | --- |
-| 0 | value | `any` |  |
-| 1 | success | `boolean` |  |
+| 0 | data | `any` |  |
+| 1 | ok | `boolean` |  |
+| 2 | isArray | `boolean` |  |
+| 3 | error | `string` |  |
+
+#### `parse_csv` — Parse CSV
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | csvText | `string` | `""` |
+| 1 | delimiter | `string` | `","` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | rows | `array` |  |
+| 1 | headers | `array` |  |
+| 2 | rowCount | `number` |  |
+| 3 | ok | `boolean` |  |
+| 4 | error | `string` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `hasHeader` | boolean | `true` |  |
+| `autoNumber` | boolean | `true` |  |
+| `emptyCell` | select | `"text"` | `text`, `null`, `zero` |
+
+#### `write_text_file` — Write Text File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | text | `string` | `""` |
+| 2 | fileName | `string` | `"output.txt"` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | ok | `boolean` |  |
+| 2 | error | `string` |  |
+
+#### `export_json` — Export JSON
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | data | `any` | `null` |
+| 2 | fileName | `string` | `"data.json"` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | jsonText | `string` |  |
+| 2 | ok | `boolean` |  |
+| 3 | error | `string` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `prettyPrint` | boolean | `true` |  |
+
+#### `export_csv` — Export CSV
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | rows | `array` |  |
+| 2 | fileName | `string` | `"data.csv"` |
+| 3 | delimiter | `string` | `","` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | csvText | `string` |  |
+| 2 | ok | `boolean` |  |
+| 3 | error | `string` |  |
+
+#### `download_file` — Download File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | content | `any` |  |
+| 2 | filename | `string` | `"download.txt"` |
+| 3 | mime | `string` | `"text/plain"` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+
+#### `file_info` — File Info
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | fileName | `string` | `""` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | baseName | `string` |  |
+| 1 | extension | `string` |  |
+| 2 | mimeType | `string` |  |
+
+#### `format_path` — Format Path
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | folder | `string` | `""` |
+| 1 | name | `string` | `"file"` |
+| 2 | extension | `string` | `".txt"` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | path | `string` |  |
 
 ### Variables
 
