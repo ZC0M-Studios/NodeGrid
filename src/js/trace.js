@@ -233,18 +233,13 @@ function traceLog(text, kind) {
   TRACE.step.log = { text: String(text), kind: kind || null };
 }
 
-function tracePlotPoint(x, seriesData) {
+function tracePlotPoint(x, seriesData, target) {
   if (!TRACE.active || !TRACE.run) return;
   TRACE.run.plotPoints.push({
     i: TRACE.step ? TRACE.step.i : TRACE.run.steps.length,
     x,
-    series: (seriesData || []).map((s) => ({
-      seriesId: s.seriesId,
-      y: s.y,
-      label: s.label,
-      color: s.color,
-      style: s.style,
-    })),
+    target: target || null,
+    series: (seriesData || []).map((s) => Object.assign({}, s)),
   });
 }
 
@@ -494,29 +489,8 @@ function traceReplayConsole(cursor) {
 }
 
 function traceReplayPlot(cursor) {
-  if (typeof graphSeries === "undefined" || typeof renderGraph !== "function")
-    return;
-  if (!TRACE.run) return;
-  graphSeries.clear();
-  for (const p of TRACE.run.plotPoints) {
-    if (p.i > cursor) break;
-    for (const s of p.series) {
-      if (s.y === null || s.y === undefined) continue;
-      let series = graphSeries.get(s.seriesId);
-      if (!series) {
-        series = {
-          id: s.seriesId,
-          label: s.label,
-          color: s.color || "#00dc82",
-          style: s.style || "line",
-          points: [],
-        };
-        graphSeries.set(s.seriesId, series);
-      }
-      series.points.push({ x: p.x, y: s.y });
-    }
-  }
-  renderGraph();
+  if (typeof chartReplay !== "function" || !TRACE.run) return;
+  chartReplay(TRACE.run.plotPoints, cursor);
 }
 
 function traceStopReplay() {
@@ -702,12 +676,9 @@ function initTracePanel() {
   });
   on("btn-trace-table", () => {
     const panel = document.getElementById("tracetable-panel");
-    if (panel) panel.classList.remove("hidden");
+    if (typeof panelShow === "function") panelShow("tracetable-panel");
+    else if (panel) panel.classList.remove("hidden");
     traceBuildTable();
-  });
-  on("btn-close-tracetable", () => {
-    const panel = document.getElementById("tracetable-panel");
-    if (panel) panel.classList.add("hidden");
   });
   on("btn-trace-csv", () => traceExportTable("csv"));
   on("btn-trace-md", () => traceExportTable("markdown"));

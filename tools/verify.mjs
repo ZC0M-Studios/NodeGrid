@@ -57,6 +57,12 @@ const ORDER = [
   "persist.js",
   "node-reference.js",
   "presets.js",
+  "chart-spec.js",
+  "chart-data.js",
+  "chart-render.js",
+  "chart-types.js",
+  "chart-panel.js",
+  "layout-model.js",
   "panels.js",
   "main.js",
 ];
@@ -123,26 +129,36 @@ class El {
     this.parentNode = null;
   }
   appendChild(c) {
-    c.parentElement = this;
-    c.parentNode = this;
-    this.children.push(c);
-    return c;
+    return this.insertBefore(c, null);
   }
   append(...cs) {
     cs.forEach((c) => this.appendChild(c));
   }
-  insertBefore(c) {
-    return this.appendChild(c);
+  // Like the DOM: inserting a node moves it out of its old parent.
+  insertBefore(c, ref) {
+    if (c.parentElement) c.parentElement.removeChild(c);
+    const at = ref ? this.children.indexOf(ref) : -1;
+    this.children.splice(at < 0 ? this.children.length : at, 0, c);
+    c.parentElement = this;
+    c.parentNode = this;
+    return c;
   }
   removeChild(c) {
     const i = this.children.indexOf(c);
     if (i >= 0) this.children.splice(i, 1);
+    c.parentElement = null;
+    c.parentNode = null;
     return c;
   }
-  remove() {}
+  remove() {
+    if (this.parentElement) this.parentElement.removeChild(this);
+  }
+  get firstChild() {
+    return this.children[0] || null;
+  }
   set innerHTML(v) {
     this._html = String(v);
-    if (this._html === "") this.children = [];
+    if (this._html === "") while (this.children.length) this.removeChild(this.children[0]);
   }
   get innerHTML() {
     return this._html;
@@ -861,12 +877,12 @@ if (failures === 0) {
 
   run('setSetting("plotBackground", "#123456"); syncGraphConfigFromSettings();');
   ok(
-    run("graphConfig.backgroundColor") === "#123456",
+    run("chartColors(resolveChartSpec(activeChart())).bg") === "#123456",
     "an explicit plot colour overrides the theme token",
   );
   run('setSetting("plotBackground", "#10131a"); syncGraphConfigFromSettings();');
   ok(
-    run("graphConfig.backgroundColor") === run('THEMES.dark["plot-bg"]'),
+    run("chartColors(resolveChartSpec(activeChart())).bg") === run('THEMES.dark["plot-bg"]'),
     "a default plot colour follows the plot-bg token",
   );
 
@@ -964,18 +980,17 @@ if (failures === 0) {
     data.inputDefaults.data = [{ x: 2, y: 4 }, [3, 9], 5, "invalid"];
     graph.nodes.push(entry, data);
     graph.connections.push(new GConnection(entry.id, 0, data.id, 0));
-    graphSeries.clear();
+    clearAllChartData();
     const execution = await rtExecute({
       graph,
       animate: false,
       silent: false,
       captureTrace: false,
     });
-    const series = graphSeries.get(data.id);
+    const series = getChart("Main").series.get(data.id);
     return {
       status: execution.status,
       points: series ? series.points : [],
-      style: series && series.style,
     };
   `);
   ok(
@@ -990,6 +1005,199 @@ if (failures === 0) {
     "Plot Data converts coordinate objects, pairs and values; skips invalid items",
   );
 
+  // ---- chart data transforms ----
+  const transforms = run(`
+    (function () {
+      const q = chartQuartiles([1, 2, 3, 4, 100]);
+      const hist = chartHistogram([[0, 1, 2, 3, 4]], 2);
+      const heat = chartHeatmapMatrix(chartNormalizeData([[0, 0, 5], [1, 0, 7], [0, 1, 1]]));
+      const cats = chartNormalizeData({ apples: 3, pears: 5 });
+      const candle = chartNormalizeData([{ x: 1, open: 2, high: 6, low: 1, close: 4 }])[0];
+      const boxed = chartNormalizeData({ a: [1, 2], b: [3] });
+      const totals = new Map();
+      chartStack(totals, "0", 2);
+      const stacked = chartStack(totals, "0", 3);
+      const long = Array.from({ length: 1000 }, (_, i) => ({ x: i, y: i === 500 ? 99 : 0 }));
+      const thin = chartDecimate(long, 100);
+      return {
+        quartiles: q.median === 3 && q.outliers[0] === 100 && q.max === 4,
+        histogram: hist.counts[0].join() === "2,3" && hist.edges.length === 3,
+        heatmap: heat.cells.get("1,0") === 7 && heat.min === 1 && heat.max === 7,
+        categories: cats.length === 2 && cats[1].cat === "pears" && cats[1].y === 5,
+        candle: candle.o === 2 && candle.h === 6 && candle.y === 4,
+        lists: boxed.length === 3 && boxed[2].cat === "b",
+        stack: stacked.base === 2 && stacked.top === 5,
+        decimate: thin.length <= 100 && thin.some((p) => p.y === 99),
+      };
+    })()
+  `);
+  for (const [name, passed] of Object.entries(transforms)) ok(passed, "chart transform: " + name);
+
+  // ---- precedence: preset < node changes < drawer edits ----
+  const layers = run(`
+    (function () {
+      const chart = getChart("Main");
+      const node = new GNode("plot_graph", 0, 0);
+      const untouched = Object.keys(chartNodeSpec(node)).length === 0;
+      node.fields.title = "From node";
+      node.fields.logY = true;
+      chart.presetId = "presentation";
+      const preset = resolveChartSpec(chart);
+      chart.nodeSpec = chartNodeSpec(node);
+      const fromNode = resolveChartSpec(chart);
+      chart.overrides = { title: "From drawer" };
+      const fromDrawer = resolveChartSpec(chart);
+      chart.presetId = ""; chart.overrides = {}; chart.nodeSpec = {};
+      return {
+        untouched,
+        preset: preset.titleSize === 20 && preset.yScale === "linear",
+        node: fromNode.title === "From node" && fromNode.yScale === "log" && fromNode.titleSize === 20,
+        drawer: fromDrawer.title === "From drawer",
+      };
+    })()
+  `);
+  for (const [name, passed] of Object.entries(layers)) ok(passed, "chart precedence: " + name);
+
+  // ---- preset files ----
+  const presetFiles = run(`
+    (function () {
+      localStorage.removeItem(CHART_PRESETS_KEY);
+      const saved = saveCustomChartPreset("Mine", "", { type: "bar", stack: true });
+      const file = JSON.parse(JSON.stringify(exportChartPresetsData()));
+      deleteCustomChartPreset(saved.id);
+      const emptied = getCustomChartPresets().length === 0;
+      const back = importChartPresetsData(file)[0];
+      const roundTrip = emptied && back.spec.type === "bar" && back.spec.stack === true && back.id === saved.id;
+      const again = importChartPresetsData(file)[0];
+      const hostile = sanitizeChartSpec(JSON.parse(
+        '{"type":"nope","lineWidth":1e9,"background":"url(x)","junk":1,"__proto__":{"polluted":1},' +
+        '"series":{"__proto__":{"color":"#000000"},"3":{"color":"red","stack":true}}}'));
+      let rejected = 0;
+      for (const bad of [null, {}, { app: CHART_PRESET_APP, version: 2, presets: [] },
+        { app: CHART_PRESET_APP, version: 1, presets: [{ name: "ok", spec: {} }, { name: 5 }] }]) {
+        try { importChartPresetsData(bad); } catch (e) { rejected++; }
+      }
+      const count = getCustomChartPresets().length;
+      localStorage.removeItem(CHART_PRESETS_KEY);
+      return {
+        roundTrip,
+        clashGetsNewId: again.id !== back.id,
+        sanitised: hostile.type === undefined && hostile.lineWidth === 12 && hostile.background === undefined &&
+          hostile.junk === undefined && ({}).polluted === undefined &&
+          JSON.stringify(hostile.series) === '{"3":{"stack":true}}',
+        badFilesRejected: rejected === 4 && count === 2,
+      };
+    })()
+  `);
+  for (const [name, passed] of Object.entries(presetFiles)) ok(passed, "chart presets: " + name);
+
+  // ---- graph file: chart settings travel with it ----
+  const chartSave = run(`
+    (function () {
+      chartImportState({}, false);
+      const clean = exportGraph();
+      const preset = saveCustomChartPreset("Travels", "", { type: "donut" });
+      chartSelectPreset(preset.id);
+      chartSetOverride("title", "Saved title");
+      const data = JSON.parse(JSON.stringify(exportGraph()));
+      localStorage.removeItem(CHART_PRESETS_KEY);
+      chartImportState({}, false);
+      importGraph(data);
+      const spec = resolveChartSpec(getChart("Main"));
+      importGraph(clean);
+      return {
+        optional: clean.charts === undefined,
+        restored: spec.type === "donut" && spec.title === "Saved title",
+        oldFileResets: getChart("Main").presetId === "" && !getChart("Main").overrides.title,
+      };
+    })()
+  `);
+  for (const [name, passed] of Object.entries(chartSave)) ok(passed, "chart save/load: " + name);
+
+  // ---- two charts, run behaviour and trace replay ----
+  const routing = await asyncRun(`
+    chartImportState({}, false);
+    const graph = { id: "chart-route", name: "chart route", nodes: [], connections: [] };
+    const entry = new GNode("entry", 0, 0);
+    const series = new GNode("plot_series", 0, 0);
+    series.fields.lineWidth = 4;
+    series.inputDefaults.y = 7;
+    series.inputDefaults.x = 9;
+    const plot = new GNode("plot_graph", 0, 0);
+    plot.fields.chart = "Speed";
+    plot.fields.preset = "bar";
+    plot.inputDefaults.x = 3;
+    const data = new GNode("plot_data", 0, 0);
+    data.inputDefaults.data = { a: 1, b: 2 };
+    graph.nodes.push(entry, series, plot, data);
+    graph.connections.push(
+      new GConnection(entry.id, 0, plot.id, 0),
+      new GConnection(series.id, 0, plot.id, 2),
+      new GConnection(plot.id, 0, data.id, 0));
+    const run1 = await rtExecute({ graph, animate: false, silent: false, captureTrace: true });
+    const speed = getChart("Speed");
+    const shown = chartSeriesList(speed, resolveChartSpec(speed), chartColors(resolveChartSpec(speed)))[0];
+    const routed = speed.series.get(series.id).points.length === 1 &&
+      getChart("Main").series.get(data.id).points.length === 2;
+    await rtExecute({ graph, animate: false, silent: false, captureTrace: false });
+    const appended = speed.series.get(series.id).points.length === 2;
+    speed.overrides = { onRun: "clear" };
+    await rtExecute({ graph, animate: false, silent: false, captureTrace: false });
+    const cleared = speed.series.get(series.id).points.length === 1;
+    chartReplay(run1.trace.plotPoints, Infinity);
+    const replayed = speed.series.get(series.id);
+    const result = {
+      routed,
+      appended,
+      cleared,
+      nodeStyle: shown.lineWidth === 4 && shown.style === "bar" && shown.label === "Series 1",
+      replay: replayed.node.lineWidth === 4 && replayed.points[0].x === 3 && speed.nodePresetId === "bar",
+    };
+    chartImportState({}, false);
+    return result;
+  `);
+  for (const [name, passed] of Object.entries(routing)) ok(passed, "chart routing: " + name);
+
+  // ---- every chart type draws awkward data ----
+  const renderFailures = run(`
+    (function () {
+      const context = document.createElement("canvas").getContext("2d");
+      const datasets = [
+        [], [[1, 2]], [[-5, -3], [0, 0], [5, 8]], { a: 3, b: -2, c: 9 },
+        [{ x: 1, open: 2, high: 6, low: 1, close: 4 }],
+        Array.from({ length: 6000 }, (_, i) => [i, Math.sin(i), i % 7]),
+      ];
+      const failed = [];
+      for (const type of CHART_TYPE_OPTIONS.map((o) => o.value))
+        for (const [index, data] of datasets.entries())
+          for (const log of [false, true]) {
+            chartClearData(getChart("Main"));
+            const chart = getChart("Main");
+            chart.limit = 10000;
+            for (const id of [1, 2])
+              for (const point of chartNormalizeData(data))
+                chartStorePoint(chart, Object.assign({ seriesId: id, label: "s" + id }, point), point.x);
+            chart.overrides = {
+              type, title: "t", subtitle: "s", valueLabels: true, stack: true, sortX: true,
+              refLines: "x=1; y=2:Limit:#ff0000:dot; y=0..1:Band",
+              xScale: log ? "log" : "linear", yScale: log ? "log" : "linear",
+              legendPos: log ? "bottom" : "right",
+              series: { 2: { axis: "right", smoothing: 3 } },
+            };
+            try {
+              const layout = renderChart(context, 500, 300, chart, resolveChartSpec(chart));
+              for (const [x, y] of [[250, 150], [0, 0], [60, 60]])
+                drawChartHover(context, 500, 300, layout, x, y);
+            } catch (error) {
+              failed.push(type + "/" + index + "/" + log + ": " + error.message);
+            }
+          }
+      chartImportState({}, false);
+      return failed.slice(0, 8);
+    })()
+  `);
+  ok(renderFailures.length === 0, "every chart type renders and hovers " + renderFailures.join(" | "));
+
   // ---- Plot panel auto-open brings a buried Plot tab forward ----
   const plotPanelShow = await asyncRun(`
     const graph = { id: "plot-panel-check", name: "Plot panel check", nodes: [], connections: [] };
@@ -998,10 +1206,9 @@ if (failures === 0) {
     graph.nodes.push(entry, plot);
     graph.connections.push(new GConnection(entry.id, 0, plot.id, 0));
     document.getElementById("graphpanel").classList.remove("hidden");
-    // Plot is "visible" but its bottom tab is buried and the dock collapsed.
-    panelLayout.panels.graphpanel = { dock: "bottom", visible: true, collapsed: false, float: null };
-    panelLayout.docks.bottom.active = "outputpanel";
-    panelLayout.docks.bottom.collapsed = true;
+    // Plot is open but its tab is buried and the panel hidden.
+    panelLayout = layoutDefault();
+    panelLayout.parts.panel.visible = false;
     const calls = [];
     const realPanelShow = panelShow;
     globalThis.panelShow = (id) => {
@@ -1012,8 +1219,8 @@ if (failures === 0) {
       await rtExecute({ graph, animate: false, silent: false, captureTrace: false });
       const buriedCalls = calls.length;
       // Once the Plot tab is in front, further plots must not re-show it.
-      panelLayout.docks.bottom.active = "graphpanel";
-      panelLayout.docks.bottom.collapsed = false;
+      panelLayout.parts.panel.active = "graphpanel";
+      panelLayout.parts.panel.visible = true;
       await rtExecute({ graph, animate: false, silent: false, captureTrace: false });
       return { calls, buriedCalls, foregroundCalls: calls.length };
     } finally {
@@ -1037,9 +1244,8 @@ if (failures === 0) {
         return true;
       };
       try {
-        panelLayout.panels.outputpanel = { dock: "bottom", visible: true, collapsed: false, float: null };
-        panelLayout.docks.bottom.active = "graphpanel";
-        panelLayout.docks.bottom.collapsed = false;
+        panelLayout = layoutDefault();
+        panelLayout.parts.panel.active = "graphpanel";
         rtLog("system chatter", "sys");
         const sysCalls = calls.length;
         rtLog("user print");
@@ -1054,6 +1260,95 @@ if (failures === 0) {
       logFocus.totalCalls === 1 &&
       logFocus.last === "outputpanel",
     "System log lines leave the Plot tab in front; print nodes still reveal Terminal",
+  );
+
+  // ---- workbench layout model ----
+  const model = run(`
+    (function () {
+      const s = layoutDefault();
+      const tabs = (part) => layoutContainers(s, part).map((box) => box.id).join(",");
+      const out = { panel: tabs("panel"), secondary: tabs("secondary") };
+
+      layoutMoveView(s, "functions-panel", { part: "primary" });
+      out.split = tabs("primary") + "|" + s.parts.primary.active;
+      layoutMoveContainer(s, "graphpanel", { part: "panel", before: "outputpanel" });
+      out.reordered = tabs("panel");
+      layoutMoveContainer(s, "graphpanel", { into: "outputpanel" });
+      out.joined = layoutContainerOf(s, "graphpanel").views.join(",");
+      layoutResetView(s, "functions-panel");
+      out.reset = layoutContainerOf(s, "functions-panel").views.join(",");
+
+      layoutCloseView(s, "outputpanel");
+      layoutCloseView(s, "graphpanel");
+      out.emptied = s.parts.panel.visible;
+      layoutTogglePart(s, "panel");
+      out.reshown = tabs("panel");
+
+      out.roundTrip = JSON.stringify(layoutSanitize(JSON.parse(JSON.stringify(s)))) === JSON.stringify(s);
+      const dirty = JSON.parse(JSON.stringify(s));
+      dirty.containers = dirty.containers.filter((box) => !box.views.includes("testpanel"));
+      dirty.containers.push(
+        { id: "x", part: "nowhere", views: ["codepanel"] },
+        { id: "y", part: "panel", views: ["bogus", "library"] },
+      );
+      const clean = layoutSanitize(dirty);
+      out.eachViewOnce = VIEW_DEFS.every(
+        (def) => clean.containers.filter((box) => box.views.includes(def.id)).length === 1,
+      );
+      out.oldRejected = layoutSanitize({ docks: {}, panels: {} }) === null;
+      return out;
+    })()
+  `);
+  ok(
+    model.panel === "outputpanel,graphpanel" && model.secondary === "inspector",
+    "default layout puts Terminal and Plot side by side in the panel",
+  );
+  ok(
+    model.split === "library,functions-panel|functions-panel" &&
+      model.reordered === "graphpanel,outputpanel" &&
+      model.joined === "outputpanel,graphpanel" &&
+      model.reset === "variables-panel,local-variables-panel,functions-panel,selected-panel",
+    "views and tabs move, reorder, join and reset " + JSON.stringify(model),
+  );
+  ok(
+    model.emptied === false && model.reshown === "outputpanel",
+    "closing the last view hides the part; toggling brings one back",
+  );
+  ok(
+    model.roundTrip && model.eachViewOnce && model.oldRejected,
+    "saved layouts round-trip, are repaired, and old dock layouts are rejected",
+  );
+
+  // ---- workbench rendering and panel API ----
+  const bench = run(`
+    (function () {
+      const node = (id) => document.getElementById(id);
+      const panel = workbench.parts.panel;
+      panelLayout = layoutDefault();
+      renderWorkbench();
+      const out = { first: panel.content.children[0] === node("outputpanel") };
+      panelShow("graphpanel");
+      out.plotOnly = panel.content.children.length === 1 && panel.content.children[0] === node("graphpanel");
+      out.parked = node("outputpanel").parentElement === workbench.park;
+      out.actionsInTitle = viewUi.graphpanel.actions.parentElement === panel.actions;
+      out.tabs = panel.tabs.children.map((tab) => tab.textContent).join(",");
+      out.reveal = !panelNeedsReveal("graphpanel") && panelNeedsReveal("outputpanel");
+      panelToggle("graphpanel");
+      out.closed = panelIsClosed("graphpanel") && node("graphpanel").classList.contains("hidden");
+      applyWorkspace({ version: 1, app: "nodegroid", panelLayout: { docks: {}, panels: {} } }, { silent: true });
+      out.oldIgnored = panelIsClosed("graphpanel");
+      resetWorkspaceLayout();
+      out.reset = panelIsVisible("graphpanel");
+      return out;
+    })()
+  `);
+  ok(
+    bench.first && bench.plotOnly && bench.parked && bench.actionsInTitle && bench.tabs === "Terminal,Plot",
+    "the panel shows one tab at a time with its actions in the title bar " + JSON.stringify(bench),
+  );
+  ok(
+    bench.reveal && bench.closed && bench.oldIgnored && bench.reset,
+    "panel API reveals, closes and resets views",
   );
 
   // ---- node reference schema (AI export) ----

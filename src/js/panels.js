@@ -1,634 +1,810 @@
-// @anchor(arch) #13 9fea2936-f72b-4e0e-aa50-e244b27d1552 | Panel & workspace system | Dock/float geometry, visibility, workspace JSON and autosave.
+// @anchor(arch) #13 9fea2936-f72b-4e0e-aa50-e244b27d1552 | Workbench & workspace | VS Code-style rendering of the layout model: sashes, drag and drop, menus, workspace JSON and autosave.
 // ============================================================
-// DOCKABLE PANELS AND WORKSPACE LAYOUT
+// WORKBENCH — activity bar, two side bars and a tabbed panel
+// around the editor. State and moves live in layout-model.js.
 // ============================================================
 
 const WORKSPACE_STORAGE_KEY = "nodegroid:workspace:v1";
-const PANEL_DEFS = [
-  { id: "library", title: "Node Library", dock: "left", visible: true },
-  { id: "variables-panel", title: "Variables", dock: "right", visible: true },
-  { id: "local-variables-panel", title: "Local Variables", dock: "right", visible: true },
-  { id: "functions-panel", title: "Functions", dock: "right", visible: true },
-  { id: "selected-panel", title: "Selected Node", dock: "right", visible: true },
-  { id: "outputpanel", title: "Terminal", dock: "bottom", visible: false },
-  { id: "codepanel", title: "Generated Code", dock: "bottom", visible: false },
-  { id: "graphpanel", title: "Plot", dock: "bottom", visible: false },
-  { id: "tracetable-panel", title: "Trace Table", dock: "bottom", visible: false },
-  { id: "equationpanel", title: "Equation", dock: "float", visible: false },
-  { id: "complexitypanel", title: "Complexity", dock: "float", visible: false },
-  { id: "testpanel", title: "Tests", dock: "float", visible: false },
-];
-let panelLayout = {
-  version: 1,
-  docks: { left: { size: 200 }, right: { size: 240 }, bottom: { size: 230, collapsed: true, active: "outputpanel" } },
-  panels: {},
-};
-let panelRoots = {};
-let panelDocks = {};
+const WB_TOPBAR = 32;
+const WB_ACTIVITY = 40;
+const WB_MIN_EDITOR = 120;
+const WB_DRAG_THRESHOLD = 5;
+const PANEL_SIDE_SIZE = 380;
+const WB_PART_NAMES = { primary: "Primary Side Bar", secondary: "Secondary Side Bar", panel: "Panel" };
+
+let panelLayout = layoutDefault();
+let workbench = null; // DOM references, built once
+const viewUi = {}; // viewId → { root, header, actions }
 let workspaceSaveTimer = null;
+let wbDrag = null;
+let wbMenu = null;
+let wbSuppressClick = false;
+
+// Icons are 16×16 stroke paths.
+const WB_ICONS = {
+  library: "M2 3h5v5H2zM9 3h5v5H9zM2 10h5v4H2zM9 10h5v4H9z",
+  "variables-panel": "M3 3l10 10M13 3L3 13",
+  "local-variables-panel": "M5 2C3 5 3 11 5 14M11 2c2 3 2 9 0 12M6 6l4 4M10 6l-4 4",
+  "functions-panel": "M11 2c-4 0-2 12-6 12M4 7h7",
+  "selected-panel": "M3 2l10 6-5 1-2 5z",
+  outputpanel: "M2 3h12v10H2zM4 6l3 2-3 2M8 11h4",
+  graphpanel: "M2 2v12h12M4 11l3-4 2 2 4-5",
+  codepanel: "M6 4L2 8l4 4M10 4l4 4-4 4",
+  "tracetable-panel": "M2 3h12v10H2zM2 7h12M6 3v10",
+  equationpanel: "M12 3H4l4 5-4 5h8",
+  complexitypanel: "M2 14h12M4 14v-3M7 14V8M10 14V5M13 14V2",
+  testpanel: "M6 2h4M7 2v5l-4 7h10L9 7V2",
+};
+
+function wbIcon(path) {
+  return (
+    '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="' +
+    path +
+    '" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  );
+}
+
+function wbElement(tag, className, text) {
+  const element = document.createElement(tag);
+  for (const name of String(className || "").split(" ")) if (name) element.classList.add(name);
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function wbButton(className, label, title, onClick) {
+  const button = wbElement("button", className, label);
+  button.type = "button";
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  button.onclick = (event) => {
+    if (!wbSuppressClick) onClick(event);
+  };
+  return button;
+}
+
+function wbSetVar(element, name, value) {
+  if (element && element.style && element.style.setProperty) element.style.setProperty(name, value);
+}
+
+// Moves only what is out of place, so focus and scroll positions survive.
+function wbPlace(container, desired, park) {
+  for (const child of Array.from(container.children)) {
+    if (desired.includes(child)) continue;
+    if (child.classList.contains("wb-view") && park) park.appendChild(child);
+    else child.remove();
+  }
+  desired.forEach((element, index) => {
+    if (container.children[index] !== element)
+      container.insertBefore(element, container.children[index] || null);
+  });
+}
+
+// ---- construction ----
 
 function initPanelSystem() {
-  const workbench = document.createElement("div");
-  workbench.id = "panel-workbench";
-  workbench.innerHTML =
-    '<aside class="dock-side dock-left" data-dock="left"><div class="dock-stack"></div></aside>' +
-    '<aside class="dock-side dock-right" data-dock="right"><div class="dock-stack"></div></aside>' +
-    '<section class="dock-bottom" data-dock="bottom"><div class="dock-bottom-bar"><div class="dock-tabs"></div><button class="mini-btn dock-bottom-toggle" type="button" title="Collapse bottom panel">⌄</button></div><div class="dock-content"></div></section>';
-  document.body.appendChild(workbench);
-  const bottomToggle = workbench.querySelector(".dock-bottom-toggle");
-  panelDocks = {
-    left: workbench.querySelector(".dock-left .dock-stack"),
-    right: workbench.querySelector(".dock-right .dock-stack"),
-    bottom: workbench.querySelector(".dock-bottom .dock-content"),
-  };
-  if (!panelDocks.left || !panelDocks.right || !panelDocks.bottom) return;
-  if (bottomToggle) bottomToggle.onclick = toggleBottomPanel;
-  splitInspectorPanels();
-
-  for (const def of PANEL_DEFS) {
+  workbench = buildWorkbench();
+  for (const def of VIEW_DEFS) {
     const root = document.getElementById(def.id);
-    if (!root) continue;
-    panelRoots[def.id] = root;
-    root.classList.add("dock-panel");
-    const state = panelLayout.panels[def.id] || {
-      dock: def.dock,
-      visible: def.visible,
-      collapsed: false,
-      float: null,
-    };
-    panelLayout.panels[def.id] = state;
-    const oldHeader = root.querySelector(":scope > .codepanel-header");
-    const header = oldHeader || document.createElement("div");
-    header.classList.add("dock-panel-header");
-    header.setAttribute("data-panel-header", "");
-    if (!oldHeader) {
-      const title = document.createElement("span");
-      title.className = "panel-title";
-      title.textContent = def.title;
-      header.appendChild(title);
-    }
-    let body = root.querySelector(":scope > .dock-panel-body");
-    if (!body) {
-      body = document.createElement("div");
-      body.className = "dock-panel-body";
-      for (const child of Array.from(root.childNodes)) {
-        if (child !== header) {
-          if (def.id === "library" && child.nodeType === 1 && child.classList.contains("panel-title")) {
-            child.remove();
-            continue;
-          }
-          body.appendChild(child);
-        }
-      }
-    }
-    if (header.parentNode !== root) root.insertBefore(header, root.firstChild);
-    if (body.parentNode !== root) root.appendChild(body);
-    addPanelControls(def.id, header);
-    root.classList.toggle("panel-collapsed", !!state.collapsed);
-    root.classList.toggle("hidden", !state.visible);
-    placePanel(def.id, state.dock, false);
-    bindPanelDrag(def.id, header);
+    if (root) viewUi[def.id] = prepareView(def, root);
   }
-  buildPanelResizers(workbench);
-  refreshStackResizers();
-  renderBottomTabs();
-  setBottomCollapsed(!!panelLayout.docks.bottom.collapsed, false);
-  observeExternalVisibility();
+  renderWorkbench();
+  observeViewVisibility();
+  document.addEventListener("keydown", onLayoutKey);
+  window.addEventListener("resize", renderWorkbench);
   window.addEventListener("nodegroid:settings-changed", scheduleWorkspaceSave);
 }
 
-function splitInspectorPanels() {
-  const inspector = document.getElementById("inspector");
-  if (!inspector) return;
-  const sections = Array.from(inspector.querySelectorAll(":scope > .inspector-section"));
-  const ids = [
-    "variables-panel",
-    "local-variables-panel",
-    "functions-panel",
-    "selected-panel",
-  ];
-  for (let i = 0; i < Math.min(sections.length, ids.length); i++) {
-    const oldTitle = sections[i].querySelector(".panel-title");
-    if (oldTitle) oldTitle.remove();
-    const root = document.createElement("section");
-    root.id = ids[i];
-    root.className = "dock-panel";
-    root.appendChild(sections[i]);
-    document.body.appendChild(root);
-  }
-  if (sections.length) inspector.remove();
-}
+function buildWorkbench() {
+  const root = wbElement("div");
+  root.id = "workbench";
+  const activity = wbElement("nav", "wb-activity");
+  activity.setAttribute("aria-label", "Activity bar");
+  root.appendChild(activity);
 
-function addPanelControls(id, header) {
-  const controls = document.createElement("div");
-  controls.className = "panel-dock-controls";
-  const collapse = document.createElement("button");
-  collapse.className = "mini-btn";
-  collapse.type = "button";
-  collapse.title = "Collapse panel";
-  collapse.textContent = "−";
-  collapse.onclick = (event) => {
-    event.stopPropagation();
-    panelCollapse(id, !panelLayout.panels[id].collapsed);
-  };
-  const float = document.createElement("button");
-  float.className = "mini-btn";
-  float.type = "button";
-  float.title = "Float or dock panel";
-  float.textContent = "□";
-  float.onclick = (event) => {
-    event.stopPropagation();
-    if (panelLayout.panels[id].dock === "float") panelDock(id, "right");
-    else panelFloat(id);
-  };
-  const close = document.createElement("button");
-  close.className = "mini-btn";
-  close.type = "button";
-  close.title = "Close panel";
-  close.textContent = "×";
-  close.onclick = (event) => {
-    event.stopPropagation();
-    panelHide(id);
-  };
-  controls.append(collapse, float, close);
-  header.appendChild(controls);
-}
+  const parts = {};
+  for (const part of LAYOUT_PARTS) {
+    const section = wbElement("section", "wb-part wb-" + part);
+    section.setAttribute("aria-label", WB_PART_NAMES[part]);
+    const title = wbElement("header", "wb-title");
+    const tabs = wbElement("div", "wb-tabs");
+    const actions = wbElement("div", "wb-actions");
+    const controls = wbElement("div", "wb-controls");
+    title.append(tabs, actions, controls);
+    const content = wbElement("div", "wb-content");
+    tabs.addEventListener("wheel", (event) => (tabs.scrollLeft += event.deltaY), { passive: true });
+    section.append(title, content);
+    root.appendChild(section);
 
-function placePanel(id, dock, save) {
-  const root = panelRoots[id];
-  if (!root || (dock !== "float" && !panelDocks[dock])) return;
-  const state = panelLayout.panels[id];
-  state.dock = dock;
-  root.classList.toggle("is-floating", dock === "float");
-  if (dock === "float") {
-    const rect = state.float || { x: 300, y: 100, w: 480, h: 320 };
-    setFloatGeometry(root, state, rect);
-    ensureFloatResizeHandle(root, id);
-    document.body.appendChild(root);
-  } else {
-    root.style.left = "";
-    root.style.top = "";
-    root.style.width = "";
-    root.style.height = "";
-    for (const property of ["--panel-float-x", "--panel-float-y", "--panel-float-width", "--panel-float-height"])
-      root.style.removeProperty(property);
-    const resizeHandle = root.querySelector(":scope > .panel-float-resizer");
-    if (resizeHandle) resizeHandle.remove();
-    panelDocks[dock].appendChild(root);
-  }
-  if (dock === "left" || dock === "right") {
-    const height = state.height;
-    root.style.flex = Number.isFinite(height) && height >= 110 ? "0 0 " + height + "px" : "";
-  } else {
-    root.style.flex = "";
-  }
-  refreshStackResizers();
-  if (save) {
-    renderBottomTabs();
-    scheduleWorkspaceSave();
-  }
-}
-
-function setFloatGeometry(root, state, geometry) {
-  const width = Math.max(260, Math.min(window.innerWidth, Number(geometry.w) || 420));
-  const height = Math.max(160, Math.min(window.innerHeight - 50, Number(geometry.h) || 280));
-  state.float = {
-    x: Math.max(0, Math.min(window.innerWidth - 80, Number(geometry.x) || 0)),
-    y: Math.max(50, Math.min(window.innerHeight - 60, Number(geometry.y) || 50)),
-    w: width,
-    h: height,
-  };
-  root.style.setProperty("--panel-float-x", state.float.x + "px");
-  root.style.setProperty("--panel-float-y", state.float.y + "px");
-  root.style.setProperty("--panel-float-width", state.float.w + "px");
-  root.style.setProperty("--panel-float-height", state.float.h + "px");
-}
-
-function ensureFloatResizeHandle(root, id) {
-  if (!root.dataset.floatResizeBound) {
-    root.dataset.floatResizeBound = "true";
-    root.addEventListener("mousedown", (event) => {
-      if (event.button !== 0) return;
-      const state = panelLayout.panels[id];
-      if (!state || state.dock !== "float" || !state.float) return;
-      const rect = root.getBoundingClientRect();
-      if (event.clientX < rect.right - 18 || event.clientY < rect.bottom - 18) return;
+    const sash = wbElement("div", "wb-sash wb-sash-" + part);
+    sash.setAttribute("role", "separator");
+    root.appendChild(sash);
+    bindPartSash(sash, part);
+    title.addEventListener("contextmenu", (event) => {
       event.preventDefault();
-      event.stopPropagation();
-      const start = { x: event.clientX, y: event.clientY, w: state.float.w, h: state.float.h };
-      const move = (e) => {
-        setFloatGeometry(root, state, {
-          x: state.float.x,
-          y: state.float.y,
-          w: start.w + e.clientX - start.x,
-          h: start.h + e.clientY - start.y,
-        });
-      };
-      const end = () => {
-        window.removeEventListener("mousemove", move);
-        window.removeEventListener("mouseup", end);
-        scheduleWorkspaceSave();
-      };
-      window.addEventListener("mousemove", move);
-      window.addEventListener("mouseup", end);
+      wbShowMenu(event.clientX, event.clientY, wbViewListItems());
     });
+    parts[part] = { section, title, tabs, actions, controls, content };
   }
-  if (root.querySelector(":scope > .panel-float-resizer")) return;
-  const handle = document.createElement("div");
-  handle.className = "panel-float-resizer";
-  handle.title = "Resize panel";
-  handle.setAttribute("role", "separator");
-  handle.setAttribute("aria-orientation", "diagonal");
-  root.appendChild(handle);
+
+  const maximize = wbButton("wb-control", "⌃", "Maximize Panel", () => {
+    panelLayout.parts.panel.maximized = !panelLayout.parts.panel.maximized;
+    commitLayout();
+  });
+  parts.panel.controls.append(
+    maximize,
+    wbButton("wb-control", "×", "Hide Panel (Ctrl+J)", () => togglePart("panel")),
+  );
+  parts.secondary.controls.append(
+    wbButton("wb-control", "×", "Hide Secondary Side Bar (Ctrl+Alt+B)", () => togglePart("secondary")),
+  );
+
+  const drop = wbElement("div", "wb-drop hidden");
+  root.appendChild(drop);
+  document.body.appendChild(root);
+  return { root, activity, parts, drop, maximize, park: document.getElementById("wb-park") };
 }
 
-function showBottomPanel(id) {
-  const state = panelLayout.panels[id];
-  if (!panelRoots[id] || !state) return false;
-  if (state.dock !== "bottom") placePanel(id, "bottom", false);
-  return panelShow(id);
+function prepareView(def, root) {
+  root.classList.add("wb-view");
+  const found = (selector) => (root.querySelector ? root.querySelector(selector) : null);
+  let header = found(":scope > .wb-view-header");
+  if (!header) {
+    header = wbElement("header", "wb-view-header");
+    root.insertBefore(header, root.firstChild);
+  }
+  let actions = found(":scope > .wb-view-header > .wb-view-actions");
+  if (!actions) {
+    actions = wbElement("div", "wb-view-actions");
+    header.appendChild(actions);
+  }
+  header.insertBefore(wbElement("span", "wb-view-title", def.title), header.firstChild);
+
+  header.addEventListener("click", (event) => {
+    if (wbSuppressClick || event.target.closest("button, input, select, label")) return;
+    panelCollapse(def.id, !panelLayout.views[def.id].collapsed);
+  });
+  header.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    wbShowMenu(event.clientX, event.clientY, wbViewItems([def.id], { view: def.id }));
+  });
+  bindDrag(header, () => ({ view: def.id, label: def.title }));
+  return { root, header, actions };
 }
+
+// ---- rendering ----
+
+// Part sizes clamped to the window; the stored sizes are left alone.
+function wbSizes() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const clamp = (part, max) => {
+    const state = panelLayout.parts[part];
+    if (!state.visible) return 0;
+    return Math.max(PART_LIMITS[part].min, Math.min(Math.max(PART_LIMITS[part].min, max), state.size));
+  };
+  return {
+    primary: clamp("primary", width * 0.4),
+    secondary: clamp("secondary", width * 0.4),
+    panel: clamp(
+      "panel",
+      panelLayout.panelPosition === "bottom" ? height - WB_TOPBAR - WB_MIN_EDITOR : width * 0.5,
+    ),
+  };
+}
+
+// The part of the window the graph canvas is actually visible in.
+function editorRect() {
+  const size = wbSizes();
+  const position = panelLayout.panelPosition;
+  return {
+    left: WB_ACTIVITY + size.primary + (position === "left" ? size.panel : 0),
+    top: WB_TOPBAR,
+    right: window.innerWidth - size.secondary - (position === "right" ? size.panel : 0),
+    bottom: window.innerHeight - (position === "bottom" ? size.panel : 0),
+  };
+}
+
+function renderWorkbench() {
+  if (!workbench) return;
+  const size = wbSizes();
+  const { root, parts } = workbench;
+  for (const part of LAYOUT_PARTS) wbSetVar(root, "--wb-" + part, size[part] + "px");
+  wbSetVar(root, "--wb-activity", WB_ACTIVITY + "px");
+  for (const position of LAYOUT_PANEL_POSITIONS)
+    root.classList.toggle("wb-panel-" + position, panelLayout.panelPosition === position);
+  const maximized = panelLayout.parts.panel.visible && !!panelLayout.parts.panel.maximized;
+  root.classList.toggle("wb-maximized", maximized);
+  workbench.maximize.textContent = maximized ? "⌄" : "⌃";
+  workbench.maximize.title = maximized ? "Restore Panel Size" : "Maximize Panel";
+
+  const editor = editorRect();
+  const page = document.documentElement;
+  wbSetVar(page, "--editor-left", editor.left + "px");
+  wbSetVar(page, "--editor-right", window.innerWidth - editor.right + "px");
+  wbSetVar(page, "--editor-bottom", window.innerHeight - editor.bottom + "px");
+
+  renderActivityBar();
+  const shown = {}; // viewId → true when the view is alone in its part
+  const content = {};
+  for (const part of LAYOUT_PARTS) content[part] = renderPartTitle(part, shown);
+
+  // Actions first: a view leaving a title bar must get its buttons back.
+  for (const [id, ui] of Object.entries(viewUi)) {
+    const box = layoutContainerOf(panelLayout, id);
+    const home = shown[id] && box ? parts[box.part].actions : ui.header;
+    if (ui.actions.parentElement !== home) home.appendChild(ui.actions);
+  }
+  for (const part of LAYOUT_PARTS) wbPlace(parts[part].content, content[part], workbench.park);
+  for (const [id, ui] of Object.entries(viewUi)) {
+    const open = panelLayout.views[id].open;
+    const wasClosed = ui.root.classList.contains("hidden");
+    ui.root.classList.toggle("hidden", !open);
+    if (open && wasClosed) onViewOpened(id);
+  }
+}
+
+// Views that skip updates while closed rebuild when they open.
+function onViewOpened(id) {
+  if (id === "equationpanel" && typeof refreshEquationPanel === "function") refreshEquationPanel();
+  else if (id === "complexitypanel" && typeof refreshComplexityPanel === "function") refreshComplexityPanel();
+  else if (id === "tracetable-panel" && typeof traceBuildTable === "function") traceBuildTable();
+}
+
+function renderActivityBar() {
+  const activity = workbench.activity;
+  activity.innerHTML = "";
+  const state = panelLayout.parts.primary;
+  for (const box of layoutContainers(panelLayout, "primary")) {
+    const views = layoutOpenViews(panelLayout, box);
+    const title = layoutContainerTitle(panelLayout, box);
+    const item = wbButton("wb-activity-item", undefined, title, () => {
+      if (state.visible && state.active === box.id) state.visible = false;
+      else {
+        state.active = box.id;
+        state.visible = true;
+      }
+      commitLayout();
+    });
+    item.innerHTML = wbIcon(WB_ICONS[views[0]] || "");
+    item.dataset.container = box.id;
+    item.classList.toggle("active", state.visible && state.active === box.id);
+    bindContainerSource(item, box.id, title);
+    activity.appendChild(item);
+  }
+}
+
+// Draws a part's title bar and returns the elements its content should hold.
+function renderPartTitle(part, shown) {
+  const ui = workbench.parts[part];
+  const state = panelLayout.parts[part];
+  ui.section.classList.toggle("hidden", !state.visible);
+  const scrolled = ui.tabs.scrollLeft || 0;
+  ui.tabs.innerHTML = "";
+  const active = layoutActiveContainer(panelLayout, part);
+  const boxes = part === "primary" ? (active ? [active] : []) : layoutContainers(panelLayout, part);
+  for (const box of boxes) {
+    const title = layoutContainerTitle(panelLayout, box);
+    const tab = wbButton("wb-tab", title, title, () => {
+      state.active = box.id;
+      commitLayout();
+    });
+    tab.dataset.container = box.id;
+    tab.classList.toggle("active", box === active);
+    bindContainerSource(tab, box.id, title);
+    ui.tabs.appendChild(tab);
+  }
+  wbKeepTabInView(ui.tabs, scrolled);
+  if (!active) return [wbElement("div", "wb-empty", "Drag a view here to display it.")];
+
+  const open = layoutOpenViews(panelLayout, active).filter((id) => viewUi[id]);
+  const single = open.length === 1;
+  const horizontal = part === "panel" && panelLayout.panelPosition === "bottom";
+  const elements = [];
+  let previous = null; // last expanded view, which a sash can resize
+  for (const id of open) {
+    const view = viewUi[id];
+    const meta = panelLayout.views[id];
+    const collapsed = !single && !horizontal && meta.collapsed;
+    view.header.classList.toggle("hidden", single);
+    view.root.classList.toggle("collapsed", collapsed);
+    view.root.style.flex = collapsed ? "0 0 auto" : (single ? 1 : meta.flex) + " 1 0px";
+    if (!collapsed && previous) {
+      const sash = wbElement("div", "wb-view-sash");
+      bindViewSash(sash, previous, id, open, horizontal);
+      elements.push(sash);
+    }
+    if (!collapsed) previous = id;
+    if (single) shown[id] = true;
+    elements.push(view.root);
+  }
+  return elements;
+}
+
+// Rebuilding the strip resets its scroll; restore it and keep the active tab visible.
+function wbKeepTabInView(strip, scrolled) {
+  strip.scrollLeft = scrolled;
+  const tab = Array.from(strip.children).find((item) => item.classList.contains("active"));
+  if (!tab) return;
+  const left = tab.offsetLeft - strip.offsetLeft;
+  const right = left + tab.offsetWidth - strip.clientWidth;
+  if (left < strip.scrollLeft) strip.scrollLeft = left;
+  else if (right > strip.scrollLeft) strip.scrollLeft = right;
+}
+
+function commitLayout() {
+  renderWorkbench();
+  scheduleWorkspaceSave();
+}
+
+// ---- public panel API ----
 
 function panelShow(id) {
-  const root = panelRoots[id];
-  if (!root) return false;
-  const state = panelLayout.panels[id];
-  state.visible = true;
-  root.classList.remove("hidden");
-  if (state.dock === "bottom") {
-    panelLayout.docks.bottom.active = id;
-    setBottomCollapsed(false, false);
-  }
-  renderBottomTabs();
-  refreshStackResizers();
-  scheduleWorkspaceSave();
+  if (!layoutOpenView(panelLayout, id)) return false;
+  commitLayout();
   return true;
 }
 
 function panelHide(id) {
-  const root = panelRoots[id];
-  if (!root) return false;
-  panelLayout.panels[id].visible = false;
-  root.classList.add("hidden");
-  renderBottomTabs();
-  refreshStackResizers();
-  scheduleWorkspaceSave();
+  if (!layoutCloseView(panelLayout, id)) return false;
+  commitLayout();
   return true;
 }
 
+// View commands reveal a view that is not on screen, and close one that is.
 function panelToggle(id) {
-  return panelLayout.panels[id] && panelLayout.panels[id].visible
-    ? panelHide(id)
-    : panelShow(id);
+  return panelNeedsReveal(id) ? panelShow(id) : panelHide(id);
 }
 
 function panelIsVisible(id) {
-  return !!(panelLayout.panels[id] && panelLayout.panels[id].visible);
+  return !!(panelLayout.views[id] && panelLayout.views[id].open);
 }
 
-// True when a panel is closed.
+// True when a view is closed.
 function panelIsClosed(id) {
-  const root = panelRoots[id] || document.getElementById(id);
-  return !!(root && root.classList.contains("hidden"));
+  return !panelIsVisible(id);
 }
 
-// True when nothing of the panel is on screen: it is closed, or its bottom
-// dock is collapsed.
+// True when the view is closed or its whole part is hidden.
 function panelNeedsOpen(id) {
   if (panelIsClosed(id)) return true;
-  const state = panelLayout.panels[id];
-  return !!(state && state.dock === "bottom" && panelLayout.docks.bottom.collapsed);
+  const box = layoutContainerOf(panelLayout, id);
+  return !!box && !panelLayout.parts[box.part].visible;
 }
 
-// True when the panel is not actually on screen: closed, its bottom dock is
-// collapsed, or another bottom-dock tab is in front.
+// True when the view is not on screen: also another tab in front, or collapsed.
 function panelNeedsReveal(id) {
   if (panelNeedsOpen(id)) return true;
-  const state = panelLayout.panels[id];
-  return !!(state && state.dock === "bottom" && panelLayout.docks.bottom.active !== id);
+  const box = layoutContainerOf(panelLayout, id);
+  if (!box) return false;
+  if (layoutActiveContainer(panelLayout, box.part) !== box) return true;
+  return panelLayout.views[id].collapsed && layoutOpenViews(panelLayout, box).length > 1;
 }
 
 function panelCollapse(id, collapsed) {
-  const root = panelRoots[id];
-  if (!root) return;
-  panelLayout.panels[id].collapsed = collapsed === undefined ? !root.classList.contains("panel-collapsed") : !!collapsed;
-  root.classList.toggle("panel-collapsed", panelLayout.panels[id].collapsed);
-  refreshStackResizers();
-  scheduleWorkspaceSave();
+  if (!panelLayout.views[id]) return;
+  panelLayout.views[id].collapsed = !!collapsed;
+  commitLayout();
 }
 
-function panelDock(id, dock) {
-  if (!panelRoots[id] || !panelDocks[dock]) return;
-  placePanel(id, dock, true);
-  if (dock === "bottom") panelShow(id);
-  else renderBottomTabs();
-}
-
-function panelFloat(id) {
-  const root = panelRoots[id];
-  if (!root) return;
-  const rect = root.getBoundingClientRect();
-  panelLayout.panels[id].float = {
-    x: rect.left || 300,
-    y: rect.top || 100,
-    w: rect.width || 480,
-    h: rect.height || 320,
-  };
-  placePanel(id, "float", true);
-}
-
-function renderBottomTabs() {
-  const tabs = document.querySelector(".dock-bottom .dock-tabs");
-  const content = panelDocks.bottom;
-  if (!tabs || !content) return;
-  tabs.innerHTML = "";
-  const visible = PANEL_DEFS.filter((d) => {
-    const state = panelLayout.panels[d.id];
-    return state && state.dock === "bottom" && state.visible;
-  });
-  if (!visible.some((d) => d.id === panelLayout.docks.bottom.active) && visible.length)
-    panelLayout.docks.bottom.active = visible[0].id;
-  for (const def of visible) {
-    const tab = document.createElement("button");
-    tab.className = "dock-tab" + (def.id === panelLayout.docks.bottom.active ? " active" : "");
-    tab.type = "button";
-    tab.textContent = def.title;
-    tab.onclick = () => {
-      panelLayout.docks.bottom.active = def.id;
-      setBottomCollapsed(false, false);
-      renderBottomTabs();
-    };
-    tabs.appendChild(tab);
-  }
-  for (const def of PANEL_DEFS) {
-    const root = panelRoots[def.id];
-    if (root && panelLayout.panels[def.id].dock === "bottom")
-      root.classList.toggle("bottom-inactive", panelLayout.docks.bottom.active !== def.id);
-  }
-}
-
-function setBottomCollapsed(collapsed, save) {
-  panelLayout.docks.bottom.collapsed = !!collapsed;
-  const dock = document.querySelector(".dock-bottom");
-  if (dock) dock.classList.toggle("collapsed", !!collapsed);
-  const toggle = document.querySelector(".dock-bottom-toggle");
-  if (toggle) {
-    toggle.textContent = collapsed ? "⌃" : "⌄";
-    toggle.title = collapsed ? "Expand bottom panel" : "Collapse bottom panel";
-    toggle.setAttribute("aria-expanded", String(!collapsed));
-  }
-  if (save) scheduleWorkspaceSave();
+function togglePart(part) {
+  layoutTogglePart(panelLayout, part);
+  commitLayout();
 }
 
 function toggleBottomPanel() {
-  const visible = PANEL_DEFS.filter((def) => {
-    const state = panelLayout.panels[def.id];
-    return state && state.dock === "bottom" && state.visible;
-  });
-  if (visible.length && !panelLayout.docks.bottom.collapsed) {
-    setBottomCollapsed(true, true);
+  togglePart("panel");
+}
+
+function toggleTerminal() {
+  const input = document.getElementById("terminal-input");
+  if (!panelNeedsReveal("outputpanel") && document.activeElement === input) {
+    togglePart("panel");
     return;
   }
-  // Expanded with nothing visible (or collapsed): show a panel rather than
-  // collapsing into an empty bar.
-  const active = visible.find((def) => def.id === panelLayout.docks.bottom.active) || visible[0];
-  showBottomPanel(active ? active.id : "outputpanel");
+  panelShow("outputpanel");
+  if (input) input.focus();
 }
 
-function bindPanelDrag(id, header) {
-  let start = null;
-  header.addEventListener("mousedown", (event) => {
-    if (event.button !== 0 || event.target.closest("button")) return;
-    const rect = panelRoots[id].getBoundingClientRect();
-    start = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
-    event.preventDefault();
-  });
-  window.addEventListener("mousemove", (event) => {
-    if (!start) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    if (Math.abs(dx) + Math.abs(dy) < 8) return;
-    const root = panelRoots[id];
-    if (panelLayout.panels[id].dock !== "float") {
-      panelLayout.panels[id].float = {
-        x: start.left, y: start.top, w: root.offsetWidth || 420, h: root.offsetHeight || 280,
-      };
-      placePanel(id, "float", false);
+function onLayoutKey(event) {
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey) return;
+  const key = String(event.key || "").toLowerCase();
+  if (event.altKey && event.code === "KeyB") togglePart("secondary");
+  else if (!event.altKey && key === "b") togglePart("primary");
+  else if (!event.altKey && key === "j") togglePart("panel");
+  else if (!event.altKey && event.code === "Backquote") toggleTerminal();
+  else return;
+  event.preventDefault();
+}
+
+// Feature modules may still add or remove "hidden" on a view root.
+function observeViewVisibility() {
+  if (!window.MutationObserver) return;
+  const observer = new MutationObserver((records) => {
+    let changed = false;
+    for (const record of records) {
+      const id = record.target.id;
+      const meta = panelLayout.views[id];
+      if (!meta) continue;
+      const visible = !record.target.classList.contains("hidden");
+      if (visible === meta.open) continue;
+      if (visible) layoutOpenView(panelLayout, id);
+      else layoutCloseView(panelLayout, id);
+      changed = true;
     }
-    start.moved = true;
-    root.style.pointerEvents = "none";
-    const state = panelLayout.panels[id];
-    setFloatGeometry(root, state, {
-      x: start.left + dx,
-      y: start.top + dy,
-      w: state.float.w,
-      h: state.float.h,
-    });
+    if (changed) commitLayout();
   });
-  window.addEventListener("mouseup", (event) => {
-    if (!start) return;
-    if (start.moved) {
-      const x = event.clientX, y = event.clientY;
-      const target = document.elementFromPoint && document.elementFromPoint(x, y);
-      const targetPanel = target && target.closest && target.closest(".dock-panel");
-      const targetDock = target && target.closest && target.closest(".dock-side, .dock-bottom");
-      const leftEdge = document.querySelector(".dock-left").getBoundingClientRect().right;
-      const rightEdge = document.querySelector(".dock-right").getBoundingClientRect().left;
-      const bottomEdge = document.querySelector(".dock-bottom").getBoundingClientRect().top;
-      const dock = x <= leftEdge ? "left"
-        : x >= rightEdge ? "right"
-        : y >= bottomEdge ? "bottom"
-        : targetDock && targetDock.classList.contains("dock-left") ? "left"
-        : targetDock && targetDock.classList.contains("dock-right") ? "right"
-        : targetDock ? "bottom" : null;
-      if (targetPanel && targetPanel.id !== id && targetDock) {
-        const selectedDock = dock || (targetDock.classList.contains("dock-bottom") ? "bottom"
-          : targetDock.classList.contains("dock-left") ? "left" : "right");
-        panelDock(id, selectedDock);
-        const parent = panelDocks[selectedDock];
-        const isBefore = selectedDock === "bottom"
-          ? x < targetPanel.getBoundingClientRect().left + targetPanel.offsetWidth / 2
-          : y < targetPanel.getBoundingClientRect().top + targetPanel.offsetHeight / 2;
-        if (isBefore) parent.insertBefore(panelRoots[id], targetPanel);
-        else parent.insertBefore(panelRoots[id], targetPanel.nextSibling);
-      } else if (dock) {
-        panelDock(id, dock);
-      } else {
-        const rect = panelRoots[id].getBoundingClientRect();
-        panelLayout.panels[id].float = { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
-        scheduleWorkspaceSave();
+  for (const ui of Object.values(viewUi))
+    observer.observe(ui.root, { attributes: true, attributeFilter: ["class"] });
+}
+
+// ---- sashes ----
+
+function wbTrackPointer(event, move, cursor) {
+  event.preventDefault();
+  const body = document.body;
+  if (body.style) body.style.cursor = cursor;
+  body.classList.add("wb-resizing");
+  const end = () => {
+    window.removeEventListener("mousemove", move);
+    window.removeEventListener("mouseup", end);
+    if (body.style) body.style.cursor = "";
+    body.classList.remove("wb-resizing");
+    scheduleWorkspaceSave();
+  };
+  window.addEventListener("mousemove", move);
+  window.addEventListener("mouseup", end);
+}
+
+function bindPartSash(sash, part) {
+  sash.addEventListener("mousedown", (event) => {
+    if (event.button !== 0) return;
+    const horizontal = part === "panel" && panelLayout.panelPosition === "bottom";
+    const resize = (e) => {
+      const sizes = wbSizes();
+      const position = panelLayout.panelPosition;
+      let size;
+      if (part === "primary") size = e.clientX - WB_ACTIVITY;
+      else if (part === "secondary") size = window.innerWidth - e.clientX;
+      else if (position === "left") size = e.clientX - WB_ACTIVITY - sizes.primary;
+      else if (position === "right") size = window.innerWidth - sizes.secondary - e.clientX;
+      else size = window.innerHeight - e.clientY;
+      // Dragging well past the minimum closes the part; dragging back reopens it.
+      if (size < PART_LIMITS[part].min / 2) layoutHidePart(panelLayout, part);
+      else {
+        layoutShowPart(panelLayout, part);
+        panelLayout.parts[part].size = Math.max(PART_LIMITS[part].min, size);
+        panelLayout.parts.panel.maximized = false;
       }
-      refreshStackResizers();
-      panelRoots[id].style.pointerEvents = "";
-    }
-    start = null;
+      renderWorkbench();
+    };
+    wbTrackPointer(event, resize, horizontal ? "ns-resize" : "ew-resize");
+  });
+  sash.addEventListener("dblclick", () => {
+    panelLayout.parts[part].size = PART_LIMITS[part].size;
+    commitLayout();
   });
 }
 
-function refreshStackResizers() {
-  for (const dock of ["left", "right"]) {
-    const stack = panelDocks[dock];
-    if (!stack) continue;
-    for (const handle of Array.from(stack.querySelectorAll(":scope > .dock-panel-resizer")))
-      handle.remove();
-    const roots = Array.from(stack.children).filter((child) =>
-      child.classList.contains("dock-panel") &&
-      !child.classList.contains("hidden") &&
-      panelLayout.panels[child.id] &&
-      !panelLayout.panels[child.id].collapsed
-    );
-    for (let i = 0; i < roots.length - 1; i++) {
-      const before = roots[i];
-      const after = roots[i + 1];
-      const handle = document.createElement("div");
-      handle.className = "dock-panel-resizer";
-      handle.setAttribute("role", "separator");
-      handle.setAttribute("aria-orientation", "horizontal");
-      handle.addEventListener("mousedown", (event) => {
-        event.preventDefault();
-        const startY = event.clientY;
-        const startHeight = before.getBoundingClientRect().height;
-        const move = (e) => {
-          const maxHeight = stack.getBoundingClientRect().height -
-            (roots.length - 1) * 115;
-          const height = Math.max(110, Math.min(maxHeight, startHeight + e.clientY - startY));
-          before.style.flex = "0 0 " + height + "px";
-          panelLayout.panels[before.id].height = height;
-          scheduleWorkspaceSave();
-        };
-        const end = () => {
-          window.removeEventListener("mousemove", move);
-          window.removeEventListener("mouseup", end);
-        };
-        window.addEventListener("mousemove", move);
-        window.addEventListener("mouseup", end);
-      });
-      stack.insertBefore(handle, after);
-    }
-  }
+function bindViewSash(sash, beforeId, afterId, open, horizontal) {
+  sash.addEventListener("mousedown", (event) => {
+    if (event.button !== 0) return;
+    const measure = (id) => {
+      const rect = viewUi[id].root.getBoundingClientRect();
+      return horizontal ? rect.width : rect.height;
+    };
+    // Freeze every expanded view at its current size, then trade space between two.
+    const expanded = open.filter((id) => horizontal || !panelLayout.views[id].collapsed);
+    const sizes = new Map(expanded.map((id) => [id, measure(id)]));
+    const apply = () => {
+      for (const [id, value] of sizes) {
+        panelLayout.views[id].flex = Math.max(1, value);
+        viewUi[id].root.style.flex = panelLayout.views[id].flex + " 1 0px";
+      }
+    };
+    const start = horizontal ? event.clientX : event.clientY;
+    const before = sizes.get(beforeId);
+    const total = before + sizes.get(afterId);
+    const resize = (e) => {
+      const delta = (horizontal ? e.clientX : e.clientY) - start;
+      const next = Math.max(60, Math.min(total - 60, before + delta));
+      sizes.set(beforeId, next);
+      sizes.set(afterId, total - next);
+      apply();
+    };
+    wbTrackPointer(event, resize, horizontal ? "ew-resize" : "ns-resize");
+  });
+  sash.addEventListener("dblclick", () => {
+    for (const id of open) panelLayout.views[id].flex = 1;
+    commitLayout();
+  });
 }
 
-function buildPanelResizers(workbench) {
-  const left = workbench.querySelector(".dock-left");
-  const right = workbench.querySelector(".dock-right");
-  const bottom = workbench.querySelector(".dock-bottom");
-  for (const [dock, edge] of [[left, "right"], [right, "left"], [bottom, "top"]]) {
-    const handle = document.createElement("div");
-    handle.className = "dock-resizer " + edge;
-    dock.appendChild(handle);
-    handle.addEventListener("mousedown", (event) => {
-      event.preventDefault();
-      const start = { x: event.clientX, y: event.clientY, size: edge === "top"
-        ? dock.getBoundingClientRect().height
-        : dock.getBoundingClientRect().width };
-      const move = (e) => {
-        const delta = edge === "left" ? start.x - e.clientX
-          : edge === "right" ? e.clientX - start.x : start.y - e.clientY;
-        const size = Math.max(edge === "top" ? 120 : 150, Math.min(edge === "top" ? window.innerHeight * 0.7 : 420, start.size + delta));
-        if (edge === "top") dock.style.height = size + "px";
-        else dock.style.width = size + "px";
-        panelLayout.docks[edge === "top" ? "bottom" : edge].size = size;
-        const leftSize = left.getBoundingClientRect().width;
-        const rightSize = right.getBoundingClientRect().width;
-        bottom.style.left = leftSize + "px";
-        bottom.style.right = rightSize + "px";
-      };
-      const end = () => {
-        window.removeEventListener("mousemove", move);
-        window.removeEventListener("mouseup", end);
-        scheduleWorkspaceSave();
-      };
-      window.addEventListener("mousemove", move);
-      window.addEventListener("mouseup", end);
-    });
-  }
-  if (window.ResizeObserver) {
-    for (const root of Object.values(panelRoots)) {
-      new ResizeObserver(() => {
-        const state = panelLayout.panels[root.id];
-        if (!state || state.dock !== "float") return;
-        const rect = root.getBoundingClientRect();
-        state.float = { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
-        scheduleWorkspaceSave();
-      }).observe(root);
-    }
-  }
+// ---- drag and drop ----
+
+function bindContainerSource(element, containerId, label) {
+  bindDrag(element, () => ({ container: containerId, label }));
+  element.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const box = layoutContainerById(panelLayout, containerId);
+    if (!box) return;
+    const items = wbViewItems(layoutOpenViews(panelLayout, box), { container: containerId });
+    wbShowMenu(event.clientX, event.clientY, items);
+  });
 }
 
-function serializePanelLayout() {
-  const panels = {};
-  for (const [id, state] of Object.entries(panelLayout.panels))
-    panels[id] = { ...state, float: state.float ? { ...state.float } : null };
-  const docks = JSON.parse(JSON.stringify(panelLayout.docks));
-  docks.left.order = Array.from(panelDocks.left.children).map((el) => el.id).filter(Boolean);
-  docks.right.order = Array.from(panelDocks.right.children).map((el) => el.id).filter(Boolean);
-  docks.bottom.order = Array.from(panelDocks.bottom.children).map((el) => el.id).filter(Boolean);
+function bindDrag(element, getSource) {
+  element.addEventListener("mousedown", (event) => {
+    if (event.button !== 0) return;
+    const control = event.target.closest("button, input, select, textarea, label");
+    if (control && control !== element) return;
+    event.preventDefault();
+    wbDrag = { source: getSource(), x: event.clientX, y: event.clientY, ghost: null, target: null };
+    window.addEventListener("mousemove", onDragMove);
+    window.addEventListener("mouseup", onDragEnd);
+    document.addEventListener("keydown", onDragKey, true);
+  });
+}
+
+function onDragMove(event) {
+  if (!wbDrag) return;
+  if (!wbDrag.ghost) {
+    if (Math.hypot(event.clientX - wbDrag.x, event.clientY - wbDrag.y) < WB_DRAG_THRESHOLD) return;
+    wbDrag.ghost = wbElement("div", "wb-ghost", wbDrag.source.label);
+    document.body.appendChild(wbDrag.ghost);
+    document.body.classList.add("wb-dragging");
+  }
+  wbDrag.ghost.style.left = event.clientX + 12 + "px";
+  wbDrag.ghost.style.top = event.clientY + 10 + "px";
+  wbDrag.target = dropTargetAt(event.clientX, event.clientY);
+  showDropMark(wbDrag.target);
+}
+
+function onDragKey(event) {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  finishDrag(false);
+}
+
+function onDragEnd() {
+  finishDrag(true);
+}
+
+function finishDrag(apply) {
+  window.removeEventListener("mousemove", onDragMove);
+  window.removeEventListener("mouseup", onDragEnd);
+  document.removeEventListener("keydown", onDragKey, true);
+  const drag = wbDrag;
+  wbDrag = null;
+  if (!drag || !drag.ghost) return;
+  drag.ghost.remove();
+  document.body.classList.remove("wb-dragging");
+  showDropMark(null);
+  // The mouseup that ends a drag must not also click the tab under it.
+  wbSuppressClick = true;
+  setTimeout(() => (wbSuppressClick = false), 0);
+  if (apply && drag.target) applyDrop(drag.source, drag.target);
+}
+
+function applyDrop(source, target) {
+  const moved = source.view
+    ? layoutMoveView(panelLayout, source.view, target)
+    : layoutMoveContainer(panelLayout, source.container, target);
+  if (moved) commitLayout();
+}
+
+function showDropMark(target) {
+  const mark = workbench.drop;
+  mark.classList.toggle("hidden", !target);
+  if (!target) return;
+  for (const key of ["left", "top", "width", "height"]) mark.style[key] = target.mark[key] + "px";
+}
+
+function wbInside(rect, x, y) {
+  return x >= rect.left && x <= rect.left + rect.width && y >= rect.top && y <= rect.top + rect.height;
+}
+
+function wbBox(left, top, width, height) {
+  return { left, top, width, height };
+}
+
+// Where a tab or icon would be inserted among `items`, and the line to draw there.
+function wbInsertion(items, x, y, vertical, bounds) {
+  let before = null;
+  let at = null;
+  for (const item of items) {
+    const rect = item.getBoundingClientRect();
+    if (vertical ? y < rect.top + rect.height / 2 : x < rect.left + rect.width / 2) {
+      before = item.dataset.container;
+      at = vertical ? rect.top : rect.left;
+      break;
+    }
+  }
+  if (at === null) {
+    const last = items.length ? items[items.length - 1].getBoundingClientRect() : null;
+    if (vertical) at = last ? last.top + last.height : bounds.top;
+    else at = last ? last.left + last.width : bounds.left;
+  }
   return {
-    version: 1,
-    docks,
-    panels,
+    before,
+    mark: vertical ? wbBox(bounds.left, at - 1, bounds.width, 2) : wbBox(at - 1, bounds.top, 2, bounds.height),
   };
 }
 
+// Dropping on a view joins its container, before or after that view.
+function wbViewTarget(box, x, y, horizontal, fallback) {
+  const open = layoutOpenViews(panelLayout, box);
+  for (let i = 0; i < open.length; i++) {
+    const rect = viewUi[open[i]].root.getBoundingClientRect();
+    if (!wbInside(rect, x, y)) continue;
+    const first = horizontal ? x < rect.left + rect.width / 2 : y < rect.top + rect.height / 2;
+    const halfWidth = rect.width / 2;
+    const halfHeight = rect.height / 2;
+    const mark = horizontal
+      ? wbBox(rect.left + (first ? 0 : halfWidth), rect.top, halfWidth, rect.height)
+      : wbBox(rect.left, rect.top + (first ? 0 : halfHeight), rect.width, halfHeight);
+    return { into: box.id, before: first ? open[i] : open[i + 1] || null, mark };
+  }
+  return { into: box.id, before: null, mark: fallback };
+}
+
+// Hidden parts can be opened by dropping near the matching editor edge.
+function wbEdgeTarget(x, y) {
+  const editor = editorRect();
+  const width = editor.right - editor.left;
+  const height = editor.bottom - editor.top;
+  if (!wbInside(wbBox(editor.left, editor.top, width, height), x, y)) return null;
+  const edge = 60;
+  const position = panelLayout.panelPosition;
+  const hidden = (part) => !panelLayout.parts[part].visible;
+  const strip = (part, mark) => ({ part, before: null, mark });
+  const left = wbBox(editor.left, editor.top, edge, height);
+  const right = wbBox(editor.right - edge, editor.top, edge, height);
+  if (hidden("panel")) {
+    const bottom = wbBox(editor.left, editor.bottom - edge, width, edge);
+    if (position === "bottom" && wbInside(bottom, x, y)) return strip("panel", bottom);
+    if (position === "left" && wbInside(left, x, y)) return strip("panel", left);
+    if (position === "right" && wbInside(right, x, y)) return strip("panel", right);
+  }
+  if (hidden("primary") && wbInside(left, x, y)) return strip("primary", left);
+  if (hidden("secondary") && wbInside(right, x, y)) return strip("secondary", right);
+  return null;
+}
+
+function dropTargetAt(x, y) {
+  const activity = workbench.activity.getBoundingClientRect();
+  if (wbInside(activity, x, y)) {
+    const items = Array.from(workbench.activity.children);
+    return { part: "primary", ...wbInsertion(items, x, y, true, activity) };
+  }
+  for (const part of LAYOUT_PARTS) {
+    if (!panelLayout.parts[part].visible) continue;
+    const ui = workbench.parts[part];
+    const title = ui.title.getBoundingClientRect();
+    if (wbInside(title, x, y)) {
+      // The primary side bar's tabs are the activity bar, so its title adds at the end.
+      if (part === "primary") return { part, before: null, mark: title };
+      return { part, ...wbInsertion(Array.from(ui.tabs.children), x, y, false, title) };
+    }
+    const content = ui.content.getBoundingClientRect();
+    if (!wbInside(content, x, y)) continue;
+    const box = layoutActiveContainer(panelLayout, part);
+    if (!box) return { part, before: null, mark: content };
+    const horizontal = part === "panel" && panelLayout.panelPosition === "bottom";
+    return wbViewTarget(box, x, y, horizontal, content);
+  }
+  return wbEdgeTarget(x, y);
+}
+
+// ---- context menus ----
+
+function wbViewListItems() {
+  const items = VIEW_DEFS.map((def) => ({
+    label: def.title,
+    checked: panelIsVisible(def.id),
+    run: () => (panelIsVisible(def.id) ? panelHide(def.id) : panelShow(def.id)),
+  }));
+  items.push("-", { label: "Reset Layout", run: resetWorkspaceLayout });
+  return items;
+}
+
+// `source` says whether a move takes one view or a whole tab.
+function wbViewItems(viewIds, source) {
+  const box = layoutContainerOf(panelLayout, viewIds[0]);
+  if (!box) return [];
+  const name = source.view ? viewDef(source.view).title : layoutContainerTitle(panelLayout, box);
+  const items = [{ label: "Hide '" + name + "'", run: () => viewIds.forEach(panelHide) }, "-"];
+  for (const part of LAYOUT_PARTS) {
+    if (part === box.part) continue;
+    items.push({ label: "Move to " + WB_PART_NAMES[part], run: () => applyDrop(source, { part }) });
+  }
+  items.push({
+    label: "Reset Location",
+    run: () => {
+      for (const id of viewIds) layoutResetView(panelLayout, id);
+      commitLayout();
+    },
+  });
+  if (box.part === "panel") {
+    items.push("-");
+    for (const position of LAYOUT_PANEL_POSITIONS)
+      items.push({
+        label: "Panel Position: " + position[0].toUpperCase() + position.slice(1),
+        checked: panelLayout.panelPosition === position,
+        run: () => setPanelPosition(position),
+      });
+  }
+  items.push("-", ...wbViewListItems());
+  return items;
+}
+
+function setPanelPosition(position) {
+  if (!LAYOUT_PANEL_POSITIONS.includes(position)) return;
+  // A height makes a poor width, so changing orientation starts from a fitting size.
+  if ((position === "bottom") !== (panelLayout.panelPosition === "bottom"))
+    panelLayout.parts.panel.size = position === "bottom" ? PART_LIMITS.panel.size : PANEL_SIDE_SIZE;
+  panelLayout.panelPosition = position;
+  panelLayout.parts.panel.maximized = false;
+  commitLayout();
+}
+
+function wbHideMenu() {
+  if (!wbMenu) return;
+  wbMenu.remove();
+  wbMenu = null;
+  document.removeEventListener("mousedown", wbMenuOutside, true);
+  document.removeEventListener("keydown", wbMenuKey, true);
+}
+
+function wbMenuOutside(event) {
+  if (wbMenu && !wbMenu.contains(event.target)) wbHideMenu();
+}
+
+function wbMenuKey(event) {
+  if (event.key !== "Escape") return;
+  event.stopPropagation();
+  wbHideMenu();
+}
+
+function wbShowMenu(x, y, items) {
+  wbHideMenu();
+  if (!items.length) return;
+  wbMenu = wbElement("div", "wb-menu");
+  wbMenu.setAttribute("role", "menu");
+  for (const item of items) {
+    if (item === "-") {
+      wbMenu.appendChild(wbElement("div", "wb-menu-divider"));
+      continue;
+    }
+    const button = wbButton("wb-menu-item", (item.checked ? "✓ " : "") + item.label, item.label, () => {
+      wbHideMenu();
+      item.run();
+    });
+    button.setAttribute("role", "menuitem");
+    wbMenu.appendChild(button);
+  }
+  document.body.appendChild(wbMenu);
+  const rect = wbMenu.getBoundingClientRect();
+  wbMenu.style.left = Math.max(4, Math.min(x, window.innerWidth - rect.width - 4)) + "px";
+  wbMenu.style.top = Math.max(4, Math.min(y, window.innerHeight - rect.height - 4)) + "px";
+  document.addEventListener("mousedown", wbMenuOutside, true);
+  document.addEventListener("keydown", wbMenuKey, true);
+}
+
+// ---- workspace files and autosave ----
+
+function serializePanelLayout() {
+  return JSON.parse(JSON.stringify(panelLayout));
+}
+
+// Returns false for data this version cannot read (e.g. the old dock layout).
 function applyPanelLayout(layout) {
-  if (!layout || layout.version !== 1 || !layout.panels) throw new Error("Unsupported workspace layout.");
-  for (const id of Object.keys(panelRoots)) {
-    const incoming = layout.panels[id];
-    if (!incoming) continue;
-    const dock = ["left", "right", "bottom", "float"].includes(incoming.dock) ? incoming.dock : "right";
-    const state = panelLayout.panels[id];
-    state.visible = !!incoming.visible;
-    state.collapsed = !!incoming.collapsed;
-    const height = Number(incoming.height);
-    state.height = Number.isFinite(height) && height >= 110
-      ? Math.min(height, window.innerHeight * 0.8)
-      : null;
-    if (incoming.float && typeof incoming.float === "object") {
-      const maxWidth = Math.max(260, window.innerWidth);
-      const maxHeight = Math.max(160, window.innerHeight);
-      const width = Number(incoming.float.w);
-      const height = Number(incoming.float.h);
-      state.float = {
-        x: Math.max(0, Math.min(window.innerWidth - 80, Number(incoming.float.x) || 0)),
-        y: Math.max(50, Math.min(window.innerHeight - 60, Number(incoming.float.y) || 50)),
-        w: Math.max(260, Math.min(maxWidth, Number.isFinite(width) ? width : 480)),
-        h: Math.max(160, Math.min(maxHeight, Number.isFinite(height) ? height : 320)),
-      };
-    } else state.float = null;
-    placePanel(id, dock, false);
-    panelRoots[id].classList.toggle("hidden", !state.visible);
-    panelCollapse(id, state.collapsed);
-  }
-  if (layout.docks) {
-    for (const dock of ["left", "right", "bottom"]) {
-      const size = Number(layout.docks[dock] && layout.docks[dock].size);
-      if (Number.isFinite(size) && size > 0) {
-        panelLayout.docks[dock].size = Math.max(120, Math.min(600, size));
-        const element = document.querySelector('.dock-' + dock);
-        if (element && dock !== "bottom") element.style.width = panelLayout.docks[dock].size + "px";
-        if (element && dock === "bottom") element.style.height = panelLayout.docks[dock].size + "px";
-      }
-    }
-    if (layout.docks.bottom) {
-      panelLayout.docks.bottom.active = layout.docks.bottom.active || "outputpanel";
-      setBottomCollapsed(!!layout.docks.bottom.collapsed, false);
-    }
-    const leftSize = document.querySelector(".dock-left").getBoundingClientRect().width;
-    const rightSize = document.querySelector(".dock-right").getBoundingClientRect().width;
-    document.querySelector(".dock-bottom").style.left = leftSize + "px";
-    document.querySelector(".dock-bottom").style.right = rightSize + "px";
-    for (const dock of ["left", "right", "bottom"]) {
-      const target = panelDocks[dock];
-      const order = layout.docks[dock] && layout.docks[dock].order;
-      if (!Array.isArray(order)) continue;
-      for (const id of order) {
-        if (panelRoots[id] && panelLayout.panels[id].dock === dock) target.appendChild(panelRoots[id]);
-      }
-    }
-  }
-  refreshStackResizers();
-  renderBottomTabs();
-  scheduleWorkspaceSave();
+  const next = layoutSanitize(layout);
+  if (!next) return false;
+  panelLayout = next;
+  commitLayout();
+  return true;
 }
 
 function collectWorkspace() {
@@ -637,31 +813,19 @@ function collectWorkspace() {
     app: "nodegroid",
     settings: typeof exportSettingsData === "function" ? exportSettingsData().settings : {},
     panelLayout: serializePanelLayout(),
-    plotConfig: typeof graphConfig === "object" ? { ...graphConfig, view: { ...graphView } } : {},
+    plotConfig: typeof chartWorkspaceState === "function" ? chartWorkspaceState() : {},
   };
 }
 
 function applyWorkspace(data, options) {
   if (!data || data.app !== "nodegroid" || data.version !== 1) throw new Error("Unsupported workspace file.");
+  const silent = !!(options && options.silent);
   if (data.settings && typeof importSettingsData === "function")
-    importSettingsData({ version: 1, settings: data.settings }, { silent: !!(options && options.silent) });
-  if (data.panelLayout) applyPanelLayout(data.panelLayout);
-  if (data.plotConfig && typeof graphConfig === "object") {
-    for (const [key, value] of Object.entries(data.plotConfig)) {
-      if (key !== "view" && Object.prototype.hasOwnProperty.call(graphConfig, key) &&
-          typeof value === typeof graphConfig[key] &&
-          (typeof value !== "number" || Number.isFinite(value)))
-        graphConfig[key] = value;
-    }
-    if (data.plotConfig.view && typeof data.plotConfig.view === "object") {
-      for (const key of ["xMin", "xMax", "yMin", "yMax", "y2Min", "y2Max"]) {
-        const value = data.plotConfig.view[key];
-        graphView[key] = value === null ? null
-          : Number.isFinite(Number(value)) ? Number(value) : null;
-      }
-    }
-    if (typeof renderGraph === "function") renderGraph();
-  }
+    importSettingsData({ version: 1, settings: data.settings }, { silent });
+  if (data.panelLayout && !applyPanelLayout(data.panelLayout) && !silent && typeof toast === "function")
+    toast("Panel layout from an older version was skipped");
+  // Chart styling lives in Settings and the graph file, not the workspace.
+  if (data.plotConfig && typeof chartApplyWorkspace === "function") chartApplyWorkspace(data.plotConfig);
 }
 
 function scheduleWorkspaceSave() {
@@ -715,49 +879,6 @@ function openWorkspacePicker() {
 }
 
 function resetWorkspaceLayout() {
-  panelLayout = {
-    version: 1,
-    docks: { left: { size: 200 }, right: { size: 240 }, bottom: { size: 230, collapsed: true, active: "outputpanel" } },
-    panels: {},
-  };
-  for (const def of PANEL_DEFS) {
-    panelLayout.panels[def.id] = { dock: def.dock, visible: def.visible, collapsed: false, float: null };
-    panelRoots[def.id].style.flex = "";
-    placePanel(def.id, def.dock, false);
-    panelRoots[def.id].classList.toggle("hidden", !def.visible);
-    panelRoots[def.id].classList.remove("panel-collapsed");
-  }
-  document.querySelector(".dock-left").style.width = "";
-  document.querySelector(".dock-right").style.width = "";
-  document.querySelector(".dock-bottom").style.height = "";
-  setBottomCollapsed(true, false);
-  renderBottomTabs();
-  scheduleWorkspaceSave();
-}
-
-function observeExternalVisibility() {
-  if (!window.MutationObserver) return;
-  const observer = new MutationObserver((records) => {
-    let visibilityChanged = false;
-    for (const record of records) {
-      const root = record.target;
-      const state = panelLayout.panels[root.id];
-      if (!state) continue;
-      const visible = !root.classList.contains("hidden");
-      // Every class change fires this observer (bottom-inactive, panel-collapsed,
-      // is-floating, etc.), so only real show/hide changes may drive the dock state.
-      if (visible === state.visible) continue;
-      state.visible = visible;
-      visibilityChanged = true;
-      if (visible && state.dock === "bottom") {
-        panelLayout.docks.bottom.active = root.id;
-        setBottomCollapsed(false, false);
-      }
-    }
-    if (!visibilityChanged) return;
-    renderBottomTabs();
-    refreshStackResizers();
-    scheduleWorkspaceSave();
-  });
-  for (const root of Object.values(panelRoots)) observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+  panelLayout = layoutDefault();
+  commitLayout();
 }

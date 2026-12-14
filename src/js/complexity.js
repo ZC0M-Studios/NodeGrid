@@ -16,18 +16,13 @@ const COMPLEXITY = {
 function initComplexityPanel() {
   const run = document.getElementById("btn-complexity-run");
   if (run) run.onclick = () => runComplexityScan();
-  const close = document.getElementById("btn-close-complexity");
-  if (close)
-    close.onclick = () => {
-      const panel = document.getElementById("complexitypanel");
-      if (panel) panel.classList.add("hidden");
-    };
   refreshComplexityPanel();
 }
 
 function openComplexityPanel() {
   const panel = document.getElementById("complexitypanel");
-  if (panel) panel.classList.remove("hidden");
+  if (typeof panelShow === "function") panelShow("complexitypanel");
+  else if (panel) panel.classList.remove("hidden");
   refreshComplexityPanel();
 }
 

@@ -407,6 +407,8 @@ Fields:
 
 | Key | Kind | Default | Options |
 | --- | --- | --- | --- |
+| `chart` | string | `""` |  |
+| `preset` | select | `""` | ``, `line`, `smooth`, `step`, `area`, `area-stacked`, `scatter`, `bubble`, `monitor`, `bar`, `bar-stacked`, `bar-horizontal`, `combo`, `histogram`, `box`, `heatmap`, `candlestick`, `pie`, `donut`, `radar`, `polar`, `minimal`, `presentation`, `print`, `neon` |
 | `label` | string | `"Data"` |  |
 | `color` | color | `"#00dc82"` |  |
 | `style` | select | `"line"` | `line`, `step`, `scatter`, `bar`, `area` |
@@ -2098,6 +2100,7 @@ Array average (there is no average node): `array_sum` out 0 → `divide` in 0; `
 Array slice: `array` → in 0, `start` → in 1, `end` → in 2. Leave them unwired and set `inputDefaults: { start: 0, end: 0 }`.
 
 Plot a value over time: `plot_series` in 0 ← the value; `plot_series` out 0 → `plot_graph` in 2 (series1); `time` out 0 → `plot_graph` in 1 (x); exec → `plot_graph` in 0.
+Charts: set `fields.preset` (bar, pie, heatmap, …) and `fields.chart` (tab name) on `plot_graph` or `plot_data`. `plot_data.data` accepts numbers, [x,y], [x,y,size], {category: value}, {category: [values]} and {x,open,high,low,close}.
 
 ## Example nodes
 

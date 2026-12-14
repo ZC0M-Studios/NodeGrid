@@ -1506,6 +1506,16 @@ function roundRectPath(x, y, w, h, r, topOnly) {
   }
 }
 
+// The part of the canvas the side bars and panel leave uncovered.
+function editorArea() {
+  return typeof editorRect === "function" ? editorRect() : { left: 0, top: 0, right: w, bottom: h };
+}
+
+function editorCenter() {
+  const area = editorArea();
+  return { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
+}
+
 function drawZoomBadge() {
   if (typeof getSetting === "function" && getSetting("showZoomBadge") === false)
     return;
@@ -1515,8 +1525,9 @@ function drawZoomBadge() {
   const textW = ctx.measureText(pct).width;
   const boxW = textW + padX * 2;
   const boxH = 20;
-  const x = w - 240 - boxW - 8;
-  const y = h - boxH - 8;
+  const area = editorArea();
+  const x = area.right - boxW - 8;
+  const y = area.bottom - boxH - 8;
   ctx.fillStyle = "rgba(10, 14, 20, 0.7)";
   ctx.strokeStyle = "rgba(0, 220, 130, 0.25)";
   ctx.lineWidth = 1;
@@ -1547,11 +1558,12 @@ function drawMinimap() {
     mmH = 120,
     margin = 14,
     pad = 8;
-  // Bottom-right, left of the inspector (240px wide).
-  const mmX = w - 240 - mmW - margin;
-  const mmY = h - mmH - margin - 24;
-  if (mmX < 210) {
-    // Not enough room (narrow window) — skip.
+  // Bottom-right of the editor area.
+  const area = editorArea();
+  const mmX = area.right - mmW - margin;
+  const mmY = area.bottom - mmH - margin - 24;
+  if (mmX < area.left + margin || mmY < area.top + margin) {
+    // Not enough room (small editor) — skip.
     minimapState = null;
     return;
   }
@@ -1568,8 +1580,8 @@ function drawMinimap() {
     if (n.y + n.h > maxY) maxY = n.y + n.h;
   }
   // Include current viewport so the indicator is always representable.
-  const vTL = screenToWorld(0, 0);
-  const vBR = screenToWorld(w, h);
+  const vTL = screenToWorld(area.left, area.top);
+  const vBR = screenToWorld(area.right, area.bottom);
   minX = Math.min(minX, vTL.x);
   minY = Math.min(minY, vTL.y);
   maxX = Math.max(maxX, vBR.x);
@@ -1642,8 +1654,9 @@ function minimapWorldAt(sx, sy) {
 }
 
 function centerViewOnWorld(wx, wy) {
-  view.x = w / 2 - wx * view.zoom;
-  view.y = h / 2 - wy * view.zoom;
+  const center = editorCenter();
+  view.x = center.x - wx * view.zoom;
+  view.y = center.y - wy * view.zoom;
 }
 
 // Hovering a node that threw during the last run shows the error message.
@@ -2262,10 +2275,12 @@ canvas.addEventListener(
   { passive: false },
 );
 
+// World origin sits at the top-left of the editor area.
 function resetView() {
+  const area = editorArea();
   view.zoom = 1;
-  view.x = 0;
-  view.y = 0;
+  view.x = area.left;
+  view.y = area.top;
 }
 
 function fitToContent() {
@@ -2291,10 +2306,11 @@ function fitToContent() {
   const boxW = maxX - minX,
     boxH = maxY - minY;
 
-  const visX0 = 200;
-  const visY0 = 32 + 24;
-  const visW = Math.max(200, w - 200 - 240);
-  const visH = Math.max(200, h - visY0);
+  const area = editorArea();
+  const visX0 = area.left;
+  const visY0 = area.top + 24; // below the breadcrumb
+  const visW = Math.max(200, area.right - area.left);
+  const visH = Math.max(100, area.bottom - visY0);
 
   const limits = zoomLimits();
   const z = Math.min(visW / boxW, visH / boxH, limits.max);
@@ -3900,7 +3916,8 @@ function makeFieldRow(label, f, value, onChange, disabled) {
   } else if (f.kind === "select") {
     input = document.createElement("select");
     input.className = "field-input";
-    for (const opt of f.options || []) {
+    const options = typeof f.options === "function" ? f.options() : f.options;
+    for (const opt of options || []) {
       const isObj = opt !== null && typeof opt === "object";
       const optValue = isObj ? opt.value : opt;
       const optLabel = isObj ? opt.label : opt;
@@ -4041,9 +4058,6 @@ function initCodePanel() {
   document.getElementById("btn-generate").onclick = openCodePanel;
   document.getElementById("btn-fit").onclick = fitToContent;
   document.getElementById("btn-reset-view").onclick = resetView;
-  document.getElementById("btn-close-code").onclick = () => {
-    document.getElementById("codepanel").classList.add("hidden");
-  };
   document.getElementById("btn-copy").onclick = function () {
     const out = document.getElementById("code-output").textContent;
     navigator.clipboard.writeText(out).then(() => {
@@ -4162,13 +4176,6 @@ function openCodePanel() {
   out.textContent = generateCode(lang);
   if (typeof panelShow === "function") panelShow("codepanel");
   else panel.classList.remove("hidden");
-  // If output panel is visible, stack code panel above
-  const outputPanel = document.getElementById("outputpanel");
-  if (outputPanel && !outputPanel.classList.contains("hidden")) {
-    panel.classList.add("with-output");
-  } else {
-    panel.classList.remove("with-output");
-  }
 }
 
 // ============================================================
@@ -4220,849 +4227,14 @@ function initRuntimePanel() {
     };
   }
 
-  document.getElementById("btn-close-output").onclick = () => {
-    if (typeof panelHide === "function") panelHide("outputpanel");
-    else document.getElementById("outputpanel").classList.add("hidden");
-    document.getElementById("codepanel").classList.remove("with-output");
-  };
   document.getElementById("btn-clear-output").onclick = rtClearOutput;
 
   document.getElementById("btn-collapse").onclick = promptCollapseToFunction;
 }
 
 // ============================================================
-// SAVE / LOAD / PRESETS
-// ============================================================
-// GRAPH PANEL
-// ============================================================
-
-// Map<seriesId, { id, label, color, style, points: [{x,y}, ...] }>
-// Keyed by the upstream plot_series node id so each Plot Series owns a stable
-// bucket even when other series are added/removed.
-let graphSeries = new Map();
-let graphStartTime = 0;
-let graphAnimationFrame = null;
-let graphConfig = {
-  showAxes: true,
-  showLabels: true,
-  gridScale: 40,
-  type: "line",
-  backgroundColor: "#10131a",
-  gridColor: "rgba(0, 220, 130, 0.1)",
-  seriesColor: "#00dc82",
-  lineWidth: 1.5,
-  pointSize: 2,
-  title: "",
-  xLabel: "X",
-  yLabel: "Y",
-  y2Label: "",
-  showLegend: true,
-  legendPos: "top-right",
-  tickFormat: "auto",
-  logX: false,
-  logY: false,
-  refLines: "",
-  barOpacity: 0.45,
-  areaOpacity: 0.25,
-};
-// null entries = "auto" (compute from data). Set by zoom/pan to lock viewport.
-let graphView = { xMin: null, xMax: null, yMin: null, yMax: null, y2Min: null, y2Max: null };
-// {px, py} canvas coords of hover; null = no hover overlay.
-let graphMouse = null;
-// State from the last renderGraph(), used by the overlay/zoom/pan.
-let graphLastRender = null;
-
-function initGraphPanel() {
-  const panel = document.getElementById("graphpanel");
-  const header = document.getElementById("graphpanel-header");
-  const btnClose = document.getElementById("btn-close-graph");
-  const btnClear = document.getElementById("btn-clear-graph");
-  const canvas = document.getElementById("graph-canvas");
-  const pngButton = document.getElementById("btn-export-graph-png");
-  const csvButton = document.getElementById("btn-export-graph-csv");
-  const resetButton = document.getElementById("btn-reset-graph-view");
-
-  if (!panel || !header) return;
-
-  btnClose.onclick = () => {
-    if (typeof panelHide === "function") panelHide("graphpanel");
-    else panel.classList.add("hidden");
-  };
-  btnClear.onclick = () => {
-    graphSeries.clear();
-    graphView = { xMin: null, xMax: null, yMin: null, yMax: null, y2Min: null, y2Max: null };
-    renderGraph();
-  };
-  if (pngButton) pngButton.onclick = exportGraphPNG;
-  if (csvButton) csvButton.onclick = exportGraphCSV;
-  if (resetButton) resetButton.onclick = () => {
-    graphView = { xMin: null, xMax: null, yMin: null, yMax: null, y2Min: null, y2Max: null };
-    renderGraph();
-  };
-
-  if (window.ResizeObserver) {
-    new ResizeObserver(() => {
-      if (!panel.classList.contains("hidden")) renderGraph();
-    }).observe(panel);
-  }
-
-  initGraphInteractions(canvas);
-}
-
-// Mouse/wheel handlers on the graph canvas: tooltip on hover, wheel zoom
-// around cursor, drag pan, double-click reset.
-function initGraphInteractions(canvas) {
-  if (!canvas) return;
-
-  function getMouse(e) {
-    const rect = canvas.getBoundingClientRect();
-    // Scale client coords -> canvas pixel coords (canvas width is set in render).
-    const sx = canvas.width / rect.width;
-    const sy = canvas.height / rect.height;
-    return {
-      px: (e.clientX - rect.left) * sx,
-      py: (e.clientY - rect.top) * sy,
-    };
-  }
-
-  // Lock the view, falling back to current auto-range if axis is still "auto".
-  // After this, modifications to graphView take effect.
-  function lockViewToCurrent() {
-    if (!graphLastRender) return;
-    const r = graphLastRender;
-    if (graphView.xMin === null) graphView.xMin = r.minX;
-    if (graphView.xMax === null) graphView.xMax = r.maxX;
-    if (graphView.yMin === null) graphView.yMin = r.minY;
-    if (graphView.yMax === null) graphView.yMax = r.maxY;
-    if (graphView.y2Min === null) graphView.y2Min = r.minY2;
-    if (graphView.y2Max === null) graphView.y2Max = r.maxY2;
-  }
-
-  // --- Hover ---
-  canvas.addEventListener("mousemove", (e) => {
-    graphMouse = getMouse(e);
-    renderGraph();
-  });
-  canvas.addEventListener("mouseleave", () => {
-    graphMouse = null;
-    renderGraph();
-  });
-
-  // --- Wheel zoom around the cursor ---
-  canvas.addEventListener("wheel", (e) => {
-    if (!graphLastRender) return;
-    e.preventDefault();
-    lockViewToCurrent();
-    const r = graphLastRender;
-    const m = getMouse(e);
-    // Data coords under cursor (using current locked view, not r.minX which
-    // matches it after lockViewToCurrent).
-    const dx = graphView.xMin + ((m.px - r.pad) / (r.w - 2 * r.pad)) * (graphView.xMax - graphView.xMin);
-    const dy = graphView.yMin + ((r.h - r.pad - m.py) / (r.h - 2 * r.pad)) * (graphView.yMax - graphView.yMin);
-    const dy2 = graphView.y2Min + ((r.h - r.pad - m.py) / (r.h - 2 * r.pad)) * (graphView.y2Max - graphView.y2Min);
-
-    const factor = e.deltaY < 0 ? 1 / 1.15 : 1.15;
-    graphView.xMin = dx + (graphView.xMin - dx) * factor;
-    graphView.xMax = dx + (graphView.xMax - dx) * factor;
-    graphView.yMin = dy + (graphView.yMin - dy) * factor;
-    graphView.yMax = dy + (graphView.yMax - dy) * factor;
-    if (r.hasRightAxis) {
-      graphView.y2Min = dy2 + (graphView.y2Min - dy2) * factor;
-      graphView.y2Max = dy2 + (graphView.y2Max - dy2) * factor;
-    }
-    renderGraph();
-  }, { passive: false });
-
-  // --- Drag pan (right or middle click, or shift+left) ---
-  let panState = null;
-  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-  canvas.addEventListener("mousedown", (e) => {
-    const isPanButton = e.button === 1 || e.button === 2 || (e.button === 0 && e.shiftKey);
-    if (!isPanButton) return;
-    if (!graphLastRender) return;
-    e.preventDefault();
-    lockViewToCurrent();
-    panState = {
-      startMouse: getMouse(e),
-      startView: { ...graphView },
-    };
-  });
-  window.addEventListener("mousemove", (e) => {
-    if (!panState || !graphLastRender) return;
-    const r = graphLastRender;
-    const m = getMouse(e);
-    const dxData = ((m.px - panState.startMouse.px) / (r.w - 2 * r.pad)) * (panState.startView.xMax - panState.startView.xMin);
-    const dyData = ((m.py - panState.startMouse.py) / (r.h - 2 * r.pad)) * (panState.startView.yMax - panState.startView.yMin);
-    graphView.xMin = panState.startView.xMin - dxData;
-    graphView.xMax = panState.startView.xMax - dxData;
-    // Screen-y increases downward; pan in opposite direction in data space.
-    graphView.yMin = panState.startView.yMin + dyData;
-    graphView.yMax = panState.startView.yMax + dyData;
-    if (r.hasRightAxis) {
-      const dy2Data = ((m.py - panState.startMouse.py) / (r.h - 2 * r.pad)) * (panState.startView.y2Max - panState.startView.y2Min);
-      graphView.y2Min = panState.startView.y2Min + dy2Data;
-      graphView.y2Max = panState.startView.y2Max + dy2Data;
-    }
-    renderGraph();
-  });
-  window.addEventListener("mouseup", () => { panState = null; });
-
-  // --- Double-click resets the view ---
-  canvas.addEventListener("dblclick", (e) => {
-    e.preventDefault();
-    graphView = { xMin: null, xMax: null, yMin: null, yMax: null, y2Min: null, y2Max: null };
-    renderGraph();
-  });
-}
-
-function rtShowGraphPanel() {
-  if (typeof RUNTIME !== "undefined" && RUNTIME.silent) return;
-  const panel = document.getElementById("graphpanel");
-  if (!panel) return;
-  if (typeof getSetting === "function" && getSetting("autoOpenPlot") === false) return;
-
-  const hidden = panel.classList.contains("hidden");
-  const needsReveal =
-    typeof panelNeedsReveal === "function"
-      ? panelNeedsReveal("graphpanel")
-      : hidden || panel.classList.contains("bottom-inactive");
-  if (!needsReveal) return;
-
-  if (hidden) {
-    graphSeries.clear();
-    graphStartTime = performance.now();
-  }
-  let shown = false;
-  if (typeof panelShow === "function") shown = panelShow("graphpanel") !== false;
-  if (!shown) {
-    // Panel system unavailable — fall back to the plain floating popup.
-    panel.classList.remove("hidden");
-    if (typeof panelLayout !== "undefined" && panelLayout.panels && panelLayout.panels["graphpanel"])
-      panelLayout.panels["graphpanel"].visible = true;
-  }
-  renderGraph();
-}
-
-// seriesData = [{ seriesId, y, label, color, style }, ...]
-function rtPlotPoint(x, seriesData) {
-  if (typeof tracePlotPoint === "function") tracePlotPoint(x, seriesData);
-  if (typeof RUNTIME !== "undefined" && RUNTIME.silent) return;
-  rtShowGraphPanel();
-
-  for (const s of seriesData) {
-    if (s.y === null || s.y === undefined) continue;
-    let series = graphSeries.get(s.seriesId);
-    if (!series) {
-      series = {
-        id: s.seriesId,
-        label: s.label,
-        color: s.color || graphConfig.seriesColor || "#00dc82",
-        style: s.style || "line",
-        lineWidth: s.lineWidth || graphConfig.lineWidth,
-        dash: s.dash || "solid",
-        marker: s.marker || "circle",
-        opacity: s.opacity === undefined ? 0.8 : s.opacity,
-        axis: s.axis || "left",
-        stack: !!s.stack,
-        points: [],
-      };
-      graphSeries.set(s.seriesId, series);
-    } else {
-      // Refresh metadata in case the user edited the Plot Series node.
-      if (s.label) series.label = s.label;
-      if (s.color) series.color = s.color;
-      if (s.style) series.style = s.style;
-      if (s.lineWidth) series.lineWidth = s.lineWidth;
-      if (s.dash) series.dash = s.dash;
-      if (s.marker) series.marker = s.marker;
-      if (s.opacity !== undefined) series.opacity = s.opacity;
-      if (s.axis) series.axis = s.axis;
-      if (s.stack !== undefined) series.stack = !!s.stack;
-    }
-    series.points.push({ x: Number.isFinite(Number(s.x)) ? Number(s.x) : x, y: s.y });
-    if (series.points.length > 5000) series.points.shift();
-  }
-
-  if (!graphAnimationFrame) {
-    graphAnimationFrame = requestAnimationFrame(() => {
-      renderGraph();
-      graphAnimationFrame = null;
-    });
-  }
-}
-
-function rtApplyPlotConfig(fields) {
-  for (const key of ["title", "xLabel", "yLabel", "y2Label", "legendPos", "tickFormat", "refLines"]) {
-    if (fields[key] !== undefined) graphConfig[key] = fields[key];
-  }
-  for (const key of ["logX", "logY", "showLegend"]) {
-    if (fields[key] !== undefined) graphConfig[key] = !!fields[key];
-  }
-  renderGraph();
-}
-
-function exportGraphPNG() {
-  const canvas = document.getElementById("graph-canvas");
-  if (!canvas) return;
-  const link = document.createElement("a");
-  link.href = canvas.toDataURL("image/png");
-  link.download = "nodegroid-plot.png";
-  link.click();
-}
-
-function exportGraphCSV() {
-  const rows = [["series", "x", "y"]];
-  for (const series of graphSeries.values())
-    for (const point of series.points)
-      rows.push([series.label || "Series", point.x, point.y]);
-  const csv = rows.map((row) => row.map((value) =>
-    '"' + String(value).replace(/"/g, '""') + '"'
-  ).join(",")).join("\r\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "nodegroid-plot.csv";
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function formatPlotTick(value) {
-  if (graphConfig.tickFormat === "fixed") return value.toFixed(2);
-  if (graphConfig.tickFormat === "scientific") return value.toExponential(2);
-  if (value !== 0 && (Math.abs(value) >= 1e5 || Math.abs(value) < 1e-3))
-    return value.toExponential(2);
-  return Number(value.toPrecision(3)).toString();
-}
-
-function renderGraph() {
-  // Invalidate prior render state; reset by the renderer below if data exists.
-  graphLastRender = null;
-  const canvas = document.getElementById("graph-canvas");
-  if (!canvas || !canvas.parentElement) return;
-  const parent = canvas.parentElement;
-  canvas.width = parent.clientWidth;
-  canvas.height = parent.clientHeight;
-
-  const ctx = canvas.getContext("2d");
-  const w = canvas.width,
-    h = canvas.height;
-
-  ctx.fillStyle = graphConfig.backgroundColor;
-  ctx.fillRect(0, 0, w, h);
-
-  // Draw 2D Grid Background
-  if (graphConfig.gridScale > 0) {
-    ctx.strokeStyle = graphConfig.gridColor;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    const step = graphConfig.gridScale;
-    for (let x = 0; x < w; x += step) {
-      ctx.moveTo(x + 0.5, 0);
-      ctx.lineTo(x + 0.5, h);
-    }
-    for (let y = 0; y < h; y += step) {
-      ctx.moveTo(0, y + 0.5);
-      ctx.lineTo(w, y + 0.5);
-    }
-    ctx.stroke();
-  }
-
-  const activeSeries = [];
-  for (const s of graphSeries.values()) {
-    if (s && s.points.length > 0) activeSeries.push(s);
-  }
-  if (activeSeries.length === 0) return;
-
-  let minX = Infinity, maxX = -Infinity;
-  let minY = Infinity, maxY = -Infinity;
-  let minY2 = Infinity, maxY2 = -Infinity;
-  for (const s of activeSeries) {
-    for (const p of s.points) {
-      if (!graphConfig.logX || p.x > 0) {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-      }
-      if (graphConfig.logX && p.x <= 0) continue;
-      if (graphConfig.logY && p.y <= 0) continue;
-      if (s.axis === "right") {
-        if (p.y < minY2) minY2 = p.y;
-        if (p.y > maxY2) maxY2 = p.y;
-      } else {
-        if (p.y < minY) minY = p.y;
-        if (p.y > maxY) maxY = p.y;
-      }
-    }
-  }
-
-  const stackedDomain = new Map();
-  for (const series of activeSeries) {
-    if (graphConfig.logY || !series.stack || (series.style !== "bar" && series.style !== "area")) continue;
-    for (const point of series.points) {
-      const key = (series.axis || "left") + ":" + point.x;
-      const base = stackedDomain.get(key) || 0;
-      const top = base + point.y;
-      stackedDomain.set(key, top);
-      if (series.axis === "right") {
-        minY2 = Math.min(minY2, base, top);
-        maxY2 = Math.max(maxY2, base, top);
-      } else {
-        minY = Math.min(minY, base, top);
-        maxY = Math.max(maxY, base, top);
-      }
-    }
-  }
-
-  const hasRightAxis = activeSeries.some((s) => s.axis === "right");
-  if (minX === Infinity) { minX = graphConfig.logX ? 1 : 0; maxX = graphConfig.logX ? 10 : 1; }
-  if (minY === Infinity) { minY = graphConfig.logY ? 1 : 0; maxY = graphConfig.logY ? 10 : 1; }
-  if (minY2 === Infinity) { minY2 = graphConfig.logY ? 1 : 0; maxY2 = graphConfig.logY ? 10 : 1; }
-  const pad = 34;
-  if (minX === maxX) {
-    if (graphConfig.logX && minX > 0) { minX /= 10; maxX *= 10; }
-    else { minX -= 1; maxX += 1; }
-  }
-  if (minY === maxY) {
-    if (graphConfig.logY && minY > 0) { minY /= 10; maxY *= 10; }
-    else { minY -= 1; maxY += 1; }
-  }
-  if (minY2 === maxY2) {
-    if (graphConfig.logY && minY2 > 0) { minY2 /= 10; maxY2 *= 10; }
-    else { minY2 -= 1; maxY2 += 1; }
-  }
-
-  // Apply user zoom/pan overrides (null = stay on auto for that axis).
-  if (graphView.xMin !== null) minX = graphView.xMin;
-  if (graphView.xMax !== null) maxX = graphView.xMax;
-  if (graphView.yMin !== null) minY = graphView.yMin;
-  if (graphView.yMax !== null) maxY = graphView.yMax;
-  if (graphView.y2Min !== null) minY2 = graphView.y2Min;
-  if (graphView.y2Max !== null) maxY2 = graphView.y2Max;
-
-  function map(v, min, max, screenMin, screenMax, axis, series) {
-    let value = v, lo = min, hi = max;
-    if (axis === "x" && graphConfig.logX) {
-      if (value <= 0 || lo <= 0 || hi <= 0) return NaN;
-      value = Math.log10(value); lo = Math.log10(lo); hi = Math.log10(hi);
-    } else if (axis === "y") {
-      if (series && series.axis === "right") { lo = minY2; hi = maxY2; }
-      if (graphConfig.logY) {
-        if (value <= 0 || lo <= 0 || hi <= 0) return NaN;
-        value = Math.log10(value); lo = Math.log10(lo); hi = Math.log10(hi);
-      }
-    }
-    return screenMin + ((value - lo) / (hi - lo)) * (screenMax - screenMin);
-  }
-
-  // An explicit chart type overrides every series' own style ("auto" keeps them).
-  const overrideStyle =
-    graphConfig.type && graphConfig.type !== "auto" ? graphConfig.type : null;
-  const renderSeries = overrideStyle
-    ? activeSeries.map((s) => ({ ...s, style: overrideStyle }))
-    : activeSeries;
-
-  graphLastRender = {
-    activeSeries: renderSeries, minX, maxX, minY, maxY, minY2, maxY2,
-    hasRightAxis, logX: graphConfig.logX, logY: graphConfig.logY, pad, w, h,
-  };
-
-  // Bar series share slots so they don't overlap; index them within the bar group.
-  const barSeries = renderSeries.filter((s) => s.style === "bar");
-  const barWidth = Math.max(2, 6 / Math.max(1, barSeries.length));
-  const groupOffsetStart = -((barSeries.length - 1) * barWidth) / 2;
-  const yZero = graphConfig.logY ? h - pad : map(0, minY, maxY, h - pad, pad, "y");
-  const stackedRenderTotals = new Map();
-  function drawMarker(x, y, marker, size) {
-    ctx.beginPath();
-    if (marker === "square") ctx.rect(x - size, y - size, size * 2, size * 2);
-    else if (marker === "triangle") {
-      ctx.moveTo(x, y - size);
-      ctx.lineTo(x + size, y + size);
-      ctx.lineTo(x - size, y + size);
-      ctx.closePath();
-    } else ctx.arc(x, y, size, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Clip data drawing to the plot area so zoomed-out points don't bleed
-  // over the axes labels / legend.
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(pad, pad, w - 2 * pad, h - 2 * pad);
-  ctx.clip();
-
-  for (const series of renderSeries) {
-    const color = series.color || graphConfig.seriesColor || "#00dc82";
-    const style = series.style || "line";
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, Number(series.opacity) || 0.8));
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = Number(series.lineWidth) || graphConfig.lineWidth;
-    ctx.setLineDash(series.dash === "dash" ? [6, 4] : series.dash === "dot" ? [2, 3] : []);
-
-    if (style === "line" || style === "step") {
-      ctx.beginPath();
-      let started = false;
-      let previousY = null;
-      for (let i = 0; i < series.points.length; i++) {
-        const p = series.points[i];
-        const sx = map(p.x, minX, maxX, pad, w - pad, "x");
-        const sy = map(p.y, minY, maxY, h - pad, pad, "y", series);
-        if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
-        if (!started) { ctx.moveTo(sx, sy); started = true; }
-        else if (style === "step") { ctx.lineTo(sx, previousY); ctx.lineTo(sx, sy); }
-        else ctx.lineTo(sx, sy);
-        previousY = sy;
-      }
-      ctx.stroke();
-      if (series.marker && series.marker !== "none") {
-        for (const p of series.points) {
-          const sx = map(p.x, minX, maxX, pad, w - pad, "x");
-          const sy = map(p.y, minY, maxY, h - pad, pad, "y", series);
-          if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
-          drawMarker(sx, sy, series.marker, graphConfig.pointSize);
-        }
-      }
-    } else if (style === "scatter") {
-      for (const p of series.points) {
-        const sx = map(p.x, minX, maxX, pad, w - pad, "x");
-        const sy = map(p.y, minY, maxY, h - pad, pad, "y", series);
-        if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
-        const size = graphConfig.pointSize;
-        drawMarker(sx, sy, series.marker || "circle", size);
-      }
-    } else if (style === "bar") {
-      const barIdx = barSeries.indexOf(series);
-      const isStacked = series.stack && !graphConfig.logY;
-      const xOffset = isStacked ? 0 : groupOffsetStart + barIdx * barWidth;
-      ctx.fillStyle = hexToRgba(color, graphConfig.barOpacity);
-      ctx.strokeStyle = color;
-      for (const p of series.points) {
-        const key = (series.axis || "left") + ":" + p.x;
-        const base = isStacked ? (stackedRenderTotals.get(key) || 0) : 0;
-        const top = base + p.y;
-        if (isStacked) stackedRenderTotals.set(key, top);
-        const sx = map(p.x, minX, maxX, pad, w - pad, "x") + xOffset;
-        const sy = map(top, minY, maxY, h - pad, pad, "y", series);
-        const baseY = graphConfig.logY && base <= 0 ? h - pad
-          : map(isStacked ? base : 0, minY, maxY, h - pad, pad, "y", series);
-        if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
-        ctx.fillRect(sx - barWidth / 2, Math.min(sy, baseY), barWidth, Math.abs(baseY - sy));
-        ctx.strokeRect(sx - barWidth / 2, Math.min(sy, baseY), barWidth, Math.abs(baseY - sy));
-      }
-    } else if (style === "area") {
-      // Stacked areas use the previous series as their lower boundary.
-      const isStacked = series.stack && !graphConfig.logY;
-      ctx.fillStyle = hexToRgba(color, graphConfig.areaOpacity);
-      ctx.beginPath();
-      const upper = [];
-      const lower = [];
-      for (let i = 0; i < series.points.length; i++) {
-        const p = series.points[i];
-        const key = (series.axis || "left") + ":" + p.x;
-        const base = isStacked ? (stackedRenderTotals.get(key) || 0) : 0;
-        const top = base + p.y;
-        if (isStacked) stackedRenderTotals.set(key, top);
-        const sx = map(p.x, minX, maxX, pad, w - pad, "x");
-        const sy = map(top, minY, maxY, h - pad, pad, "y", series);
-        const baseY = graphConfig.logY && base <= 0 ? h - pad
-          : map(isStacked ? base : 0, minY, maxY, h - pad, pad, "y", series);
-        if (Number.isFinite(sx) && Number.isFinite(sy) && Number.isFinite(baseY)) {
-          upper.push([sx, sy]);
-          lower.push([sx, baseY]);
-        }
-      }
-      if (upper.length) {
-        ctx.moveTo(lower[0][0], lower[0][1]);
-        for (const point of upper) ctx.lineTo(point[0], point[1]);
-        for (let i = lower.length - 1; i >= 0; i--) ctx.lineTo(lower[i][0], lower[i][1]);
-      }
-      ctx.closePath();
-      ctx.fill();
-      // Outline
-      ctx.strokeStyle = color;
-      ctx.beginPath();
-      upper.forEach((point, index) => index ? ctx.lineTo(point[0], point[1]) : ctx.moveTo(point[0], point[1]));
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  ctx.restore();
-
-  if (graphConfig.showAxes) {
-    ctx.strokeStyle = graphConfig.gridColor;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    if (!graphConfig.logX && minX <= 0 && maxX >= 0) {
-      const zx = map(0, minX, maxX, pad, w - pad, "x");
-      ctx.moveTo(zx, 0); ctx.lineTo(zx, h);
-    }
-    if (!graphConfig.logY && minY <= 0 && maxY >= 0) {
-      ctx.moveTo(0, yZero); ctx.lineTo(w, yZero);
-    }
-    if (hasRightAxis) {
-      ctx.moveTo(w - pad, pad);
-      ctx.lineTo(w - pad, h - pad);
-    }
-    ctx.stroke();
-  }
-
-  if (graphConfig.showLabels) {
-    ctx.fillStyle = "#b8c5d0";
-    ctx.font = "10px monospace";
-    ctx.textBaseline = "middle";
-    for (let i = 0; i <= 4; i++) {
-      const xValue = graphConfig.logX
-        ? Math.pow(10, Math.log10(minX) + (Math.log10(maxX) - Math.log10(minX)) * i / 4)
-        : minX + (maxX - minX) * i / 4;
-      const x = map(xValue, minX, maxX, pad, w - pad, "x");
-      ctx.textAlign = "center";
-      ctx.fillText(formatPlotTick(xValue), x, h - pad + 12);
-      const yValue = graphConfig.logY
-        ? Math.pow(10, Math.log10(minY) + (Math.log10(maxY) - Math.log10(minY)) * i / 4)
-        : minY + (maxY - minY) * i / 4;
-      const y = map(yValue, minY, maxY, h - pad, pad, "y");
-      ctx.textAlign = "right";
-      ctx.fillText(formatPlotTick(yValue), pad - 5, y);
-      if (hasRightAxis) {
-        const rightValue = graphConfig.logY
-          ? Math.pow(10, Math.log10(minY2) + (Math.log10(maxY2) - Math.log10(minY2)) * i / 4)
-          : minY2 + (maxY2 - minY2) * i / 4;
-        const ry = map(rightValue, minY2, maxY2, h - pad, pad, "y", { axis: "right" });
-        ctx.textAlign = "left";
-        ctx.fillText(formatPlotTick(rightValue), w - pad + 5, ry);
-      }
-    }
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    if (graphConfig.xLabel) ctx.fillText(graphConfig.xLabel, w / 2, h - 4);
-    if (graphConfig.yLabel) {
-      ctx.save();
-      ctx.translate(10, h / 2);
-      ctx.rotate(-Math.PI / 2);
-      ctx.fillText(graphConfig.yLabel, 0, 0);
-      ctx.restore();
-    }
-    if (hasRightAxis && graphConfig.y2Label) {
-      ctx.save();
-      ctx.translate(w - 8, h / 2);
-      ctx.rotate(Math.PI / 2);
-      ctx.fillText(graphConfig.y2Label, 0, 0);
-      ctx.restore();
-    }
-  }
-  if (graphConfig.title) {
-    ctx.fillStyle = "#e0e6eb";
-    ctx.font = "bold 13px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    ctx.fillText(graphConfig.title, w / 2, 5);
-  }
-
-  if (graphConfig.refLines) {
-    for (const rawLine of String(graphConfig.refLines).split(/[;,]/)) {
-      const match = rawLine.trim().match(/^([xy])\s*=\s*(-?(?:\d+\.?\d*|\.\d+))(?:\s*:\s*(.*))?$/i);
-      if (!match) continue;
-      const value = Number(match[2]);
-      ctx.save();
-      ctx.strokeStyle = "rgba(255, 190, 80, 0.85)";
-      ctx.fillStyle = "rgba(255, 210, 130, 0.95)";
-      ctx.setLineDash([5, 4]);
-      ctx.beginPath();
-      if (match[1].toLowerCase() === "x") {
-        const x = map(value, minX, maxX, pad, w - pad, "x");
-        if (!Number.isFinite(x)) { ctx.restore(); continue; }
-        ctx.moveTo(x, pad); ctx.lineTo(x, h - pad);
-        if (match[3]) ctx.fillText(match[3], x + 3, pad + 12);
-      } else {
-        const y = map(value, minY, maxY, h - pad, pad, "y");
-        if (!Number.isFinite(y)) { ctx.restore(); continue; }
-        ctx.moveTo(pad, y); ctx.lineTo(w - pad, y);
-        if (match[3]) ctx.fillText(match[3], pad + 4, y - 3);
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  // Legend
-  if (activeSeries.length > 0 && graphConfig.showLegend) {
-    ctx.font = "11px monospace";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    const swatch = 10;
-    const gap = 6;
-    const rowH = 16;
-    let maxLabel = 0;
-    for (const s of activeSeries) {
-      const lbl = s.label || "Series";
-      maxLabel = Math.max(maxLabel, ctx.measureText(lbl).width);
-    }
-    const boxW = swatch + gap + maxLabel + 12;
-    const boxH = activeSeries.length * rowH + 8;
-    const position = graphConfig.legendPos || "top-right";
-    const bx = position.indexOf("left") >= 0 ? 8 : w - boxW - 8;
-    const by = position.indexOf("bottom") >= 0 ? h - boxH - 8 : 8;
-    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-    ctx.fillRect(bx, by, boxW, boxH);
-    ctx.strokeStyle = graphConfig.gridColor;
-    ctx.strokeRect(bx + 0.5, by + 0.5, boxW, boxH);
-    for (let i = 0; i < activeSeries.length; i++) {
-      const s = activeSeries[i];
-      const ry = by + 4 + i * rowH + rowH / 2;
-      ctx.fillStyle = s.color || graphConfig.seriesColor || "#00dc82";
-      ctx.fillRect(bx + 6, ry - swatch / 2, swatch, swatch);
-      ctx.fillStyle = "#e0e0e0";
-      ctx.fillText(s.label || ("Series " + (i + 1)), bx + 6 + swatch + gap, ry);
-    }
-  }
-
-  // "Zoomed — dbl-click to reset" hint, when any view override is active.
-  if (graphView.xMin !== null || graphView.xMax !== null ||
-      graphView.yMin !== null || graphView.yMax !== null ||
-      graphView.y2Min !== null || graphView.y2Max !== null) {
-    ctx.fillStyle = "rgba(255, 200, 80, 0.85)";
-    ctx.font = "10px monospace";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText("zoomed — double-click to reset", 10, h - 8);
-  }
-
-  drawGraphOverlay(ctx);
-}
-
-// Hover crosshair + per-series nearest-point markers + tooltip box.
-function drawGraphOverlay(ctx) {
-  if (!graphMouse || !graphLastRender) return;
-  const r = graphLastRender;
-  const { pad, w, h, minX, maxX, minY, maxY, activeSeries } = r;
-  const { px, py } = graphMouse;
-  if (px < pad || px > w - pad || py < pad || py > h - pad) return;
-
-  function smap(v, min, max, sMin, sMax, logarithmic) {
-    let value = v, lo = min, hi = max;
-    if (logarithmic) {
-      if (value <= 0 || lo <= 0 || hi <= 0) return NaN;
-      value = Math.log10(value); lo = Math.log10(lo); hi = Math.log10(hi);
-    }
-    return sMin + ((value - lo) / (hi - lo)) * (sMax - sMin);
-  }
-  function inv(s, sMin, sMax, min, max, logarithmic) {
-    const ratio = (s - sMin) / (sMax - sMin);
-    if (logarithmic) return Math.pow(10, Math.log10(min) + ratio * (Math.log10(max) - Math.log10(min)));
-    return min + ratio * (max - min);
-  }
-  const dataX = inv(px, pad, w - pad, minX, maxX, r.logX);
-
-  // Vertical crosshair
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(px + 0.5, pad);
-  ctx.lineTo(px + 0.5, h - pad);
-  ctx.stroke();
-
-  // For each series, find point with x closest to dataX (linear scan; data is
-  // typically time-ordered so cheap enough for 5k points).
-  const hits = [];
-  for (const s of activeSeries) {
-    let best = null;
-    let bestDist = Infinity;
-    for (const p of s.points) {
-      const d = Math.abs(p.x - dataX);
-      if (d < bestDist) { bestDist = d; best = p; }
-    }
-    if (best) hits.push({ series: s, point: best });
-  }
-  if (hits.length === 0) return;
-
-  // Draw markers
-  for (const h0 of hits) {
-    const sx = smap(h0.point.x, minX, maxX, pad, w - pad, r.logX);
-    const yMin = h0.series.axis === "right" ? r.minY2 : minY;
-    const yMax = h0.series.axis === "right" ? r.maxY2 : maxY;
-    const sy = smap(h0.point.y, yMin, yMax, h - pad, pad, r.logY);
-    if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
-    ctx.fillStyle = h0.series.color || graphConfig.seriesColor || "#00dc82";
-    ctx.beginPath();
-    ctx.arc(sx, sy, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
-
-  // Tooltip box (use the x of the first hit as the "snapped" x)
-  const snapX = hits[0].point.x;
-  const lines = [];
-  lines.push("x: " + snapX.toFixed(3));
-  for (const h0 of hits) {
-    lines.push((h0.series.label || "Series") + ": " + h0.point.y.toFixed(3));
-  }
-  ctx.font = "11px monospace";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  let tw = 0;
-  for (const ln of lines) tw = Math.max(tw, ctx.measureText(ln).width);
-  const tpad = 6;
-  const lineH = 14;
-  const boxW = tw + tpad * 2;
-  const boxH = lines.length * lineH + tpad * 2;
-  let tx = px + 12;
-  let ty = py + 12;
-  if (tx + boxW > w - 4) tx = px - 12 - boxW;
-  if (ty + boxH > h - 4) ty = py - 12 - boxH;
-  if (tx < 4) tx = 4;
-  if (ty < 4) ty = 4;
-  ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
-  ctx.fillRect(tx, ty, boxW, boxH);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
-  ctx.strokeRect(tx + 0.5, ty + 0.5, boxW, boxH);
-  for (let i = 0; i < lines.length; i++) {
-    // First line (x:) in white; series lines in the series color.
-    if (i === 0) ctx.fillStyle = "#fff";
-    else ctx.fillStyle = hits[i - 1].series.color || "#fff";
-    ctx.fillText(lines[i], tx + tpad, ty + tpad + i * lineH);
-  }
-}
-
-// ============================================================
 // APP MENU
 // ============================================================
-
-function syncGraphConfigFromSettings() {
-  if (typeof getSetting !== "function") return;
-  graphConfig.showAxes = getSetting("plotShowAxes") !== false;
-  graphConfig.showLabels = getSetting("plotShowLabels") !== false;
-  graphConfig.gridScale = Number(getSetting("plotGridScale")) || 40;
-  graphConfig.type = getSetting("plotType") || "auto";
-  // Plot colours follow the active theme until the user picks a custom value.
-  // Compare against the settings defaults so an explicit override always wins.
-  const plotOverride = function (key, token, fallback) {
-    const value = getSetting(key);
-    return value && value !== fallback ? value : themeColor(token, fallback);
-  };
-  graphConfig.backgroundColor = plotOverride("plotBackground", "plot-bg", "#10131a");
-  graphConfig.gridColor = plotOverride("plotGridColor", "plot-grid", "#1f4a38");
-  graphConfig.seriesColor = plotOverride("plotSeriesColor", "plot-series", "#00dc82");
-  graphConfig.lineWidth = Number(getSetting("plotLineWidth")) || 1.5;
-  graphConfig.pointSize = Number(getSetting("plotPointSize")) || 2;
-  graphConfig.title = getSetting("plotTitle") || "";
-  graphConfig.xLabel = getSetting("plotXLabel") || "X";
-  graphConfig.yLabel = getSetting("plotYLabel") || "Y";
-  graphConfig.y2Label = getSetting("plotY2Label") || "";
-  graphConfig.showLegend = getSetting("plotShowLegend") !== false;
-  graphConfig.legendPos = getSetting("plotLegendPosition") || "top-right";
-  graphConfig.tickFormat = getSetting("plotTickFormat") || "auto";
-  graphConfig.logX = getSetting("plotLogX") === true;
-  graphConfig.logY = getSetting("plotLogY") === true;
-  graphConfig.refLines = getSetting("plotRefLines") || "";
-  graphConfig.barOpacity = Number(getSetting("plotBarOpacity")) || 0.45;
-  graphConfig.areaOpacity = Number(getSetting("plotAreaOpacity")) || 0.25;
-  if (typeof renderGraph === "function") renderGraph();
-}
 
 function initMenuBar() {
   const tabs = Array.from(document.querySelectorAll(".menu-tab"));
@@ -5241,26 +4413,12 @@ function runMenuCommand(cmd) {
     case "toggle-hints":
       setSetting("showHints", !getSetting("showHints"));
       break;
-    case "toggle-library": {
-      if (typeof panelToggle === "function") panelToggle("library");
-      else {
-        const el = document.getElementById("library");
-        if (el) el.classList.toggle("hidden");
-      }
+    case "toggle-library":
+      togglePart("primary");
       break;
-    }
-    case "toggle-inspector": {
-      if (typeof panelToggle === "function") {
-        const ids = ["variables-panel", "functions-panel", "selected-panel"];
-        const show = ids.some((id) => !panelIsVisible(id));
-        for (const id of ids) show ? panelShow(id) : panelHide(id);
-      }
-      else {
-        const el = document.getElementById("inspector");
-        if (el) el.classList.toggle("hidden");
-      }
+    case "toggle-inspector":
+      togglePart("secondary");
       break;
-    }
     case "toggle-bottom":
       if (typeof toggleBottomPanel === "function") toggleBottomPanel();
       break;
@@ -5292,17 +4450,12 @@ function runMenuCommand(cmd) {
       panelToggle("tracetable-panel");
       break;
     case "show-output":
-      if (typeof showBottomPanel === "function") showBottomPanel("outputpanel");
-      else if (typeof panelShow === "function") panelShow("outputpanel");
-      else document.getElementById("outputpanel").classList.remove("hidden");
+      panelShow("outputpanel");
       break;
-    case "show-plot": {
-      const el = document.getElementById("graphpanel");
-      if (typeof panelShow === "function") panelShow("graphpanel");
-      else if (el) el.classList.remove("hidden");
+    case "show-plot":
+      panelToggle("graphpanel");
       renderGraph();
       break;
-    }
     case "comment":
     case "group":
       commentSelection();
@@ -5412,14 +4565,15 @@ function runMenuCommand(cmd) {
 
 function zoomBy(factor) {
   const limits = zoomLimits();
-  const center = screenToWorld(w / 2, h / 2);
+  const middle = editorCenter();
+  const center = screenToWorld(middle.x, middle.y);
   view.zoom = Math.max(
     limits.min,
     Math.min(limits.max, view.zoom * factor),
   );
   // Keep the viewport centre stable while zooming.
-  view.x = w / 2 - center.x * view.zoom;
-  view.y = h / 2 - center.y * view.zoom;
+  view.x = middle.x - center.x * view.zoom;
+  view.y = middle.y - center.y * view.zoom;
 }
 
 function newGraphDocument() {
@@ -5534,12 +4688,6 @@ function initAppMenu() {
 
   window.addEventListener("beforeunload", () => {
     maybeAutosaveSession();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.ctrlKey && event.key.toLowerCase() === "j") {
-      event.preventDefault();
-      toggleBottomPanel();
-    }
   });
 }
 
@@ -5806,6 +4954,7 @@ function runTerminalCommand(line) {
   // Apply persisted settings after the menu/plot panels exist.
   applyAllSettings();
   restoreWorkspaceIfAvailable();
+  resetView(); // the editor area is known once the layout is in place
 
   // Optionally resume the last session saved in this browser.
   if (getSetting("autosaveSession")) {

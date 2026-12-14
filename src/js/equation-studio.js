@@ -79,16 +79,20 @@ function equationCurrentText() {
   return text;
 }
 
-function equationUpdateFormatButtons() {
-  const panel = eqEl("equationpanel");
-  if (!panel || typeof panel.querySelectorAll !== "function") return;
-  let buttons = null;
+// The workbench moves these buttons into the panel title bar, outside the view.
+function equationFormatButtons() {
+  const scope = typeof document.querySelectorAll === "function" ? document : eqEl("equationpanel");
+  if (!scope || typeof scope.querySelectorAll !== "function") return [];
   try {
-    buttons = panel.querySelectorAll("[data-eqfmt]");
+    return scope.querySelectorAll("[data-eqfmt]") || [];
   } catch (e) {
-    buttons = null;
+    return [];
   }
-  if (!buttons || !buttons.length) return;
+}
+
+function equationUpdateFormatButtons() {
+  const buttons = equationFormatButtons();
+  if (!buttons.length) return;
   for (let i = 0; i < buttons.length; i++) {
     const btn = buttons[i];
     if (!btn) continue;
@@ -254,20 +258,14 @@ function initEquationPanel() {
   const panel = eqEl("equationpanel");
   if (!panel) return;
 
-  try {
-    if (typeof panel.querySelectorAll === "function") {
-      const buttons = panel.querySelectorAll("[data-eqfmt]");
-      for (let i = 0; i < (buttons ? buttons.length : 0); i++) {
-        const btn = buttons[i];
-        const fmt = btn && btn.dataset ? btn.dataset.eqfmt : null;
-        if (!fmt) continue;
-        btn.onclick = function () {
-          equationSetFormat(fmt);
-        };
-      }
-    }
-  } catch (e) {
-    /* format buttons are optional */
+  const buttons = equationFormatButtons();
+  for (let i = 0; i < buttons.length; i++) {
+    const btn = buttons[i];
+    const fmt = btn && btn.dataset ? btn.dataset.eqfmt : null;
+    if (!fmt) continue;
+    btn.onclick = function () {
+      equationSetFormat(fmt);
+    };
   }
 
   const wire = function (id, fn) {
@@ -277,10 +275,6 @@ function initEquationPanel() {
   wire("btn-eq-copy", copyEquation);
   wire("btn-eq-export", function () {
     exportEquationFile();
-  });
-  wire("btn-close-equation", function () {
-    const p = eqEl("equationpanel");
-    if (p && p.classList) p.classList.add("hidden");
   });
   wire("btn-formula-insert", insertFormulaFromPanel);
 
@@ -305,6 +299,10 @@ function initEquationPanel() {
 
 function toggleEquationPanel() {
   try {
+    if (typeof panelToggle === "function") {
+      panelToggle("equationpanel");
+      return;
+    }
     const panel = eqEl("equationpanel");
     if (!panel || !panel.classList) return;
     const wasHidden = panel.classList.contains("hidden");

@@ -134,8 +134,9 @@ function nodeRefFieldList(def) {
     .filter((f) => !f.hidden)
     .map((f) => {
       const entry = { key: f.key, kind: f.kind, default: f.default };
-      if (f.options)
-        entry.options = f.options.map((o) =>
+      const options = typeof f.options === "function" ? f.options() : f.options;
+      if (options)
+        entry.options = options.map((o) =>
           typeof o === "string" ? o : o.value,
         );
       if (f.min !== undefined) entry.min = f.min;
@@ -540,6 +541,7 @@ function buildNodeReferenceMarkdown() {
   lines.push("");
   lines.push(
     "Plot a value over time: `plot_series` in 0 ← the value; `plot_series` out 0 → `plot_graph` in 2 (series1); `time` out 0 → `plot_graph` in 1 (x); exec → `plot_graph` in 0.",
+    "Charts: set `fields.preset` (bar, pie, heatmap, …) and `fields.chart` (tab name) on `plot_graph` or `plot_data`. `plot_data.data` accepts numbers, [x,y], [x,y,size], {category: value}, {category: [values]} and {x,open,high,low,close}.",
   );
   lines.push("");
   lines.push("## Example nodes");

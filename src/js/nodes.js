@@ -655,6 +655,8 @@ const NODE_DEFS = {
       { name: "series", type: PIN_SERIES },
     ],
     fields: [
+      { key: "chart", label: "Chart tab", kind: "string", default: "" },
+      { key: "preset", label: "Chart preset", kind: "select", options: plotPresetOptions, default: "" },
       { key: "label", label: "Label", kind: "string", default: "Data" },
       { key: "color", label: "Color", kind: "color", default: "#00dc82" },
       {
@@ -1689,6 +1691,11 @@ const PLOT_PALETTE = [
 ];
 function defaultPlotColor(i) { return PLOT_PALETTE[i % PLOT_PALETTE.length]; }
 
+// Resolved when the inspector opens; chart-spec.js loads after this file.
+function plotPresetOptions() {
+  return typeof chartPresetFieldOptions === "function" ? chartPresetFieldOptions() : [""];
+}
+
 function getPlotSeriesCount(node) {
   const n = Number(node.fields && node.fields.seriesCount);
   if (!Number.isFinite(n)) return 3;
@@ -1711,6 +1718,8 @@ function buildPlotGraphDef(node) {
     in: inPins,
     out: [{ name: "", type: PIN_EXEC }],
     fields: [
+      { key: "chart", label: "Chart tab", kind: "string", default: "" },
+      { key: "preset", label: "Chart preset", kind: "select", options: plotPresetOptions, default: "" },
       { key: "title", label: "Title", kind: "string", default: "" },
       { key: "xLabel", label: "X axis", kind: "string", default: "X" },
       { key: "yLabel", label: "Y axis", kind: "string", default: "Y" },

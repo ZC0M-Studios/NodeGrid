@@ -17,6 +17,7 @@ const RUNTIME = {
   pulseUntil: new Map(), // nodeId -> timestamp (ms) when glow ends
   wirePulseUntil: new Map(), // "fromId#fromPin" -> timestamp (the exec wire just travelled)
   callStackDepth: 0, // for nested function calls
+  runId: 0, // counts visible runs; charts use it to apply per-run behaviour
   maxCallDepth: 64,
   maxIterations: 100000,
   iterations: 0,
@@ -99,11 +100,6 @@ function rtLog(text, kind) {
     if (typeof panelShow === "function") panelShow("outputpanel");
     else panel.classList.remove("hidden");
   }
-  // Stack code panel above output if both shown
-  const codepanel = document.getElementById("codepanel");
-  if (codepanel && !codepanel.classList.contains("hidden")) {
-    codepanel.classList.add("with-output");
-  }
   const line = document.createElement("div");
   line.className = "log-line" + (kind ? " " + kind : "");
   line.textContent = text;
@@ -138,6 +134,7 @@ async function rtExecute(opts) {
   RUNTIME.callStackDepth = 0;
   RUNTIME.activeNodeId = null;
   RUNTIME.silent = silent;
+  if (!silent) RUNTIME.runId++;
   RUNTIME.animate = animate;
   RUNTIME.paused = false;
   RUNTIME.pauseMode = null;
@@ -391,35 +388,18 @@ async function execNode(graph, node, env) {
       return null;
     }
     case "plot_data": {
-      const data = evalInput(graph, node, "data", env);
-      const points = Array.isArray(data) ? data.map((item, index) => {
-        if (typeof item === "number") return { x: index, y: item };
-        if (Array.isArray(item)) return { x: Number(item[0]), y: Number(item[1]) };
-        if (item && typeof item === "object") return { x: Number(item.x), y: Number(item.y) };
-        return null;
-      }) : data && typeof data === "object"
-        ? Object.entries(data).map(([x, y]) => ({ x: Number(x), y: Number(y) }))
-        : [];
-      for (const point of points) {
-        if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
-        rtPlotPoint(point.x, [{
-          seriesId: node.id,
-          x: point.x,
-          y: point.y,
-          label: node.fields.label || "Data",
-          color: node.fields.color || "#00dc82",
-          style: node.fields.style || "line",
-          lineWidth: Number(node.fields.lineWidth) || 1.5,
-          dash: node.fields.dash || "solid",
-          opacity: Number.isFinite(Number(node.fields.opacity)) ? Number(node.fields.opacity) : 0.8,
-          axis: node.fields.axis || "left",
-        }]);
-      }
+      const points = chartNormalizeData(evalInput(graph, node, "data", env));
+      const target = chartNodeTarget(node);
+      const series = Object.assign(chartNodeSeriesStyle(node), {
+        seriesId: node.id,
+        label: node.fields.label || "Data",
+      });
+      for (const point of points)
+        rtPlotPoint(point.x, [Object.assign({}, series, point)], target);
       return null;
     }
     case "plot_graph": {
       const x = Number(evalInput(graph, node, "x", env)) || 0;
-      if (typeof rtApplyPlotConfig === "function") rtApplyPlotConfig(node.fields || {});
       const count = getPlotSeriesCount(node);
       const def = node.def();
       const seriesData = [];
@@ -437,22 +417,15 @@ async function execNode(graph, node, env) {
         const xConn = findConnInGraph(graph, seriesNode.id, "in", 1);
         const seriesX = xConn ? Number(evalInput(graph, seriesNode, "x", env)) : x;
         if (!Number.isFinite(seriesX)) continue;
-        seriesData.push({
+        const label = seriesNode.fields.label;
+        seriesData.push(Object.assign(chartNodeSeriesStyle(seriesNode), {
           seriesId: seriesNode.id,
           x: seriesX,
           y,
-          label: seriesNode.fields.label || ("Series " + i),
-          color: seriesNode.fields.color || defaultPlotColor(i - 1),
-          style: seriesNode.fields.style || "line",
-          lineWidth: Number(seriesNode.fields.lineWidth) || 1.5,
-          dash: seriesNode.fields.dash || "solid",
-          marker: seriesNode.fields.marker || "circle",
-          opacity: Number.isFinite(Number(seriesNode.fields.opacity)) ? Number(seriesNode.fields.opacity) : 0.8,
-          axis: seriesNode.fields.axis || "left",
-          stack: !!seriesNode.fields.stack,
-        });
+          label: label && label !== "Series" ? label : "Series " + i,
+        }));
       }
-      rtPlotPoint(x, seriesData);
+      rtPlotPoint(x, seriesData, chartNodeTarget(node));
       return null;
     }
     case "branch": {

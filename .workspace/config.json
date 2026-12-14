@@ -183,6 +183,12 @@
       "src/js/persist.js",
       "src/js/node-reference.js",
       "src/js/presets.js",
+      "src/js/chart-spec.js",
+      "src/js/chart-data.js",
+      "src/js/chart-render.js",
+      "src/js/chart-types.js",
+      "src/js/chart-panel.js",
+      "src/js/layout-model.js",
       "src/js/panels.js",
       "src/js/main.js"
     ],

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "nextId": 28,
+  "nextId": 34,
   "anchors": [
     {
       "id": 1,
@@ -165,11 +165,11 @@
       "file": "src/js/panels.js",
       "startLine": 1,
       "endLine": 1,
-      "title": "Panel & workspace system",
-      "note": "Dock/float geometry, visibility, workspace JSON and autosave.",
-      "hash": "ee15c3a03058cc111f9d81d8a46e6d7d76d3c8be88e681e4c6a99bff1dddfbb0",
+      "title": "Workbench & workspace",
+      "note": "VS Code-style rendering of the layout model: sashes, drag and drop, menus, workspace JSON and autosave.",
+      "hash": "49a6a3dc0f11949cc4f754ecb4ad1d71901f67e35a1c08b8304be5fc01ba0b92",
       "createdAt": "2026-12-03T21:15:42.078Z",
-      "updatedAt": "2026-12-03T21:15:42.078Z"
+      "updatedAt": "2026-12-14T07:42:18.075Z"
     },
     {
       "id": 14,
@@ -352,6 +352,84 @@
       "hash": "5187c9b4ece7b68f1a461d70a71ffa23041c90909dbe74abc1b26e024e669bba",
       "createdAt": "2026-12-13T05:38:39.052Z",
       "updatedAt": "2026-12-13T05:40:03.252Z"
+    },
+    {
+      "id": 28,
+      "uuid": "62a3fda7-cbf2-4003-ac7a-974fbca56c37",
+      "kind": "arch",
+      "file": "src/js/chart-data.js",
+      "startLine": 1,
+      "endLine": 1,
+      "title": "Chart data",
+      "note": "Pure point normalisation and chart transforms.",
+      "hash": "2eb6b38600dce7da8a3a304d5a2b4a069154230b032b8133a59b4e154edbf85a",
+      "createdAt": "2026-12-14T06:22:16.928Z",
+      "updatedAt": "2026-12-14T06:22:16.928Z"
+    },
+    {
+      "id": 29,
+      "uuid": "e75dc1cf-d31e-404c-bd03-76a44c0d32fc",
+      "kind": "arch",
+      "file": "src/js/chart-panel.js",
+      "startLine": 1,
+      "endLine": 1,
+      "title": "Chart panel",
+      "note": "Chart tabs, plot data, interactions, drawer and exports.",
+      "hash": "822b7936e435f3b9e6659fc055df46de48b58215c831dbfb970b746cfb2f91d7",
+      "createdAt": "2026-12-14T06:22:16.928Z",
+      "updatedAt": "2026-12-14T06:22:16.928Z"
+    },
+    {
+      "id": 30,
+      "uuid": "38861f29-1042-4168-9b20-93855702b5c1",
+      "kind": "arch",
+      "file": "src/js/chart-render.js",
+      "startLine": 1,
+      "endLine": 1,
+      "title": "Chart renderer",
+      "note": "Theme-aware drawing core and X/Y chart types.",
+      "hash": "7146ded6780b409871d624f3a89aa441abb02514ccc60f8d056138acfce5070e",
+      "createdAt": "2026-12-14T06:22:16.928Z",
+      "updatedAt": "2026-12-14T06:22:16.928Z"
+    },
+    {
+      "id": 31,
+      "uuid": "63f4068f-c37d-43e7-8e4f-8fb49b7ab1a1",
+      "kind": "arch",
+      "file": "src/js/chart-spec.js",
+      "startLine": 1,
+      "endLine": 1,
+      "title": "Chart spec",
+      "note": "Chart option schema, precedence, presets and preset files.",
+      "hash": "7a8b77c0b590dfb566546f72975c11003fb2b9a6c295c41e6ab21bd1f84ab474",
+      "createdAt": "2026-12-14T06:22:16.928Z",
+      "updatedAt": "2026-12-14T06:22:16.928Z"
+    },
+    {
+      "id": 32,
+      "uuid": "feb19e2d-ed67-4e29-8041-266b6835d997",
+      "kind": "arch",
+      "file": "src/js/chart-types.js",
+      "startLine": 1,
+      "endLine": 1,
+      "title": "Chart types",
+      "note": "Statistical, financial and circular chart renderers.",
+      "hash": "ef9863465b865d5a4dfcec440bb2d9e8ccb6a33d76df000e73f2b91c218abc63",
+      "createdAt": "2026-12-14T06:22:16.928Z",
+      "updatedAt": "2026-12-14T06:22:16.928Z"
+    },
+    {
+      "id": 33,
+      "uuid": "6c3ccc25-38fa-4389-a862-a902ffca7b8c",
+      "kind": "arch",
+      "file": "src/js/layout-model.js",
+      "startLine": 1,
+      "endLine": 1,
+      "title": "Layout model",
+      "note": "Parts, view containers and views as VS Code arranges them; pure state and moves.",
+      "hash": "ef158c2dfee5118d55cf6ea6a0a367d00ff3ffbd9735baeb019c6acc4066cc52",
+      "createdAt": "2026-12-14T07:42:18.075Z",
+      "updatedAt": "2026-12-14T07:42:18.075Z"
     }
   ],
   "tombstones": []

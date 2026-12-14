@@ -51,7 +51,13 @@ src/
     persist.js        # Export/import whole editor state as JSON (versioned)
     node-reference.js # Node-library schema export (JSON/Markdown) for AI authoring
     presets.js        # Built-in and browser-stored custom graph presets
-    panels.js         # Dockable panel layout, visibility and workspace persistence
+    chart-spec.js     # Chart option schema, precedence, presets and preset files
+    chart-data.js     # Pure point normalisation and chart transforms
+    chart-render.js   # Drawing core and X/Y chart types
+    chart-types.js    # Histogram, box, heatmap, candlestick, pie, radar, polar
+    chart-panel.js    # Plot panel: chart tabs, data, drawer, interactions, export
+    layout-model.js   # Workbench parts, view containers and views (pure state and moves)
+    panels.js         # VS Code-style workbench rendering, drag and drop, workspace persistence
     main.js           # Canvas render loop, input, selection, panels, minimap, clipboard
   css/
     style-base.scss / style-base.css / .map
@@ -64,6 +70,7 @@ Script load order (in `index.html`) matters — later files depend on globals
 from earlier ones: `util → themes → settings → variables → nodes → functions →
 codegen-targets → codegen → mathnotation → formula-parser → equation-studio →
 trace → complexity → runtime → tests → persist → node-reference → presets →
+chart-spec → chart-data → chart-render → chart-types → chart-panel → layout-model →
 panels → main`.
 
 ## Key Architecture
@@ -109,10 +116,16 @@ panels → main`.
   are the write hooks used by the Appearance UI. Canvas colours follow the theme
   when the `canvasBackground`/`gridColor` settings are unset; explicit values
   override.
-- **Panels/workspace:** `panels.js` owns the panel registry, dock/float geometry,
-  panel visibility and workspace JSON/autosave. It wraps the existing panel DOM
-  while preserving content IDs used by feature modules. Graph data and custom
-  presets remain separate from workspace files.
+- **Panels/workspace:** laid out like VS Code. `layout-model.js` (no DOM) holds
+  three parts (`primary` and `secondary` side bars, `panel`), the view containers
+  in each and their views; register new views in `VIEW_DEFS` and add a
+  `<section class="wb-view">` with a header, `.wb-view-actions` and
+  `.wb-view-body` inside `#wb-park`. `panels.js` renders it and moves those
+  elements between parts, so look view controls up by id or on `document`, not
+  inside the view root. A `hidden` class on a view root means closed. Features
+  open views with `panelShow(id)`; canvas code gets the uncovered area from
+  `editorRect()`. Workspace JSON/autosave stores this layout; graph data and
+  custom presets remain separate from workspace files.
 - **Render loop:** `render()` on `requestAnimationFrame` — background grid →
   comment boxes (behind) → connections → nodes → overlays (zoom badge, minimap).
 - **Play (interpreter):** `runtime.js` walks the exec chain from the `entry`
@@ -128,6 +141,13 @@ panels → main`.
   `loops`, `plotPoints` and `seed`. The timeline scrubs it **without**
   re-executing; values come from the recorded steps. Breakpoints and
   step-over/into live here.
+- **Charts:** every chart option is a flat key in `CHART_SCHEMA`
+  (`chart-spec.js`); the drawer, sanitiser and defaults derive from it, so add
+  options there. Precedence, lowest first: defaults → Settings ▸ Plotting →
+  preset → plot-node fields changed from their defaults → drawer edits
+  (`resolveChartSpec`). `chart-panel.js` holds one chart per tab name; chart
+  types register in `CHART_RENDERERS`. Preset files are untrusted input and go
+  through `sanitizeChartSpec`. Graph JSON stores `charts`/`chartPresets`.
 - **Generate Code:** `codegen.js` mirrors the interpreter — `emitNode()` for
   exec statements, `exprForOutput()` for data expressions — emitting JS. Other
   languages live in `codegen-targets.js` (`CODEGEN_TARGETS[lang].generate()`),
@@ -229,8 +249,9 @@ configurable title color (Settings → Appearance).
 - **Unique category colors** for all 14 node categories (configurable)
 - Save/Load JSON, browser session snapshots, load presets, generate JS, live
   plotting panel
-- Dockable left/right/bottom panels, workspace import/export/autosave, custom
-  graph presets, and a safe command terminal (`Ctrl+J`)
+- VS Code-style side bars and tabbed panel with drag and drop, workspace
+  import/export/autosave, custom graph presets, and a safe command terminal
+  (`` Ctrl+` ``)
 - Advanced plots with series styling, dual axes, log scales, annotations,
   stacking, and PNG/CSV export
 - **AI node reference export** (`Help ▸ Export Node Reference`, JSON or

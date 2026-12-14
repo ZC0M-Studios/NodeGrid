@@ -244,8 +244,7 @@ async function runAllTests(filterFnId) {
   }
   TEST_BENCH.results = results;
 
-  const panel = document.getElementById("testpanel");
-  if (panel) panel.classList.remove("hidden");
+  showTestPanel();
   renderTestResults(results);
 
   const passed = results.filter((r) => r.status === "pass").length;
@@ -271,10 +270,17 @@ function testSummaryFor(fn) {
   return passed + "/" + relevant.length;
 }
 
+function showTestPanel() {
+  if (typeof panelShow === "function") panelShow("testpanel");
+  else {
+    const panel = document.getElementById("testpanel");
+    if (panel) panel.classList.remove("hidden");
+  }
+}
+
 function openTestBenchFor(fnId) {
   TEST_BENCH.selectedFnId = fnId;
-  const panel = document.getElementById("testpanel");
-  if (panel) panel.classList.remove("hidden");
+  showTestPanel();
   const fn = getFunctionById(fnId);
   const results = TEST_BENCH.results.filter((r) => r.fnId === fnId);
   if (results.length) renderTestResults(results);
@@ -401,8 +407,7 @@ async function fuzzFunction(fn, count) {
     }
   }
   const el = document.getElementById("test-results");
-  const panel = document.getElementById("testpanel");
-  if (panel) panel.classList.remove("hidden");
+  showTestPanel();
   if (el) {
     el.innerHTML = "";
     const head = document.createElement("div");
@@ -480,8 +485,7 @@ function appendTestsSection(panel, node) {
       TEST_BENCH.results = TEST_BENCH.results
         .filter((x) => !(x.fnId === fn.id && x.testId === t.id))
         .concat([r]);
-      const panelEl = document.getElementById("testpanel");
-      if (panelEl) panelEl.classList.remove("hidden");
+      showTestPanel();
       renderTestResults(TEST_BENCH.results);
       if (typeof refreshFunctionPanel === "function") refreshFunctionPanel();
     };
@@ -588,11 +592,5 @@ function testValueField(label, type, value, onChange, isExpected) {
 function initTestPanel() {
   const run = document.getElementById("btn-tests-run-all");
   if (run) run.onclick = () => runAllTests();
-  const close = document.getElementById("btn-close-tests");
-  if (close)
-    close.onclick = () => {
-      const panel = document.getElementById("testpanel");
-      if (panel) panel.classList.add("hidden");
-    };
 }
 

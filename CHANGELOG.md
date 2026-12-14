@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- VS Code-style workbench: activity bar, primary and secondary side bars and a tabbed panel. Tabs, icons and view headers drag between them; drag the borders to resize; right-click to move or hide; the panel sits at the bottom, left or right and can be maximized. `Ctrl+B`, `Ctrl+Alt+B`, `Ctrl+J` and `` Ctrl+` `` toggle the parts and the terminal. (src/js/layout-model.js, src/js/panels.js, index.html, src/css/)
+- Chart system for the Plot panel: 17 chart types (line, step, spline, area, scatter, bubble, bar, horizontal bar, combo, histogram, box, heatmap, candlestick, pie, donut, radar, polar), a preset dropdown with 24 built-ins, a ⚙ drawer for titles, frame, axes, grid, legend, series, behaviour and reference lines, and one tab per named chart. (src/js/chart-*.js, index.html)
+- Custom chart presets: save, rename, delete, and export/import as `*.nodegroid-chart.json` files; graph saves embed the presets their charts use. (src/js/chart-spec.js, src/js/persist.js)
+- **Chart tab** and **Chart preset** fields on Plot Graph and Plot Data; Plot Data also accepts categories, bubble and OHLC data. (src/js/nodes.js, src/js/runtime.js)
 - Built-in presets: Binary Search (beginner), recursive Quicksort (advanced) and Dijkstra Shortest Path (expert), with verifier checks on their results. (src/js/presets.js, tools/verify.mjs)
 - Built-in themes (Phase 7): High Contrast (black/white surfaces, brighter green accent) and Midnight (deep navy surfaces, teal accent) inherit `dark` through THEME_BUILTIN_EXTENDS and are listed automatically by getThemeOptions() via THEME_BUILTIN_NAMES; overrides, export naming and imported themes that extend a variant keep working. (src/js/themes.js, tools/verify.mjs, README.md)
 - Theme inheritance (Phase 6): user themes and built-ins can declare an `extends` parent, resolved parent-first with cycle protection before `themeOverrides`; import validates the parent (dangling references are dropped) and export round-trips the field. Settings → Appearance shows the parent next to the token count. (src/js/themes.js, src/js/settings.js, tools/verify.mjs, README.md)
@@ -22,6 +26,14 @@
 - Added verified coverage to `tools/verify.mjs` for type colors/shapes/gradients, conversion compatibility and runtime/codegen parity, container propagation, `Is Valid`, and local variable lifecycle.
 
 ### Changed
+- Terminal and Plot are open tabs in the bottom panel by default.
+- Floating panels and the per-panel × buttons are gone. Hide a view from its right-click menu, or a whole part with its × or title-bar button.
+- Panel layouts saved by earlier versions are ignored, so the default layout loads once. Other workspace settings are kept.
+- Plot code moved from `main.js` into `src/js/chart-*.js`.
+- Series left at the default colour now take distinct palette colours.
+- Plot node fields override Settings and presets only when changed from their defaults.
+- Bar widths are sized automatically, and bar and area charts start at zero.
+- Workspaces no longer restore chart styling (it lives in Settings and the graph file).
 - Theme resolution now flows extended theme → own colours → themeOverrides for resolveTheme(), getEffectiveTheme() and applyTheme(); getThemeBaseId() follows the chain so the light stylesheet and 🌓 toggle work for themes extending light. Existing themes without extends keep the last-built-in fallback.
 - `applyTheme()`, `resolveTheme()` and `getEffectiveTheme()` now apply `themeOverrides` last, so CSS variables, `getThemeColor()` and theme export stay consistent; overrides are persisted sanitised and unknown or invalid tokens are ignored.
 - The Theme selector moved to Settings → Appearance and now lists imported themes alongside Dark/Light; applyTheme() resolves user ids, the light stylesheet follows the resolved base theme, clear-storage clears imported themes, and the 🌓 button toggles the active base theme.
@@ -40,6 +52,8 @@
 - Added a safe command terminal, custom preset import/export, and advanced chart controls and `Plot Data` support across `src/js/main.js`, `src/js/presets.js`, `src/js/nodes.js`, and `src/js/runtime.js`.
 
 ### Fixed
+- **Show / Hide Plot** works again: a Plot panel that had been floated could stay invisible.
+- Trace replay keeps each series' own x values and style.
 - Plot nodes now reliably bring the Plot panel on screen while playing: `rtShowGraphPanel` in `src/js/main.js` reveals the panel when its bottom tab is buried behind another tab or the dock is collapsed (and falls back to the floating popup if the panel system is unavailable). Terminal logging no longer steals the bottom tab from a visible panel for system messages, so `✔ Done.` can no longer hide the plot that just ran (`rtLog` in `src/js/runtime.js`, `panelNeedsOpen`/`panelNeedsReveal` in `src/js/panels.js`).
 - Floating panels now use responsive drag and resize controls with persisted geometry in `src/js/panels.js`.
 - Toggling the bottom dock (View > Toggle Bottom Panel, `Ctrl+J`, or the expand/collapse arrow) now always renders a panel instead of leaving an empty bar: the external-visibility `MutationObserver` no longer treats `bottom-inactive`/`panel-collapsed` class churn as a show/hide event and re-activates the previous tab, and the toggle re-docks and shows the active (or fallback) panel when none is visible (`showBottomPanel`, `toggleBottomPanel` in `src/js/panels.js`).

@@ -2,7 +2,7 @@
   "format": "nodegroid-node-reference",
   "version": 1,
   "saveFileVersion": 2,
-  "generatedAt": "2026-12-13T03:37:03.962Z",
+  "generatedAt": "2026-12-14T06:17:43.468Z",
   "instructions": [
     "Return exactly one JSON object that the Nodegroid web app can import via File ▸ Open Graph….",
     "Use only the node `type` strings listed in nodeTypes.",
@@ -748,6 +748,43 @@
         }
       ],
       "fields": [
+        {
+          "key": "chart",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "key": "preset",
+          "kind": "select",
+          "default": "",
+          "options": [
+            "",
+            "line",
+            "smooth",
+            "step",
+            "area",
+            "area-stacked",
+            "scatter",
+            "bubble",
+            "monitor",
+            "bar",
+            "bar-stacked",
+            "bar-horizontal",
+            "combo",
+            "histogram",
+            "box",
+            "heatmap",
+            "candlestick",
+            "pie",
+            "donut",
+            "radar",
+            "polar",
+            "minimal",
+            "presentation",
+            "print",
+            "neon"
+          ]
+        },
         {
           "key": "label",
           "kind": "string",

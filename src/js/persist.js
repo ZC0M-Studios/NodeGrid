@@ -25,7 +25,7 @@ function serializePersistedValue(value) {
 }
 
 function exportGraph() {
-  return {
+  const data = {
     version: SAVE_FILE_VERSION,
     activeGraphId: currentGraph.id,
     nextNodeId: nextNodeId,
@@ -59,6 +59,9 @@ function exportGraph() {
     })),
     mainGraph: serializeGraph(mainGraph),
   };
+  // Optional keys, present only once a chart has been customised.
+  if (typeof chartExportState === "function") Object.assign(data, chartExportState());
+  return data;
 }
 
 function serializeGraph(g) {
@@ -259,6 +262,9 @@ function importGraph(data) {
   setNextNodeId(Math.max(data.nextNodeId | 0, maxNodeId + 1));
   setNextVariableId(Math.max(data.nextVariableId | 0, maxVarId + 1));
   setNextFunctionId(Math.max(data.nextFunctionId | 0, maxFuncId + 1));
+
+  if (typeof chartImportState === "function")
+    chartImportState(data, typeof isUndoRedoAction !== "undefined" && isUndoRedoAction);
 
   // ---- Refresh UI ----
   if (data.activeGraphId && data.activeGraphId !== "main") {

@@ -625,6 +625,8 @@ const SETTINGS_DEFS = [
           "<li><b>Alt+←/→/↑/↓</b> — align &nbsp; <b>Alt+H / Alt+V</b> — center</li>" +
           "<li><b>Alt+Shift+H / V</b> — distribute</li>" +
           "<li><b>Ctrl+Shift+L</b> — auto arrange</li>" +
+          "<li><b>Ctrl+B</b> — primary side bar &nbsp; <b>Ctrl+Alt+B</b> — secondary side bar</li>" +
+          "<li><b>Ctrl+J</b> — panel &nbsp; <b>Ctrl+`</b> — terminal</li>" +
           "</ul>",
       },
     ],

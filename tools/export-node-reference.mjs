@@ -9,6 +9,7 @@ import vm from "node:vm";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SCRIPTS = [
   "util.js",
+  "chart-spec.js",
   "variables.js",
   "nodes.js",
   "functions.js",

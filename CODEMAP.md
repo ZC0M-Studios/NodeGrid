@@ -4,7 +4,7 @@
 
 Every comment anchor in this repository is indexed here with its stable short ID, UUID, source location, title and note. Use the ID or UUID with `npm run ws -- anchor get <id|uuid>`.
 
-**27 anchors** in 26 files · 23 Architecture · 1 Risk · 2 Test · 1 Reference
+**33 anchors** in 32 files · 29 Architecture · 1 Risk · 2 Test · 1 Reference
 
 **Open items:** 1 (risk)
 
@@ -24,7 +24,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | 10 | Architecture | `085a0f2c-88c5-4ef8-9a20-608eb9e0ef89` | [`src/js/mathnotation.js:1`](src/js/mathnotation.js#L1) | Notation serialization |
 | 11 | Architecture | `28e5b01f-0382-45da-a685-cc16d92a8eb9` | [`src/js/node-reference.js:1`](src/js/node-reference.js#L1) | AI node reference |
 | 12 | Architecture | `a2205c0d-bc67-401a-b001-799f9695b581` | [`src/js/nodes.js:1`](src/js/nodes.js#L1) | Node library & type registry |
-| 13 | Architecture | `9fea2936-f72b-4e0e-aa50-e244b27d1552` | [`src/js/panels.js:1`](src/js/panels.js#L1) | Panel & workspace system |
+| 13 | Architecture | `9fea2936-f72b-4e0e-aa50-e244b27d1552` | [`src/js/panels.js:1`](src/js/panels.js#L1) | Workbench & workspace |
 | 14 | Architecture | `e31e5174-b5b4-4e43-b2b2-f62946e4ad51` | [`src/js/persist.js:1`](src/js/persist.js#L1) | Editor persistence |
 | 15 | Architecture | `6ea44f19-306b-47a1-b71a-c2b23d72c9cb` | [`src/js/presets.js:1`](src/js/presets.js#L1) | Graph presets |
 | 16 | Architecture | `74cc5834-0e44-44af-8dfc-bc50a6836049` | [`src/js/runtime.js:1`](src/js/runtime.js#L1) | Graph interpreter |
@@ -39,6 +39,12 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | 25 | Architecture | `93be0a2b-3ac1-4fe6-8b44-36c6bb929eeb` | [`tools/workspace.mjs:2`](tools/workspace.mjs#L2) | Workspace CLI |
 | 26 | Architecture | `3e362c3c-d2ec-4631-b8a4-9cd718d1ed30` | [`src/js/themes.js:1`](src/js/themes.js#L1) | Theme tokens |
 | 27 | Risk | `1bc16d3c-dfb4-459d-90ca-168dc32b0a05` | [`src/js/presets.js:582`](src/js/presets.js#L582) | Recursive presets avoid two codegen gaps |
+| 28 | Architecture | `62a3fda7-cbf2-4003-ac7a-974fbca56c37` | [`src/js/chart-data.js:1`](src/js/chart-data.js#L1) | Chart data |
+| 29 | Architecture | `e75dc1cf-d31e-404c-bd03-76a44c0d32fc` | [`src/js/chart-panel.js:1`](src/js/chart-panel.js#L1) | Chart panel |
+| 30 | Architecture | `38861f29-1042-4168-9b20-93855702b5c1` | [`src/js/chart-render.js:1`](src/js/chart-render.js#L1) | Chart renderer |
+| 31 | Architecture | `63f4068f-c37d-43e7-8e4f-8fb49b7ab1a1` | [`src/js/chart-spec.js:1`](src/js/chart-spec.js#L1) | Chart spec |
+| 32 | Architecture | `feb19e2d-ed67-4e29-8041-266b6835d997` | [`src/js/chart-types.js:1`](src/js/chart-types.js#L1) | Chart types |
+| 33 | Architecture | `6c3ccc25-38fa-4389-a862-a902ffca7b8c` | [`src/js/layout-model.js:1`](src/js/layout-model.js#L1) | Layout model |
 
 ## Anchors by file
 
@@ -53,6 +59,36 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | ID | Kind | Lines | Title | Note |
 | ---: | --- | --- | --- | --- |
 | 2 | Architecture | 1 | Base theme source | Source SCSS compiled manually into style-base.css. |
+
+### src/js/chart-data.js
+
+| ID | Kind | Lines | Title | Note |
+| ---: | --- | --- | --- | --- |
+| 28 | Architecture | 1 | Chart data | Pure point normalisation and chart transforms. |
+
+### src/js/chart-panel.js
+
+| ID | Kind | Lines | Title | Note |
+| ---: | --- | --- | --- | --- |
+| 29 | Architecture | 1 | Chart panel | Chart tabs, plot data, interactions, drawer and exports. |
+
+### src/js/chart-render.js
+
+| ID | Kind | Lines | Title | Note |
+| ---: | --- | --- | --- | --- |
+| 30 | Architecture | 1 | Chart renderer | Theme-aware drawing core and X/Y chart types. |
+
+### src/js/chart-spec.js
+
+| ID | Kind | Lines | Title | Note |
+| ---: | --- | --- | --- | --- |
+| 31 | Architecture | 1 | Chart spec | Chart option schema, precedence, presets and preset files. |
+
+### src/js/chart-types.js
+
+| ID | Kind | Lines | Title | Note |
+| ---: | --- | --- | --- | --- |
+| 32 | Architecture | 1 | Chart types | Statistical, financial and circular chart renderers. |
 
 ### src/js/codegen-targets.js
 
@@ -90,6 +126,12 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | ---: | --- | --- | --- | --- |
 | 8 | Architecture | 1 | User-defined functions | FunctionRec, collapse-to-function and graph navigation for calls. |
 
+### src/js/layout-model.js
+
+| ID | Kind | Lines | Title | Note |
+| ---: | --- | --- | --- | --- |
+| 33 | Architecture | 1 | Layout model | Parts, view containers and views as VS Code arranges them; pure state and moves. |
+
 ### src/js/main.js
 
 | ID | Kind | Lines | Title | Note |
@@ -118,7 +160,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 
 | ID | Kind | Lines | Title | Note |
 | ---: | --- | --- | --- | --- |
-| 13 | Architecture | 1 | Panel & workspace system | Dock/float geometry, visibility, workspace JSON and autosave. |
+| 13 | Architecture | 1 | Workbench & workspace | VS Code-style rendering of the layout model: sashes, drag and drop, menus, workspace JSON and autosave. |
 
 ### src/js/persist.js
 
@@ -203,7 +245,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 
 | Kind | Count | IDs |
 | --- | ---: | --- |
-| Architecture | 23 | #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #25, #26 |
+| Architecture | 29 | #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #25, #26, #28, #29, #30, #31, #32, #33 |
 | Risk | 1 | #27 |
 | Test | 2 | #22, #24 |
 | Reference | 1 | #23 |

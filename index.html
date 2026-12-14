@@ -118,29 +118,17 @@
               Toggle Shortcut Hints
             </button>
             <div class="menu-divider"></div>
-            <button class="menu-item-btn" data-cmd="toggle-library">
-              Show / Hide Node Library
-            </button>
-            <button class="menu-item-btn" data-cmd="toggle-inspector">
-              Show / Hide Inspector
-            </button>
+            <button class="menu-item-btn" data-cmd="toggle-library">Toggle Primary Side Bar (Ctrl+B)</button>
+            <button class="menu-item-btn" data-cmd="toggle-inspector">Toggle Secondary Side Bar (Ctrl+Alt+B)</button>
+            <button class="menu-item-btn" data-cmd="toggle-bottom">Toggle Panel (Ctrl+J)</button>
+            <div class="menu-divider"></div>
             <button class="menu-item-btn" data-cmd="panel-variables">Show / Hide Variables</button>
             <button class="menu-item-btn" data-cmd="panel-local-variables">Show / Hide Local Variables</button>
             <button class="menu-item-btn" data-cmd="panel-functions">Show / Hide Functions</button>
             <button class="menu-item-btn" data-cmd="panel-selected">Show / Hide Selected Node</button>
-            <div class="menu-divider"></div>
-            <button class="menu-item-btn" data-cmd="toggle-bottom">
-              Toggle Bottom Panel (Ctrl+J)
-            </button>
-            <button class="menu-item-btn" data-cmd="toggle-code">
-              Show / Hide Generated Code
-            </button>
-            <button class="menu-item-btn" data-cmd="show-output">
-              Show Terminal
-            </button>
-            <button class="menu-item-btn" data-cmd="show-plot">
-              Show Plot Panel
-            </button>
+            <button class="menu-item-btn" data-cmd="show-output">Show Terminal (Ctrl+`)</button>
+            <button class="menu-item-btn" data-cmd="show-plot">Show / Hide Plot</button>
+            <button class="menu-item-btn" data-cmd="toggle-code">Show / Hide Generated Code</button>
             <button class="menu-item-btn" data-cmd="panel-equation">Show / Hide Equation</button>
             <button class="menu-item-btn" data-cmd="panel-complexity">Show / Hide Complexity</button>
             <button class="menu-item-btn" data-cmd="panel-tests">Show / Hide Tests</button>
@@ -273,6 +261,16 @@
       </div>
       <div class="topbar-spacer"></div>
       <div class="topbar-actions">
+        <button class="topbar-btn layout-btn" data-cmd="toggle-library" title="Toggle Primary Side Bar (Ctrl+B)" aria-label="Toggle Primary Side Bar (Ctrl+B)">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1" fill="none" stroke="currentColor"/><path d="M2 3h4v10H2z" fill="currentColor"/></svg>
+        </button>
+        <button class="topbar-btn layout-btn" data-cmd="toggle-bottom" title="Toggle Panel (Ctrl+J)" aria-label="Toggle Panel (Ctrl+J)">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1" fill="none" stroke="currentColor"/><path d="M2 9h12v4H2z" fill="currentColor"/></svg>
+        </button>
+        <button class="topbar-btn layout-btn" data-cmd="toggle-inspector" title="Toggle Secondary Side Bar (Ctrl+Alt+B)" aria-label="Toggle Secondary Side Bar (Ctrl+Alt+B)">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1" fill="none" stroke="currentColor"/><path d="M10 3h4v10h-4z" fill="currentColor"/></svg>
+        </button>
+        <span class="topbar-divider"></span>
         <button class="topbar-btn" id="btn-theme" title="Toggle theme">
           🌓
         </button>
@@ -304,153 +302,165 @@
 
     <div id="breadcrumb"></div>
 
-    <aside id="library">
-      <div class="panel-title">Node Library</div>
-      <input
-        type="text"
-        id="library-search"
-        class="panel-input"
-        placeholder="Search nodes…"
-      />
-      <div id="library-list"></div>
-    </aside>
-
-    <aside id="inspector">
-      <section class="inspector-section">
-        <div class="panel-title-row">
-          <span class="panel-title">Variables</span>
-          <button class="mini-btn" id="variable-add" title="Add variable">
-            +
-          </button>
-        </div>
-        <div id="variable-list"></div>
-      </section>
-      <section class="inspector-section">
-        <div class="panel-title-row">
-          <span class="panel-title">Local Variables</span>
-          <button
-            class="mini-btn"
-            id="variable-add-local"
-            title="Add a variable scoped to this graph"
-          >
-            +
-          </button>
-        </div>
-        <div id="local-variable-list"></div>
-      </section>
-      <section class="inspector-section">
-        <div class="panel-title-row">
-          <span class="panel-title">Functions</span>
-          <button
-            class="mini-btn"
-            id="btn-collapse"
-            title="Collapse selected nodes into a function"
-            disabled
-          >
-            Collapse
-          </button>
-        </div>
-        <div id="function-list"></div>
-      </section>
-      <section class="inspector-section">
-        <div class="panel-title">Selected</div>
-        <div id="node-details">
-          <div class="empty-msg">Nothing selected.</div>
+    <!-- Views wait here; panels.js moves each into its workbench part. -->
+    <div id="wb-park" class="hidden">
+      <section class="wb-view" id="library">
+        <header class="wb-view-header">
+          <div class="wb-view-actions"></div>
+        </header>
+        <div class="wb-view-body">
+          <input type="text" id="library-search" class="panel-input" placeholder="Search nodes…" />
+          <div id="library-list"></div>
         </div>
       </section>
-    </aside>
-
-    <div id="codepanel" class="hidden">
-      <div class="codepanel-header">
-        <span class="panel-title">Generated Code</span>
-        <div class="codepanel-actions">
-          <button class="mini-btn" id="btn-copy">Copy</button>
-          <button class="mini-btn" id="btn-close-code">×</button>
+      <section class="wb-view" id="variables-panel">
+        <header class="wb-view-header codepanel-header">
+          <div class="wb-view-actions codepanel-actions">
+            <button class="mini-btn" id="variable-add" title="Add variable">+</button>
+          </div>
+        </header>
+        <div class="wb-view-body">
+          <div id="variable-list"></div>
         </div>
-      </div>
-      <pre id="code-output"></pre>
-    </div>
-
-    <div id="outputpanel" class="hidden">
-      <div class="codepanel-header">
-        <span class="panel-title">Terminal</span>
-        <div class="codepanel-actions">
-          <button class="mini-btn" id="btn-clear-output">Clear</button>
-          <button class="mini-btn" id="btn-close-output">×</button>
+      </section>
+      <section class="wb-view" id="local-variables-panel">
+        <header class="wb-view-header codepanel-header">
+          <div class="wb-view-actions codepanel-actions">
+            <button class="mini-btn" id="variable-add-local" title="Add a variable scoped to this graph">+</button>
+          </div>
+        </header>
+        <div class="wb-view-body">
+          <div id="local-variable-list"></div>
         </div>
-      </div>
-      <pre id="output-log"></pre>
-      <div id="terminal-input-row">
-        <span>›</span>
-        <input id="terminal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type help for commands" />
-      </div>
-    </div>
-
-    <div
-      id="graphpanel"
-      class="hidden"
-      style="
-        position: absolute;
-        top: 100px;
-        left: 300px;
-        width: 400px;
-        height: 300px;
-        z-index: 19;
-        background: rgba(12, 16, 22, 0.94);
-        border: 1px solid rgba(0, 200, 255, 0.3);
-        border-radius: 6px;
-        display: flex;
-        flex-direction: column;
-        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
-        resize: both;
-        overflow: hidden;
-      "
-    >
-      <div class="codepanel-header" id="graphpanel-header" style="cursor: move">
-        <span class="panel-title">Graph (Drag)</span>
-        <div class="codepanel-actions">
-          <button class="mini-btn" id="btn-export-graph-png" title="Export chart as PNG">PNG</button>
-          <button class="mini-btn" id="btn-export-graph-csv" title="Export chart data as CSV">CSV</button>
-          <button class="mini-btn" id="btn-reset-graph-view" title="Reset zoom and pan">Reset</button>
-          <button class="mini-btn" id="btn-clear-graph" title="Clear">
-            Clear
-          </button>
-          <button class="mini-btn" id="btn-close-graph" title="Close">×</button>
+      </section>
+      <section class="wb-view" id="functions-panel">
+        <header class="wb-view-header codepanel-header">
+          <div class="wb-view-actions codepanel-actions">
+            <button class="mini-btn" id="btn-collapse" title="Collapse selected nodes into a function" disabled>Collapse</button>
+          </div>
+        </header>
+        <div class="wb-view-body">
+          <div id="function-list"></div>
         </div>
-      </div>
-      <div style="flex: 1; position: relative">
-        <canvas
-          id="graph-canvas"
-          style="width: 100%; height: 100%; display: block"
-        ></canvas>
-      </div>
-    </div>
-
-    <div id="equationpanel" class="hidden analysis-panel">
-      <div class="codepanel-header" id="equationpanel-header" style="cursor: move">
-        <span class="panel-title">Equation</span>
-        <div class="codepanel-actions">
-          <button class="mini-btn" data-eqfmt="mathml" title="Render notation">Math</button>
-          <button class="mini-btn" data-eqfmt="latex">LaTeX</button>
-          <button class="mini-btn" data-eqfmt="text">Text</button>
-          <button class="mini-btn" id="btn-eq-copy">Copy</button>
-          <button class="mini-btn" id="btn-eq-export">Export</button>
-          <button class="mini-btn" id="btn-close-equation">×</button>
+      </section>
+      <section class="wb-view" id="selected-panel">
+        <header class="wb-view-header">
+          <div class="wb-view-actions"></div>
+        </header>
+        <div class="wb-view-body">
+          <div id="node-details">
+            <div class="empty-msg">Nothing selected.</div>
+          </div>
         </div>
-      </div>
-      <div id="equation-render" class="math-notation"></div>
-      <textarea id="equation-source" spellcheck="false" class="hidden"></textarea>
-      <div id="formula-input-row">
-        <input
-          id="formula-input"
-          type="text"
-          class="panel-input"
-          spellcheck="false"
-          placeholder="Formula → nodes:  (x^2 + 3x) / (x - 1)"
-        />
-        <button class="mini-btn" id="btn-formula-insert">Insert</button>
-        <span id="formula-error"></span>
-      </div>
+      </section>
+      <section class="wb-view" id="outputpanel">
+        <header class="wb-view-header codepanel-header">
+          <div class="wb-view-actions codepanel-actions">
+            <button class="mini-btn" id="btn-clear-output">Clear</button>
+          </div>
+        </header>
+        <div class="wb-view-body">
+          <pre id="output-log"></pre>
+          <div id="terminal-input-row">
+            <span>›</span>
+            <input id="terminal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type help for commands" />
+          </div>
+        </div>
+      </section>
+      <section class="wb-view" id="graphpanel">
+        <header class="wb-view-header codepanel-header" id="graphpanel-header">
+          <div class="wb-view-actions codepanel-actions">
+            <select id="graph-preset" class="field-input" title="Chart preset" aria-label="Chart preset"></select>
+            <button class="mini-btn" id="btn-graph-options" title="Chart options">⚙</button>
+            <button class="mini-btn" id="btn-export-graph-png" title="Export chart as PNG">PNG</button>
+            <button class="mini-btn" id="btn-export-graph-csv" title="Export chart data as CSV">CSV</button>
+            <button class="mini-btn" id="btn-reset-graph-view" title="Reset zoom and pan">Reset</button>
+            <button class="mini-btn" id="btn-clear-graph" title="Clear">Clear</button>
+          </div>
+        </header>
+        <div class="wb-view-body">
+          <div id="graph-main">
+            <div id="graph-tabs" class="hidden"></div>
+            <div id="graph-body">
+              <div id="graph-canvas-wrap">
+                <canvas id="graph-canvas"></canvas>
+              </div>
+              <div id="graph-drawer" class="hidden"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="wb-view" id="codepanel">
+        <header class="wb-view-header codepanel-header">
+          <div class="wb-view-actions codepanel-actions">
+            <button class="mini-btn" id="btn-copy">Copy</button>
+          </div>
+        </header>
+        <div class="wb-view-body">
+          <pre id="code-output"></pre>
+        </div>
+      </section>
+      <section class="wb-view" id="tracetable-panel">
+        <header class="wb-view-header codepanel-header" id="tracetable-header">
+          <div class="wb-view-actions codepanel-actions">
+            <label class="mini-note"><input type="checkbox" id="trace-only-changes" /> changes only</label>
+            <button class="mini-btn" id="btn-trace-csv">CSV</button>
+            <button class="mini-btn" id="btn-trace-md">Markdown</button>
+          </div>
+        </header>
+        <div class="wb-view-body">
+          <div id="trace-table-wrap"></div>
+        </div>
+      </section>
+      <section class="wb-view" id="equationpanel">
+        <header class="wb-view-header codepanel-header" id="equationpanel-header">
+          <div class="wb-view-actions codepanel-actions">
+            <button class="mini-btn" data-eqfmt="mathml" title="Render notation">Math</button>
+            <button class="mini-btn" data-eqfmt="latex">LaTeX</button>
+            <button class="mini-btn" data-eqfmt="text">Text</button>
+            <button class="mini-btn" id="btn-eq-copy">Copy</button>
+            <button class="mini-btn" id="btn-eq-export">Export</button>
+          </div>
+        </header>
+        <div class="wb-view-body">
+          <div id="equation-render" class="math-notation"></div>
+          <textarea id="equation-source" spellcheck="false" class="hidden"></textarea>
+          <div id="formula-input-row">
+            <input id="formula-input" type="text" class="panel-input" spellcheck="false" placeholder="Formula → nodes:  (x^2 + 3x) / (x - 1)" />
+            <button class="mini-btn" id="btn-formula-insert">Insert</button>
+            <span id="formula-error"></span>
+          </div>
+        </div>
+      </section>
+      <section class="wb-view" id="complexitypanel">
+        <header class="wb-view-header codepanel-header" id="complexity-header">
+          <div class="wb-view-actions codepanel-actions">
+            <button class="mini-btn" id="btn-complexity-run">Run scan</button>
+          </div>
+        </header>
+        <div class="wb-view-body">
+          <div class="analysis-body">
+            <div class="field-row">
+              <span class="field-label">Size variable</span>
+              <select id="complexity-variable" class="field-input"></select>
+            </div>
+            <div id="complexity-result" class="empty-msg">
+              Choose a variable used as the input size, then Run scan.
+            </div>
+            <canvas id="complexity-canvas"></canvas>
+          </div>
+        </div>
+      </section>
+      <section class="wb-view" id="testpanel">
+        <header class="wb-view-header codepanel-header" id="testpanel-header">
+          <div class="wb-view-actions codepanel-actions">
+            <button class="mini-btn" id="btn-tests-run-all">Run All</button>
+          </div>
+        </header>
+        <div class="wb-view-body">
+          <div id="test-results"></div>
+        </div>
+      </section>
     </div>
 
     <div id="tracebar" class="hidden">
@@ -463,52 +473,6 @@
       <span id="trace-label">step 0 / 0</span>
       <button class="mini-btn" id="btn-trace-table">Trace Table</button>
       <button class="mini-btn" id="btn-close-trace">×</button>
-    </div>
-
-    <div id="tracetable-panel" class="hidden analysis-panel">
-      <div class="codepanel-header" id="tracetable-header" style="cursor: move">
-        <span class="panel-title">Trace Table</span>
-        <div class="codepanel-actions">
-          <label class="mini-note"
-            ><input type="checkbox" id="trace-only-changes" /> changes only</label
-          >
-          <button class="mini-btn" id="btn-trace-csv">CSV</button>
-          <button class="mini-btn" id="btn-trace-md">Markdown</button>
-          <button class="mini-btn" id="btn-close-tracetable">×</button>
-        </div>
-      </div>
-      <div id="trace-table-wrap"></div>
-    </div>
-
-    <div id="complexitypanel" class="hidden analysis-panel">
-      <div class="codepanel-header" id="complexity-header" style="cursor: move">
-        <span class="panel-title">Complexity Scan</span>
-        <div class="codepanel-actions">
-          <button class="mini-btn" id="btn-complexity-run">Run scan</button>
-          <button class="mini-btn" id="btn-close-complexity">×</button>
-        </div>
-      </div>
-      <div class="analysis-body">
-        <div class="field-row">
-          <span class="field-label">Size variable</span>
-          <select id="complexity-variable" class="field-input"></select>
-        </div>
-        <div id="complexity-result" class="empty-msg">
-          Choose a variable used as the input size, then Run scan.
-        </div>
-        <canvas id="complexity-canvas"></canvas>
-      </div>
-    </div>
-
-    <div id="testpanel" class="hidden analysis-panel">
-      <div class="codepanel-header" id="testpanel-header" style="cursor: move">
-        <span class="panel-title">Tests</span>
-        <div class="codepanel-actions">
-          <button class="mini-btn" id="btn-tests-run-all">Run All</button>
-          <button class="mini-btn" id="btn-close-tests">×</button>
-        </div>
-      </div>
-      <div id="test-results"></div>
     </div>
 
     <div id="context-menu" class="hidden"></div>
@@ -544,6 +508,12 @@
     <script src="src/js/persist.js"></script>
     <script src="src/js/node-reference.js"></script>
     <script src="src/js/presets.js"></script>
+    <script src="src/js/chart-spec.js"></script>
+    <script src="src/js/chart-data.js"></script>
+    <script src="src/js/chart-render.js"></script>
+    <script src="src/js/chart-types.js"></script>
+    <script src="src/js/chart-panel.js"></script>
+    <script src="src/js/layout-model.js"></script>
     <script src="src/js/panels.js"></script>
     <script src="src/js/main.js"></script>
   </body>

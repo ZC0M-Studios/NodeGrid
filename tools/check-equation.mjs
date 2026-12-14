@@ -556,12 +556,11 @@ if (failures === 0) {
   const wired = run(`
     [typeof document.getElementById("btn-eq-copy").onclick,
      typeof document.getElementById("btn-eq-export").onclick,
-     typeof document.getElementById("btn-formula-insert").onclick,
-     typeof document.getElementById("btn-close-equation").onclick];
+     typeof document.getElementById("btn-formula-insert").onclick];
   `);
   ok(
     wired.every((t) => t === "function"),
-    "copy / export / insert / close buttons are wired",
+    "copy / export / insert buttons are wired",
   );
 
   const copy = run(`
