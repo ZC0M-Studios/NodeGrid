@@ -1320,6 +1320,7 @@ function drawNode(node) {
   // Pins
   drawPinRow(node, "in", def.in);
   drawPinRow(node, "out", def.out);
+  drawAddPinRow(node);
 
   // Field rows
   if (def.fields) {
@@ -1336,6 +1337,23 @@ function drawNode(node) {
       ctx.fillText(valText, x + nw - 10, ry + 11);
     }
   }
+}
+
+function drawAddPinRow(node) {
+  const top = node.addPinRowY();
+  if (top === null) return;
+  const onLeft = node.def().variadic.side === "in";
+  const hovered =
+    hoveredNode === node && node.hitAddPin(mouseWorld.x, mouseWorld.y);
+  ctx.fillStyle = hovered ? "#00dc82" : "rgba(180,180,200,0.6)";
+  ctx.font = "11px monospace";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = onLeft ? "left" : "right";
+  ctx.fillText(
+    "+ Add pin",
+    onLeft ? node.x + 10 : node.x + node.w - 10,
+    top + 11,
+  );
 }
 
 function drawPinRow(node, side, pinList) {
@@ -1862,6 +1880,8 @@ function updateCursor() {
   if (hoveredCommentResize) return setCursor("nwse-resize");
   if (hoveredPin || rerouteWireSourceAt(mouseWorld.x, mouseWorld.y))
     return setCursor("crosshair");
+  if (hoveredNode && hoveredNode.hitAddPin(mouseWorld.x, mouseWorld.y))
+    return setCursor("pointer");
   if (hoveredNode) return setCursor("grab");
   if (spaceDown) return setCursor("grab");
   setCursor("default");
@@ -2015,6 +2035,15 @@ canvas.addEventListener("mousedown", function (e) {
       moved: false,
     };
     updateCursor();
+    return;
+  }
+
+  const grow = e.shiftKey ? null : nodeAt(mouseWorld.x, mouseWorld.y);
+  if (grow && grow.hitAddPin(mouseWorld.x, mouseWorld.y)) {
+    selectOnly(grow.id);
+    addVariadicPin(currentGraph, grow);
+    refreshNodeDetails();
+    saveHistoryState();
     return;
   }
 
@@ -2574,7 +2603,8 @@ function showAddNodeMenu(screenX, screenY, worldX, worldY, dragContext) {
         )
           return false;
         if (filterPinType && filterPinSide) {
-          const def = NODE_DEFS[it.type];
+          // Instantiated def, so generated pins count as candidates.
+          const def = getNodeDef({ type: it.type, fields: {} });
           if (!def || !def[filterPinSide]) return false;
           let hasCompatible = false;
           for (const p of def[filterPinSide]) {
@@ -2982,6 +3012,16 @@ function showPinContextMenu(screenX, screenY, pinHit) {
     items.push({
       label: "Promote to Variable",
       action: () => promotePinToVariable(pinHit),
+    });
+  }
+  if (canRemovePin(node, pinHit.side, pinHit.index)) {
+    items.push({
+      label: "Remove Pin",
+      action: () => {
+        removeVariadicPin(currentGraph, node, pinHit.index);
+        refreshNodeDetails();
+        saveHistoryState();
+      },
     });
   }
   items.push({
@@ -3749,16 +3789,9 @@ function refreshNodeDetails() {
     panel.appendChild(editBtn);
   }
 
-  // plot_graph: series count controls (rendered before per-series fields)
-  if (node.type === "plot_graph") {
-    panel.appendChild(makePlotSeriesControl(node));
-  }
-  // Dynamic exec-out count controls
-  if (node.type === "sequence") {
-    panel.appendChild(makeCountControl(node, "Outputs", 2, 10));
-  }
-  if (node.type === "switch") {
-    panel.appendChild(makeCountControl(node, "Cases", 1, 10));
+  // Dynamic pin count controls (rendered before field editors)
+  if (NODE_DEFS[node.type] && NODE_DEFS[node.type].variadic) {
+    panel.appendChild(makeCountControl(node));
   }
 
   // Files nodes: the file bound to this node for the session.
@@ -3949,100 +3982,43 @@ function makeFieldRow(label, f, value, onChange, disabled) {
   return wrap;
 }
 
-function makePlotSeriesControl(node) {
+// +/- control for variadic pins. − removes the last generated pin.
+function makeCountControl(node) {
+  const base = NODE_DEFS[node.type];
+  const v = base.variadic;
   const wrap = document.createElement("div");
   wrap.className = "field-row";
   const lbl = document.createElement("span");
   lbl.className = "field-label";
-  lbl.textContent = "Series";
+  lbl.textContent = v.label;
   wrap.appendChild(lbl);
 
   const btnMinus = document.createElement("button");
   btnMinus.className = "mini-btn";
   btnMinus.textContent = "−";
-  btnMinus.title = "Remove last series";
+  btnMinus.title = "Remove last pin";
   const count = document.createElement("span");
   count.style.cssText = "min-width:24px;text-align:center;padding:0 6px;";
-  count.textContent = String(getPlotSeriesCount(node));
+  count.textContent = String(variadicCount(node, v));
   const btnPlus = document.createElement("button");
   btnPlus.className = "mini-btn";
   btnPlus.textContent = "+";
-  btnPlus.title = "Add a series";
+  btnPlus.title = "Add a pin";
 
-  const setCount = (n) => {
-    const oldDef = node.def();
-    const old = getPlotSeriesCount(node);
-    const next = Math.max(1, Math.min(16, n));
-    if (next === old) return;
-
-    // If shrinking, drop any connections going to seriesN where N > next.
-    if (next < old) {
-      for (let i = next + 1; i <= old; i++) {
-        const pinIdx = oldDef.in.findIndex((p) => p.name === "series" + i);
-        if (pinIdx >= 0) removeConnectionsTo(node.id, pinIdx);
-      }
-    }
-
-    node.fields.seriesCount = next;
-
-    // Seed defaults for any newly-exposed series fields.
-    if (next > old) {
-      const newDef = node.def();
-      for (const f of newDef.fields) {
-        if (node.fields[f.key] === undefined) node.fields[f.key] = f.default;
-      }
-    }
-
-    node.layout();
+  const apply = (changed) => {
+    if (!changed) return;
     refreshNodeDetails();
     saveHistoryState();
   };
-
-  btnMinus.onclick = () => setCount(getPlotSeriesCount(node) - 1);
-  btnPlus.onclick  = () => setCount(getPlotSeriesCount(node) + 1);
-
-  wrap.appendChild(btnMinus);
-  wrap.appendChild(count);
-  wrap.appendChild(btnPlus);
-  return wrap;
-}
-
-// +/- control for dynamic exec-out counts (sequence / switch). Changing the
-// count invalidates out-pin indices, so all outgoing connections are dropped.
-function makeCountControl(node, label, min, max) {
-  const wrap = document.createElement("div");
-  wrap.className = "field-row";
-  const lbl = document.createElement("span");
-  lbl.className = "field-label";
-  lbl.textContent = label;
-  wrap.appendChild(lbl);
-
-  const cur = () => getDynCount(node, min, max, min);
-
-  const btnMinus = document.createElement("button");
-  btnMinus.className = "mini-btn";
-  btnMinus.textContent = "−";
-  const count = document.createElement("span");
-  count.style.cssText = "min-width:24px;text-align:center;padding:0 6px;";
-  count.textContent = String(cur());
-  const btnPlus = document.createElement("button");
-  btnPlus.className = "mini-btn";
-  btnPlus.textContent = "+";
-
-  const setCount = (n) => {
-    const next = Math.max(min, Math.min(max, n));
-    if (next === cur()) return;
-    for (let i = connections.length - 1; i >= 0; i--) {
-      if (connections[i].fromNodeId === node.id) connections.splice(i, 1);
-    }
-    node.fields.count = next;
-    node.layout();
-    refreshNodeDetails();
-    saveHistoryState();
-  };
-
-  btnMinus.onclick = () => setCount(cur() - 1);
-  btnPlus.onclick = () => setCount(cur() + 1);
+  btnMinus.onclick = () =>
+    apply(
+      removeVariadicPin(
+        currentGraph,
+        node,
+        base[v.side].length + variadicCount(node, v) - 1,
+      ),
+    );
+  btnPlus.onclick = () => apply(addVariadicPin(currentGraph, node));
 
   wrap.appendChild(btnMinus);
   wrap.appendChild(count);

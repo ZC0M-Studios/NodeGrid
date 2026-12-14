@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 1126,
+  "count": 1129,
   "symbols": [
     {
       "name": "chartNum",
@@ -2487,472 +2487,472 @@
       "line": 1121
     },
     {
+      "name": "drawAddPinRow",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 1342
+    },
+    {
       "name": "drawPinRow",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1341
+      "line": 1359
     },
     {
       "name": "drawPin",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1392
+      "line": 1410
     },
     {
       "name": "hasConnection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1456
+      "line": 1474
     },
     {
       "name": "isHoveredPin",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1464
+      "line": 1482
     },
     {
       "name": "pinTypeToFieldKind",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1472
+      "line": 1490
     },
     {
       "name": "formatFieldText",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1477
+      "line": 1495
     },
     {
       "name": "roundRectPath",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1484
+      "line": 1502
     },
     {
       "name": "editorArea",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1510
+      "line": 1528
     },
     {
       "name": "editorCenter",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1514
+      "line": 1532
     },
     {
       "name": "drawZoomBadge",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1519
+      "line": 1537
     },
     {
       "name": "minimapState",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 1547
+      "line": 1565
     },
     {
       "name": "drawMinimap",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1549
+      "line": 1567
     },
     {
       "name": "minimapWorldAt",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1645
+      "line": 1663
     },
     {
       "name": "centerViewOnWorld",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1656
+      "line": 1674
     },
     {
       "name": "drawErrorTooltip",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1663
+      "line": 1681
     },
     {
       "name": "drawLiveTooltip",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1688
+      "line": 1706
     },
     {
       "name": "DRAG_THRESHOLD",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 1745
+      "line": 1763
     },
     {
       "name": "clearDragGuides",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1747
+      "line": 1765
     },
     {
       "name": "snapPointForNode",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1754
+      "line": 1772
     },
     {
       "name": "drawAlignmentGuides",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1824
+      "line": 1842
     },
     {
       "name": "setCursor",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1847
+      "line": 1865
     },
     {
       "name": "updateCursor",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1850
+      "line": 1868
     },
     {
       "name": "isNativeContextMenuTarget",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2191
+      "line": 2220
     },
     {
       "name": "zoomLimits",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2241
+      "line": 2270
     },
     {
       "name": "ZOOM_MIN",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 2247
+      "line": 2276
     },
     {
       "name": "resetView",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2279
+      "line": 2308
     },
     {
       "name": "fitToContent",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2286
+      "line": 2315
     },
     {
       "name": "showAddNodeMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2476
+      "line": 2505
     },
     {
       "name": "showNodeContextMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2831
+      "line": 2861
     },
     {
       "name": "showPinContextMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2950
+      "line": 2980
     },
     {
       "name": "showConnectionContextMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3015
+      "line": 3055
     },
     {
       "name": "insertRerouteIntoConnection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3073
+      "line": 3113
     },
     {
       "name": "pinTypeToVariableType",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3097
+      "line": 3137
     },
     {
       "name": "promotedVariableBaseName",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3104
+      "line": 3144
     },
     {
       "name": "promotePinToVariable",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3117
+      "line": 3157
     },
     {
       "name": "toggleValidatedGet",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3216
+      "line": 3256
     },
     {
       "name": "toggleNodeLock",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3241
+      "line": 3281
     },
     {
       "name": "toggleLockSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3249
+      "line": 3289
     },
     {
       "name": "alignmentTargets",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3265
+      "line": 3305
     },
     {
       "name": "alignSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3271
+      "line": 3311
     },
     {
       "name": "distributeSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3292
+      "line": 3332
     },
     {
       "name": "autoArrangeSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3327
+      "line": 3367
     },
     {
       "name": "toggleSnapToGrid",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3409
+      "line": 3449
     },
     {
       "name": "showContextMenuAt",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3417
+      "line": 3457
     },
     {
       "name": "hideContextMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3433
+      "line": 3473
     },
     {
       "name": "promptCollapseToFunction",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3448
+      "line": 3488
     },
     {
       "name": "commentSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3472
+      "line": 3512
     },
     {
       "name": "ungroupSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3502
+      "line": 3542
     },
     {
       "name": "refreshCollapseButton",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3517
+      "line": 3557
     },
     {
       "name": "libraryRefreshFn",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 3531
+      "line": 3571
     },
     {
       "name": "initLibraryPanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3533
+      "line": 3573
     },
     {
       "name": "placeVariableNode",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3571
+      "line": 3611
     },
     {
       "name": "placeFunctionCall",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3582
+      "line": 3622
     },
     {
       "name": "refreshNodeDetails",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3594
+      "line": 3634
     },
     {
       "name": "appendMathNotation",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3814
+      "line": 3847
     },
     {
       "name": "makeFileBindingControl",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3836
+      "line": 3869
     },
     {
       "name": "makeFieldRow",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3869
-    },
-    {
-      "name": "makePlotSeriesControl",
-      "kind": "function",
-      "file": "src/js/main.js",
-      "line": 3952
+      "line": 3902
     },
     {
       "name": "makeCountControl",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4012
+      "line": 3986
     },
     {
       "name": "initCodePanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4057
+      "line": 4033
     },
     {
       "name": "openCodePanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4172
+      "line": 4148
     },
     {
       "name": "initRuntimePanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4185
+      "line": 4161
     },
     {
       "name": "initMenuBar",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4239
+      "line": 4215
     },
     {
       "name": "runMenuCommand",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4287
+      "line": 4263
     },
     {
       "name": "zoomBy",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4566
+      "line": 4542
     },
     {
       "name": "newGraphDocument",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4579
+      "line": 4555
     },
     {
       "name": "SESSION_STORAGE_KEY",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 4611
+      "line": 4587
     },
     {
       "name": "saveSessionToBrowser",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4613
+      "line": 4589
     },
     {
       "name": "maybeAutosaveSession",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4622
+      "line": 4598
     },
     {
       "name": "restoreSessionFromBrowser",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4631
+      "line": 4607
     },
     {
       "name": "initAppMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4655
+      "line": 4631
     },
     {
       "name": "initPersistAndPresets",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4695
+      "line": 4671
     },
     {
       "name": "selectedPresetId",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 4741
+      "line": 4717
     },
     {
       "name": "populatePresetSelect",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4743
+      "line": 4719
     },
     {
       "name": "openPresetFilePicker",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4778
+      "line": 4754
     },
     {
       "name": "openCustomPresetImportPicker",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4805
+      "line": 4781
     },
     {
       "name": "initTerminal",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4831
+      "line": 4807
     },
     {
       "name": "runTerminalCommand",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4857
+      "line": 4833
     },
     {
       "name": "MATHML_NS",
@@ -3438,49 +3438,49 @@
       "name": "buildNodeReference",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 275
+      "line": 245
     },
     {
       "name": "nodeReferenceJSONText",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 372
+      "line": 342
     },
     {
       "name": "nodeRefMdCell",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 380
+      "line": 350
     },
     {
       "name": "nodeRefMdPinTable",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 384
+      "line": 354
     },
     {
       "name": "nodeRefMdFieldTable",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 403
+      "line": 373
     },
     {
       "name": "buildNodeReferenceMarkdown",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 423
+      "line": 393
     },
     {
       "name": "downloadNodeReferenceJSON",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 580
+      "line": 550
     },
     {
       "name": "downloadNodeReferenceMarkdown",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 589
+      "line": 559
     },
     {
       "name": "PIN_EXEC",
@@ -3702,199 +3702,217 @@
       "name": "defaultForPinType",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1478
+      "line": 1527
     },
     {
       "name": "defaultForPin",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1487
+      "line": 1536
     },
     {
       "name": "getNodeDef",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1506
+      "line": 1555
     },
     {
       "name": "buildVariableDef",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1524
+      "line": 1571
     },
     {
       "name": "categoryColorMap",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1587
+      "line": 1634
     },
     {
       "name": "categoryColorForName",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1596
+      "line": 1643
     },
     {
       "name": "categoryColor",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1601
-    },
-    {
-      "name": "getDynCount",
-      "kind": "function",
-      "file": "src/js/nodes.js",
-      "line": 1609
+      "line": 1648
     },
     {
       "name": "graphOwningNode",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1617
+      "line": 1658
     },
     {
       "name": "nodeOwningGraph",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1630
+      "line": 1671
     },
     {
-      "name": "buildSequenceDef",
+      "name": "variadicCount",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1636
+      "line": 1680
     },
     {
-      "name": "buildSwitchDef",
+      "name": "buildVariadicDef",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1653
+      "line": 1686
+    },
+    {
+      "name": "canAddPin",
+      "kind": "function",
+      "file": "src/js/nodes.js",
+      "line": 1694
+    },
+    {
+      "name": "canRemovePin",
+      "kind": "function",
+      "file": "src/js/nodes.js",
+      "line": 1700
+    },
+    {
+      "name": "setNodePins",
+      "kind": "function",
+      "file": "src/js/nodes.js",
+      "line": 1712
+    },
+    {
+      "name": "addVariadicPin",
+      "kind": "function",
+      "file": "src/js/nodes.js",
+      "line": 1755
+    },
+    {
+      "name": "removeVariadicPin",
+      "kind": "function",
+      "file": "src/js/nodes.js",
+      "line": 1772
     },
     {
       "name": "numBin",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1674
+      "line": 1790
     },
     {
       "name": "PLOT_PALETTE",
       "kind": "variable",
       "file": "src/js/nodes.js",
-      "line": 1687
+      "line": 1803
     },
     {
       "name": "defaultPlotColor",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1692
+      "line": 1808
     },
     {
       "name": "plotPresetOptions",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1695
+      "line": 1811
     },
     {
       "name": "getPlotSeriesCount",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1699
-    },
-    {
-      "name": "buildPlotGraphDef",
-      "kind": "function",
-      "file": "src/js/nodes.js",
-      "line": 1705
+      "line": 1815
     },
     {
       "name": "mathBin",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1744
+      "line": 1819
     },
     {
       "name": "mathUnary",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1758
+      "line": 1833
     },
     {
       "name": "cmp",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1768
+      "line": 1843
     },
     {
       "name": "nextNodeId",
       "kind": "variable",
       "file": "src/js/nodes.js",
-      "line": 1786
+      "line": 1861
     },
     {
       "name": "setNextNodeId",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1787
+      "line": 1862
     },
     {
       "name": "GNode",
       "kind": "class",
       "file": "src/js/nodes.js",
-      "line": 1791
+      "line": 1866
     },
     {
       "name": "GConnection",
       "kind": "class",
       "file": "src/js/nodes.js",
-      "line": 1977
+      "line": 2065
     },
     {
       "name": "rectContains",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1992
+      "line": 2080
     },
     {
       "name": "nodeFullyInsideComment",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2001
+      "line": 2089
     },
     {
       "name": "collectNodesInsideComment",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2007
+      "line": 2095
     },
     {
       "name": "collectDragNodes",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2027
+      "line": 2115
     },
     {
       "name": "commentFontSize",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2044
+      "line": 2132
     },
     {
       "name": "commentTitleHeight",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2049
+      "line": 2137
     },
     {
       "name": "normalizeCommentFields",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2055
+      "line": 2143
     },
     {
       "name": "getNodeCategories",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2075
+      "line": 2163
     },
     {
       "name": "WORKSPACE_STORAGE_KEY",

@@ -89,8 +89,9 @@ panels → main`.
   `pinShapeFor`, `pinConnectionInfo`, `convertPinValue`); `pinTypesCompatible()`
   accepts same-type, `any`, scalar casts and array↔set. Some nodes have
   **dynamic defs** built per-instance from `node.fields`/`varId` (see
-  `buildPlotGraphDef`, `buildSequenceDef`, `buildSwitchDef`,
-  `buildVariableDef`) and some are special-cased in rendering/hit-testing
+  `buildVariadicDef`, `buildVariableDef`). A def with a `variadic` descriptor
+  (Sequence, Switch, Plot Graph) gets N generated pins; change pin layouts only
+  through `setNodePins()` so wires and input defaults follow. Some are special-cased in rendering/hit-testing
   (`reroute`, `comment`). Node title colors come from `categoryColor(node)`,
   which reads the configurable `categoryColors` setting. Nodes may carry
   `locked` (persisted), which blocks dragging/deleting.

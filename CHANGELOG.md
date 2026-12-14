@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Sequence, Switch on Int and Plot Graph grow from a **+ Add pin** row on the node, and a generated pin can be removed from its right-click menu. Other wires stay connected, and dragging from an exec input now offers Sequence and Switch. (src/js/nodes.js, src/js/main.js, src/js/node-reference.js, tools/verify.mjs)
 - VS Code-style workbench: activity bar, primary and secondary side bars and a tabbed panel. Tabs, icons and view headers drag between them; drag the borders to resize; right-click to move or hide; the panel sits at the bottom, left or right and can be maximized. `Ctrl+B`, `Ctrl+Alt+B`, `Ctrl+J` and `` Ctrl+` `` toggle the parts and the terminal. (src/js/layout-model.js, src/js/panels.js, index.html, src/css/)
 - Chart system for the Plot panel: 17 chart types (line, step, spline, area, scatter, bubble, bar, horizontal bar, combo, histogram, box, heatmap, candlestick, pie, donut, radar, polar), a preset dropdown with 24 built-ins, a ⚙ drawer for titles, frame, axes, grid, legend, series, behaviour and reference lines, and one tab per named chart. (src/js/chart-*.js, index.html)
 - Custom chart presets: save, rename, delete, and export/import as `*.nodegroid-chart.json` files; graph saves embed the presets their charts use. (src/js/chart-spec.js, src/js/persist.js)
@@ -26,6 +27,7 @@
 - Added verified coverage to `tools/verify.mjs` for type colors/shapes/gradients, conversion compatibility and runtime/codegen parity, container propagation, `Is Valid`, and local variable lifecycle.
 
 ### Changed
+- Changing the pin count of Sequence or Switch on Int no longer deletes all outgoing wires.
 - Terminal and Plot are open tabs in the bottom panel by default.
 - Floating panels and the per-panel × buttons are gone. Hide a view from its right-click menu, or a whole part with its × or title-bar button.
 - Panel layouts saved by earlier versions are ignored, so the default layout loads once. Other workspace settings are kept.

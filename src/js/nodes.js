@@ -443,11 +443,19 @@ const NODE_DEFS = {
     title: "Sequence",
     category: "Flow",
     color: "#4CAF50",
-    isSequence: true,
-    // `out` is generated per-instance in buildSequenceDef() — N exec pins
-    // controlled by node.fields.count.
     in: [{ name: "", type: PIN_EXEC }],
     out: [],
+    variadic: {
+      side: "out",
+      field: "count",
+      label: "Outputs",
+      min: 2,
+      max: 10,
+      default: 2,
+      pin: (i) => ({ name: String(i), type: PIN_EXEC }),
+      effect:
+        "Outputs one exec pin per count, named \"0\"..\"count-1\"; there are no data outputs.",
+    },
   },
   foreach: {
     title: "For Each",
@@ -485,14 +493,23 @@ const NODE_DEFS = {
     title: "Switch on Int",
     category: "Flow",
     color: "#4CAF50",
-    isSwitch: true,
-    // `out` is generated per-instance in buildSwitchDef() — N case exec pins
-    // plus a default, controlled by node.fields.count.
     in: [
       { name: "", type: PIN_EXEC },
       { name: "value", type: PIN_NUMBER, default: 0 },
     ],
     out: [],
+    variadic: {
+      side: "out",
+      field: "count",
+      label: "Cases",
+      min: 1,
+      max: 10,
+      default: 3,
+      pin: (i) => ({ name: String(i), type: PIN_EXEC }),
+      tail: [{ name: "default", type: PIN_EXEC }],
+      effect:
+        "Outputs count case exec pins named \"0\"..\"count-1\", then a \"default\" exec pin.",
+    },
   },
 
   // ---- Layout / annotation ----
@@ -603,10 +620,42 @@ const NODE_DEFS = {
     title: "Plot Graph",
     category: "Output",
     color: "#00BCD4",
-    isPlotGraph: true,
-    // `in` is generated per-instance in buildPlotGraphDef() — N series pins
-    // controlled by node.fields.seriesCount.
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "x", type: PIN_NUMBER, default: 0 },
+    ],
     out: [{ name: "", type: PIN_EXEC }],
+    variadic: {
+      side: "in",
+      field: "seriesCount",
+      label: "Series",
+      min: 1,
+      max: 16,
+      default: 3,
+      pin: (i) => ({ name: "series" + (i + 1), type: PIN_SERIES }),
+      effect:
+        "Inputs are exec (index 0), x (index 1), then series1..seriesCount. Wire a Plot Series output to the matching series input index (series1 starts at index 2).",
+    },
+    fields: [
+      { key: "chart", label: "Chart tab", kind: "string", default: "" },
+      { key: "preset", label: "Chart preset", kind: "select", options: plotPresetOptions, default: "" },
+      { key: "title", label: "Title", kind: "string", default: "" },
+      { key: "xLabel", label: "X axis", kind: "string", default: "X" },
+      { key: "yLabel", label: "Y axis", kind: "string", default: "Y" },
+      { key: "y2Label", label: "Right Y axis", kind: "string", default: "" },
+      {
+        key: "legendPos", label: "Legend", kind: "select",
+        options: ["top-right", "top-left", "bottom-right", "bottom-left"], default: "top-right",
+      },
+      { key: "showLegend", label: "Show legend", kind: "boolean", default: true },
+      {
+        key: "tickFormat", label: "Tick format", kind: "select",
+        options: ["auto", "fixed", "scientific"], default: "auto",
+      },
+      { key: "logX", label: "Log X", kind: "boolean", default: false },
+      { key: "logY", label: "Log Y", kind: "boolean", default: false },
+      { key: "refLines", label: "Reference lines", kind: "string", default: "" },
+    ],
   },
   plot_series: {
     title: "Plot Series",
@@ -1514,9 +1563,7 @@ function getNodeDef(node) {
   }
   if (base && base.isVariableNode && typeof getVariableById === "function")
     return buildVariableDef(node, base);
-  if (base && base.isPlotGraph) return buildPlotGraphDef(node);
-  if (base && base.isSequence) return buildSequenceDef(node);
-  if (base && base.isSwitch) return buildSwitchDef(node);
+  if (base && base.variadic) return buildVariadicDef(node, base);
   return base;
 }
 
@@ -1606,12 +1653,6 @@ function categoryColor(node) {
   return map[def.category] || def.color;
 }
 
-function getDynCount(node, min, max, dflt) {
-  const n = Number(node.fields && node.fields.count);
-  if (!Number.isFinite(n)) return dflt;
-  return Math.max(min, Math.min(max, n | 0));
-}
-
 // Resolve which graph owns a node. Function graphs are stored separately from
 // mainGraph, so any feature that evaluates a node must not assume mainGraph.
 function graphOwningNode(nodeId) {
@@ -1633,42 +1674,117 @@ function nodeOwningGraph(nodeId) {
   return { graph, node: graph.nodes.find((n) => n.id === nodeId) || null };
 }
 
-function buildSequenceDef(node) {
-  const count = getDynCount(node, 2, 10, 2);
-  const outPins = [];
-  for (let i = 0; i < count; i++) {
-    outPins.push({ name: String(i), type: PIN_EXEC });
-  }
-  return {
-    title: "Sequence",
-    category: "Flow",
-    color: "#4CAF50",
-    in: [{ name: "", type: PIN_EXEC }],
-    out: outPins,
-    fields: [],
-    isSequence: true,
-  };
+// ---- Variadic pins ----
+// A def with `variadic` has fixed pins on `side`, then N generated pins (N is
+// stored in node.fields[field]), then the optional fixed `tail` pins.
+function variadicCount(node, v) {
+  const n = Number(node.fields && node.fields[v.field]);
+  if (!Number.isFinite(n)) return v.default;
+  return Math.max(v.min, Math.min(v.max, n | 0));
 }
 
-function buildSwitchDef(node) {
-  const count = getDynCount(node, 1, 10, 3);
-  const outPins = [];
-  for (let i = 0; i < count; i++) {
-    outPins.push({ name: String(i), type: PIN_EXEC });
-  }
-  outPins.push({ name: "default", type: PIN_EXEC });
-  return {
-    title: "Switch on Int",
-    category: "Flow",
-    color: "#4CAF50",
-    in: [
-      { name: "", type: PIN_EXEC },
-      { name: "value", type: PIN_NUMBER, default: 0 },
-    ],
-    out: outPins,
-    fields: [],
-    isSwitch: true,
+function buildVariadicDef(node, base) {
+  const v = base.variadic;
+  const pins = base[v.side].slice();
+  const count = variadicCount(node, v);
+  for (let i = 0; i < count; i++) pins.push(v.pin(i));
+  return Object.assign({}, base, { [v.side]: pins.concat(v.tail || []) });
+}
+
+function canAddPin(node) {
+  const base = NODE_DEFS[node.type];
+  const v = base && base.variadic;
+  return !!v && variadicCount(node, v) < v.max;
+}
+
+function canRemovePin(node, side, pinIndex) {
+  const base = NODE_DEFS[node.type];
+  const v = base && base.variadic;
+  if (!v || v.side !== side) return false;
+  const slot = pinIndex - base[side].length;
+  const count = variadicCount(node, v);
+  return slot >= 0 && slot < count && count > v.min;
+}
+
+// Change a node's pin layout without losing unrelated wires. `mutate` edits
+// whatever the def derives from; maps.in / maps.out translate an old pin index
+// into its new one (-1 = removed). Wires and input defaults follow their pins.
+function setNodePins(graph, node, mutate, maps) {
+  const before = node.def();
+  mutate();
+  const after = node.def();
+  const move = (side, index) => {
+    const map = maps && maps[side];
+    const next = map ? map(index) : index;
+    return next >= 0 && next < after[side].length ? next : -1;
   };
+
+  for (let i = graph.connections.length - 1; i >= 0; i--) {
+    const c = graph.connections[i];
+    const from =
+      c.fromNodeId === node.id ? move("out", c.fromPin) : c.fromPin;
+    const to = c.toNodeId === node.id ? move("in", c.toPin) : c.toPin;
+    if (from < 0 || to < 0) {
+      graph.connections.splice(i, 1);
+      continue;
+    }
+    c.fromPin = from;
+    c.toPin = to;
+  }
+
+  const old = node.inputDefaults;
+  const next = Object.assign({}, old);
+  const dataPins = before.in
+    .map((pin, index) => ({ pin, index }))
+    .filter((o) => o.pin.type !== PIN_EXEC);
+  for (const o of dataPins) delete next[o.pin.name];
+  for (const o of dataPins) {
+    const index = move("in", o.index);
+    if (index >= 0 && Object.prototype.hasOwnProperty.call(old, o.pin.name))
+      next[after.in[index].name] = old[o.pin.name];
+  }
+  for (const pin of after.in) {
+    if (pin.type !== PIN_EXEC && "default" in pin && !(pin.name in next))
+      next[pin.name] = pin.default;
+  }
+  node.inputDefaults = next;
+  node.layout();
+}
+
+// Append a generated pin (before any tail pins, whose wires shift with them).
+function addVariadicPin(graph, node) {
+  if (!canAddPin(node)) return false;
+  const base = NODE_DEFS[node.type];
+  const v = base.variadic;
+  const count = variadicCount(node, v);
+  const at = base[v.side].length + count;
+  setNodePins(
+    graph,
+    node,
+    () => {
+      node.fields[v.field] = count + 1;
+    },
+    { [v.side]: (i) => (i < at ? i : i + 1) },
+  );
+  return true;
+}
+
+function removeVariadicPin(graph, node, pinIndex) {
+  const base = NODE_DEFS[node.type];
+  const v = base && base.variadic;
+  if (!v || !canRemovePin(node, v.side, pinIndex)) return false;
+  const count = variadicCount(node, v);
+  setNodePins(
+    graph,
+    node,
+    () => {
+      node.fields[v.field] = count - 1;
+    },
+    {
+      [v.side]: (i) => (i < pinIndex ? i : i === pinIndex ? -1 : i - 1),
+    },
+  );
+  return true;
 }
 
 function numBin(title) {
@@ -1697,48 +1813,7 @@ function plotPresetOptions() {
 }
 
 function getPlotSeriesCount(node) {
-  const n = Number(node.fields && node.fields.seriesCount);
-  if (!Number.isFinite(n)) return 3;
-  return Math.max(1, Math.min(16, n | 0));
-}
-
-function buildPlotGraphDef(node) {
-  const count = getPlotSeriesCount(node);
-  const inPins = [
-    { name: "", type: PIN_EXEC },
-    { name: "x", type: PIN_NUMBER, default: 0 },
-  ];
-  for (let i = 1; i <= count; i++) {
-    inPins.push({ name: "series" + i, type: PIN_SERIES });
-  }
-  return {
-    title: "Plot Graph",
-    category: "Output",
-    color: "#00BCD4",
-    in: inPins,
-    out: [{ name: "", type: PIN_EXEC }],
-    fields: [
-      { key: "chart", label: "Chart tab", kind: "string", default: "" },
-      { key: "preset", label: "Chart preset", kind: "select", options: plotPresetOptions, default: "" },
-      { key: "title", label: "Title", kind: "string", default: "" },
-      { key: "xLabel", label: "X axis", kind: "string", default: "X" },
-      { key: "yLabel", label: "Y axis", kind: "string", default: "Y" },
-      { key: "y2Label", label: "Right Y axis", kind: "string", default: "" },
-      {
-        key: "legendPos", label: "Legend", kind: "select",
-        options: ["top-right", "top-left", "bottom-right", "bottom-left"], default: "top-right",
-      },
-      { key: "showLegend", label: "Show legend", kind: "boolean", default: true },
-      {
-        key: "tickFormat", label: "Tick format", kind: "select",
-        options: ["auto", "fixed", "scientific"], default: "auto",
-      },
-      { key: "logX", label: "Log X", kind: "boolean", default: false },
-      { key: "logY", label: "Log Y", kind: "boolean", default: false },
-      { key: "refLines", label: "Reference lines", kind: "string", default: "" },
-    ],
-    isPlotGraph: true,
-  };
+  return variadicCount(node, NODE_DEFS.plot_graph.variadic);
 }
 
 function mathBin(op, title) {
@@ -1810,16 +1885,10 @@ class GNode {
     const baseDef = NODE_DEFS[type];
     if (!baseDef) throw new Error("Unknown node type: " + type);
 
-    // Seed plot_graph's seriesCount so its dynamic def is computable.
-    if (baseDef.isPlotGraph && this.fields.seriesCount === undefined) {
-      this.fields.seriesCount = 3;
-    }
-    // Seed dynamic-pin counts (sequence / switch) so their defs are computable.
-    if (baseDef.isSequence && this.fields.count === undefined) {
-      this.fields.count = 2;
-    }
-    if (baseDef.isSwitch && this.fields.count === undefined) {
-      this.fields.count = 3;
+    // Seed the dynamic pin count so the def is computable.
+    const variadic = baseDef.variadic;
+    if (variadic && this.fields[variadic.field] === undefined) {
+      this.fields[variadic.field] = variadic.default;
     }
 
     const def = getNodeDef(this) || baseDef;
@@ -1905,7 +1974,8 @@ class GNode {
     const fieldRowH = 22;
     const padBottom = 8;
 
-    const pinRows = Math.max(def.in.length, def.out.length);
+    const pinRows =
+      Math.max(def.in.length, def.out.length) + (canAddPin(this) ? 1 : 0);
     const fieldRows = def.fields ? def.fields.length : 0;
 
     this.h = titleH + pinRows * pinRowH + fieldRows * fieldRowH + padBottom;
@@ -1938,8 +2008,26 @@ class GNode {
     const titleH = 24;
     const pinRowH = 22;
     const fieldRowH = 22;
-    const pinRows = Math.max(def.in.length, def.out.length);
+    const pinRows =
+      Math.max(def.in.length, def.out.length) + (canAddPin(this) ? 1 : 0);
     return this.y + titleH + pinRows * pinRowH + fieldIdx * fieldRowH;
+  }
+
+  // Top of the "+ Add pin" row, or null when no pin can be added.
+  addPinRowY() {
+    if (!canAddPin(this)) return null;
+    const def = this.def();
+    return this.y + 24 + Math.max(def.in.length, def.out.length) * 22;
+  }
+
+  // The row's clickable half sits on the side that grows.
+  hitAddPin(px, py) {
+    const top = this.addPinRowY();
+    if (top === null || py < top || py > top + 22) return false;
+    const mid = this.x + this.w / 2;
+    return NODE_DEFS[this.type].variadic.side === "in"
+      ? px >= this.x && px <= mid
+      : px >= mid && px <= this.x + this.w;
   }
 
   hitBody(px, py) {

@@ -2309,6 +2309,78 @@ if (failures === 0) {
     [{ csvText: "1,2", delimiter: "," }, false, false, 0],
     "old Parse CSV saves migrate (header flag to inspector, strings stay strings)",
   );
+
+// ---- variadic pins keep unrelated wires ----
+{
+  const result = run(`
+    (function () {
+      variables.length = 0;
+      functions.clear();
+      mainGraph.nodes.length = 0;
+      mainGraph.connections.length = 0;
+      setCurrentGraph(mainGraph);
+      undoStack.length = 0;
+      redoStack.length = 0;
+      const mk = (t) => { const n = new GNode(t, 0, 0); mainGraph.nodes.push(n); return n; };
+      const wire = (a, ap, b, bp) => mainGraph.connections.push(new GConnection(a.id, ap, b.id, bp));
+      const wires = (id) => mainGraph.connections
+        .filter((c) => c.fromNodeId === id || c.toNodeId === id)
+        .map((c) => (c.fromNodeId === id ? "out" + c.fromPin + ">" + c.toNodeId : "in" + c.toPin + "<" + c.fromNodeId))
+        .sort();
+      const seq = mk("sequence");
+      const sw = mk("switch");
+      const plot = mk("plot_graph");
+      const t = [mk("print"), mk("print"), mk("print"), mk("print")];
+      const s = [mk("plot_series"), mk("plot_series"), mk("plot_series")];
+      const ids = { seq: seq.id, sw: sw.id, plot: plot.id, t: t.map((n) => n.id), s: s.map((n) => n.id) };
+
+      addVariadicPin(mainGraph, seq);
+      wire(seq, 0, t[0], 0); wire(seq, 1, t[1], 0); wire(seq, 2, t[2], 0);
+      for (let i = 0; i < 4; i++) wire(sw, i, t[i], 0);
+      for (let i = 0; i < 3; i++) wire(s[i], 0, plot, 2 + i);
+      saveHistoryState();
+
+      removeVariadicPin(mainGraph, seq, 1);
+      const afterSeq = wires(seq.id);
+      saveHistoryState();
+      undo();
+      const undone = wires(ids.seq);
+      redo();
+
+      const node = (id) => mainGraph.nodes.find((n) => n.id === id);
+      addVariadicPin(mainGraph, node(ids.sw));
+      const added = wires(ids.sw);
+      removeVariadicPin(mainGraph, node(ids.sw), 0);
+      const removed = wires(ids.sw);
+      removeVariadicPin(mainGraph, node(ids.plot), 3);
+      const plotWires = wires(ids.plot);
+
+      const floor = removeVariadicPin(mainGraph, node(ids.seq), 0);
+      const tail = canRemovePin(node(ids.sw), "out", node(ids.sw).def().out.length - 1);
+
+      const snapshot = JSON.stringify(exportGraph().mainGraph);
+      importGraph(exportGraph());
+      const stable = JSON.stringify(exportGraph().mainGraph) === snapshot;
+
+      return { ids, afterSeq, undone, added, removed, plotWires, floor, tail, stable,
+        menu: getNodeDef({ type: "sequence", fields: {} }).out.length };
+    })()
+  `);
+  const r = JSON.parse(JSON.stringify(result));
+  const t = r.ids.t;
+  const s = r.ids.s;
+  const is = (actual, expected, label) => {
+    const good = JSON.stringify(actual) === JSON.stringify(expected);
+    ok(good, label);
+    if (!good) console.log("  got:", JSON.stringify(actual));
+  };
+  is(r.afterSeq, ["out0>" + t[0], "out1>" + t[2]], "pins: removing a middle output keeps the others");
+  is(r.undone, ["out0>" + t[0], "out1>" + t[1], "out2>" + t[2]], "pins: undo restores the removed pin and wire");
+  is(r.added, ["out0>" + t[0], "out1>" + t[1], "out2>" + t[2], "out4>" + t[3]], "pins: adding a case keeps the default wire");
+  is(r.removed, ["out0>" + t[1], "out1>" + t[2], "out3>" + t[3]], "pins: removing a case shifts later wires down");
+  is(r.plotWires, ["in2<" + s[0], "in3<" + s[2]], "pins: removing a series keeps the other series");
+  is([r.floor, r.tail, r.stable, r.menu], [false, false, true, 2], "pins: minimum, tail pin, round-trip, menu def");
+}
 }
 
 console.log(

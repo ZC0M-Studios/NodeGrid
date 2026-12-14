@@ -176,46 +176,16 @@ function buildNodeReferenceEntry(type) {
     category: base.category,
   };
 
-  if (base.isSequence) {
+  if (base.variadic) {
+    const v = base.variadic;
     entry.dynamic = {
-      field: "count",
-      min: 2,
-      max: 10,
-      default: 2,
-      effect:
-        "Outputs one exec pin per count, named \"0\"..\"count-1\"; there are no data outputs.",
+      field: v.field,
+      min: v.min,
+      max: v.max,
+      default: v.default,
+      effect: v.effect,
     };
-    const def = getNodeDef({ type: type, fields: { count: 2 } });
-    entry.inputs = nodeRefPinList(def.in);
-    entry.outputs = nodeRefPinList(def.out);
-    return entry;
-  }
-
-  if (base.isSwitch) {
-    entry.dynamic = {
-      field: "count",
-      min: 1,
-      max: 10,
-      default: 3,
-      effect:
-        "Outputs count case exec pins named \"0\"..\"count-1\", then a \"default\" exec pin.",
-    };
-    const def = getNodeDef({ type: type, fields: { count: 3 } });
-    entry.inputs = nodeRefPinList(def.in);
-    entry.outputs = nodeRefPinList(def.out);
-    return entry;
-  }
-
-  if (base.isPlotGraph) {
-    entry.dynamic = {
-      field: "seriesCount",
-      min: 1,
-      max: 16,
-      default: 3,
-      effect:
-        "Inputs are exec (index 0), x (index 1), then series1..seriesCount. Wire a Plot Series output to the matching series input index (series1 starts at index 2).",
-    };
-    const def = getNodeDef({ type: type, fields: { seriesCount: 3 } });
+    const def = getNodeDef({ type: type, fields: {} });
     entry.inputs = nodeRefPinList(def.in);
     entry.outputs = nodeRefPinList(def.out);
     return entry;
