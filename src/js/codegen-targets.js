@@ -113,6 +113,9 @@ function cgOut(ctx, node, outIdx) {
 function cgOutInner(ctx, node, outIdx) {
   const P = ctx.profile;
   const inp = (name) => cgIn(ctx, node, name);
+  // Every data input in pin order, and a left-to-right fold over them.
+  const operands = () => node.def().in.map((_, i) => cgInByIdx(ctx, node, i));
+  const chain = (op) => operands().reduce((a, b) => P.bin(op, a, b));
 
   // Bypassed data node -> first data input.
   if (node.fields && node.fields.disabled) {
@@ -180,7 +183,7 @@ function cgOutInner(ctx, node, outIdx) {
     }
 
     case "array_create":
-      return P.arr([]);
+      return P.arr(operands());
     case "array_get":
       return P.at(inp("array"), inp("index"));
     case "array_length":
@@ -218,11 +221,11 @@ function cgOutInner(ctx, node, outIdx) {
       return P.values(inp("object"));
 
     case "add":
-      return P.bin("add", inp("a"), inp("b"));
+      return chain("add");
     case "subtract":
       return P.bin("sub", inp("a"), inp("b"));
     case "multiply":
-      return P.bin("mul", inp("a"), inp("b"));
+      return chain("mul");
     case "divide":
       return P.bin("div", inp("a"), inp("b"));
     case "modulo":
@@ -262,9 +265,9 @@ function cgOutInner(ctx, node, outIdx) {
     case "atan":
       return P.fn("atan", [inp("x")]);
     case "min":
-      return P.fn("min", [inp("a"), inp("b")]);
+      return operands().reduce((a, b) => P.fn("min", [a, b]));
     case "max":
-      return P.fn("max", [inp("a"), inp("b")]);
+      return operands().reduce((a, b) => P.fn("max", [a, b]));
     case "atan2":
       return P.fn("atan2", [inp("y"), inp("x")]);
     case "deg2rad":
@@ -301,11 +304,11 @@ function cgOutInner(ctx, node, outIdx) {
     case "less_eq":
       return P.bin("le", inp("a"), inp("b"));
     case "and":
-      return P.bin("and", inp("a"), inp("b"));
+      return chain("and");
     case "or":
-      return P.bin("or", inp("a"), inp("b"));
+      return chain("or");
     case "xor":
-      return P.bin("xor", inp("a"), inp("b"));
+      return chain("xor");
     case "not":
       return P.un("not", inp("x"));
     case "select":
@@ -337,7 +340,9 @@ function cgOutInner(ctx, node, outIdx) {
     case "to_string":
       return P.toStr(inp("value"));
     case "concat":
-      return P.bin("add", P.toStr(inp("a")), P.toStr(inp("b")));
+      return operands()
+        .map((x) => P.toStr(x))
+        .reduce((a, b) => P.bin("add", a, b));
 
     case "plot_series":
       cgWarn(ctx, "plot_series has no code equivalent.");
@@ -472,7 +477,9 @@ function cgNode(ctx, node) {
       }
       return true;
     }
-    case "switch": {
+    case "switch":
+    case "switch_string": {
+      const text = node.type === "switch_string";
       const val = inp("value");
       const def = node.def();
       let first = true;
@@ -480,10 +487,11 @@ function cgNode(ctx, node) {
         const p = def.out[i];
         if (p.type !== PIN_EXEC) continue;
         if (!findConnInGraph(ctx.graph, node.id, "out", i)) continue;
-        const cond =
-          p.name === "default"
-            ? null
-            : P.bin("eq", P.raw(P.castInt(val)), P.num(Number(p.name)));
+        const cond = p.isDefault
+          ? null
+          : text
+            ? P.bin("eq", P.raw(P.toStr(val)), P.strLit(p.name))
+            : P.bin("eq", P.raw(P.fn("floor", [val])), P.num(Number(p.name)));
         let header;
         if (first && cond === null) header = P.ifOpen(P.raw(P.boolLit(true)));
         else if (first) header = P.ifOpen(cond);

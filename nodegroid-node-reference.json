@@ -2,7 +2,7 @@
   "format": "nodegroid-node-reference",
   "version": 1,
   "saveFileVersion": 2,
-  "generatedAt": "2026-12-14T06:17:43.468Z",
+  "generatedAt": "2026-12-14T08:33:59.764Z",
   "instructions": [
     "Return exactly one JSON object that the Nodegroid web app can import via File ▸ Open Graph….",
     "Use only the node `type` strings listed in nodeTypes.",
@@ -12,7 +12,7 @@
     "Connections that bridge different data types render as a gradient and are coerced automatically by the runtime and codegen.",
     "For unconnected data inputs, put values in `inputDefaults` keyed by the pin name (not by index).",
     "Literal nodes keep their value in `fields.value`.",
-    "Dynamic nodes take their pin counts from `fields`: Sequence/Switch use `fields.count`, Plot Graph uses `fields.seriesCount`.",
+    "Dynamic nodes take their pins from `fields`: Plot Graph uses `fields.seriesCount`, Switch on String uses the `fields.cases` array, the others use `fields.count`. Each node's `dynamic` entry gives the field and its range.",
     "Variable nodes must set `varId` to an id in the top-level `variables` array.",
     "Make every node id unique, and set nextNodeId/nextVariableId/nextFunctionId above the largest id used."
   ],
@@ -354,9 +354,9 @@
       "dynamic": {
         "field": "count",
         "min": 1,
-        "max": 10,
+        "max": 32,
         "default": 3,
-        "effect": "Outputs count case exec pins named \"0\"..\"count-1\", then a \"default\" exec pin."
+        "effect": "Outputs count case exec pins numbered from fields.startIndex, then a \"default\" exec pin unless fields.hasDefault is false."
       },
       "inputs": [
         {
@@ -391,6 +391,71 @@
           "index": 3,
           "name": "default",
           "type": "exec"
+        }
+      ],
+      "fields": [
+        {
+          "key": "startIndex",
+          "kind": "number",
+          "default": 0,
+          "step": 1
+        },
+        {
+          "key": "hasDefault",
+          "kind": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "type": "switch_string",
+      "title": "Switch on String",
+      "category": "Flow",
+      "dynamic": {
+        "field": "cases",
+        "min": 1,
+        "max": 32,
+        "default": [
+          "case 1",
+          "case 2"
+        ],
+        "effect": "Outputs one exec pin per string in fields.cases (exact, case-sensitive match), then a \"default\" exec pin unless fields.hasDefault is false."
+      },
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "value",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "case 1",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "case 2",
+          "type": "exec"
+        },
+        {
+          "index": 2,
+          "name": "default",
+          "type": "exec"
+        }
+      ],
+      "fields": [
+        {
+          "key": "hasDefault",
+          "kind": "boolean",
+          "default": true
         }
       ]
     },
@@ -620,6 +685,106 @@
           "index": 0,
           "name": "",
           "type": "exec"
+        }
+      ],
+      "fields": [
+        {
+          "key": "chart",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "key": "preset",
+          "kind": "select",
+          "default": "",
+          "options": [
+            "",
+            "line",
+            "smooth",
+            "step",
+            "area",
+            "area-stacked",
+            "scatter",
+            "bubble",
+            "monitor",
+            "bar",
+            "bar-stacked",
+            "bar-horizontal",
+            "combo",
+            "histogram",
+            "box",
+            "heatmap",
+            "candlestick",
+            "pie",
+            "donut",
+            "radar",
+            "polar",
+            "minimal",
+            "presentation",
+            "print",
+            "neon"
+          ]
+        },
+        {
+          "key": "title",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "key": "xLabel",
+          "kind": "string",
+          "default": "X"
+        },
+        {
+          "key": "yLabel",
+          "kind": "string",
+          "default": "Y"
+        },
+        {
+          "key": "y2Label",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "key": "legendPos",
+          "kind": "select",
+          "default": "top-right",
+          "options": [
+            "top-right",
+            "top-left",
+            "bottom-right",
+            "bottom-left"
+          ]
+        },
+        {
+          "key": "showLegend",
+          "kind": "boolean",
+          "default": true
+        },
+        {
+          "key": "tickFormat",
+          "kind": "select",
+          "default": "auto",
+          "options": [
+            "auto",
+            "fixed",
+            "scientific"
+          ]
+        },
+        {
+          "key": "logX",
+          "kind": "boolean",
+          "default": false
+        },
+        {
+          "key": "logY",
+          "kind": "boolean",
+          "default": false
+        },
+        {
+          "key": "refLines",
+          "kind": "string",
+          "default": ""
         }
       ]
     },
@@ -1022,6 +1187,13 @@
       "type": "add",
       "title": "Add",
       "category": "Math",
+      "dynamic": {
+        "field": "count",
+        "min": 2,
+        "max": 26,
+        "default": 2,
+        "effect": "Inputs are named a, b, c… (fields.count of them) and are combined left to right."
+      },
       "inputs": [
         {
           "index": 0,
@@ -1074,6 +1246,13 @@
       "type": "multiply",
       "title": "Multiply",
       "category": "Math",
+      "dynamic": {
+        "field": "count",
+        "min": 2,
+        "max": 26,
+        "default": 2,
+        "effect": "Inputs are named a, b, c… (fields.count of them) and are combined left to right."
+      },
       "inputs": [
         {
           "index": 0,
@@ -1571,6 +1750,13 @@
       "type": "min",
       "title": "Min",
       "category": "Math",
+      "dynamic": {
+        "field": "count",
+        "min": 2,
+        "max": 26,
+        "default": 2,
+        "effect": "Inputs are named a, b, c… (fields.count of them) and are combined left to right."
+      },
       "inputs": [
         {
           "index": 0,
@@ -1597,6 +1783,13 @@
       "type": "max",
       "title": "Max",
       "category": "Math",
+      "dynamic": {
+        "field": "count",
+        "min": 2,
+        "max": 26,
+        "default": 2,
+        "effect": "Inputs are named a, b, c… (fields.count of them) and are combined left to right."
+      },
       "inputs": [
         {
           "index": 0,
@@ -1972,6 +2165,13 @@
       "type": "and",
       "title": "AND",
       "category": "Logic",
+      "dynamic": {
+        "field": "count",
+        "min": 2,
+        "max": 26,
+        "default": 2,
+        "effect": "Inputs are named a, b, c… (fields.count of them) and are combined left to right."
+      },
       "inputs": [
         {
           "index": 0,
@@ -1998,6 +2198,13 @@
       "type": "or",
       "title": "OR",
       "category": "Logic",
+      "dynamic": {
+        "field": "count",
+        "min": 2,
+        "max": 26,
+        "default": 2,
+        "effect": "Inputs are named a, b, c… (fields.count of them) and are combined left to right."
+      },
       "inputs": [
         {
           "index": 0,
@@ -2044,6 +2251,13 @@
       "type": "xor",
       "title": "XOR",
       "category": "Logic",
+      "dynamic": {
+        "field": "count",
+        "min": 2,
+        "max": 26,
+        "default": 2,
+        "effect": "Inputs are named a, b, c… (fields.count of them) and are combined left to right."
+      },
       "inputs": [
         {
           "index": 0,
@@ -2102,6 +2316,13 @@
       "type": "concat",
       "title": "Concat",
       "category": "String",
+      "dynamic": {
+        "field": "count",
+        "min": 2,
+        "max": 26,
+        "default": 2,
+        "effect": "Inputs are named a, b, c… (fields.count of them) and are combined left to right."
+      },
       "inputs": [
         {
           "index": 0,
@@ -2408,8 +2629,15 @@
     },
     {
       "type": "array_create",
-      "title": "Create Array",
+      "title": "Make Array",
       "category": "Data",
+      "dynamic": {
+        "field": "count",
+        "min": 0,
+        "max": 32,
+        "default": 0,
+        "effect": "Inputs are named \"0\"..\"count-1\" and become the array elements in order; count 0 makes an empty array."
+      },
       "inputs": [],
       "outputs": [
         {
@@ -3834,7 +4062,7 @@
     "Variable types are number, string, boolean, and any; `container` adds array/set/map semantics (e.g. number+array = number[]).",
     "Variables with scope=\"graph\" are local to that graph/function and cannot be referenced from other graphs.",
     "Use `is_valid` to test a nullable value; it returns a boolean and never throws on null/undefined.",
-    "Sequence, Switch, and Plot Graph pin counts are driven by fields, so pin indices depend on those counts.",
+    "Nodes with a `dynamic` entry have field-driven pins, so set those fields before computing pin indices.",
     "The titles shown in the editor are not type strings; always use the `type` value from nodeTypes."
   ]
 }

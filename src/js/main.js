@@ -3792,6 +3792,7 @@ function refreshNodeDetails() {
   // Dynamic pin count controls (rendered before field editors)
   if (NODE_DEFS[node.type] && NODE_DEFS[node.type].variadic) {
     panel.appendChild(makeCountControl(node));
+    if (NODE_DEFS[node.type].variadic.list) appendCaseEditors(panel, node);
   }
 
   // Files nodes: the file bound to this node for the session.
@@ -3803,7 +3804,11 @@ function refreshNodeDetails() {
       if (f.hidden) continue;
       panel.appendChild(
         makeFieldRow(f.label, f, node.fields[f.key], (newVal) => {
-          node.fields[f.key] = newVal;
+          const apply = () => {
+            node.fields[f.key] = newVal;
+          };
+          if (f.affectsPins) setNodePins(currentGraph, node, apply);
+          else apply();
         }),
       );
     }
@@ -3980,6 +3985,22 @@ function makeFieldRow(label, f, value, onChange, disabled) {
   }
   wrap.appendChild(input);
   return wrap;
+}
+
+// One text box per case. Renaming keeps the pin, so its wire stays.
+function appendCaseEditors(panel, node) {
+  const v = NODE_DEFS[node.type].variadic;
+  variadicList(node, v).forEach((name, index) => {
+    panel.appendChild(
+      makeFieldRow("case " + (index + 1), { kind: "string" }, name, (next) => {
+        setNodePins(currentGraph, node, () => {
+          node.fields[v.field] = variadicList(node, v).map((old, i) =>
+            i === index ? next : old,
+          );
+        });
+      }),
+    );
+  });
 }
 
 // +/- control for variadic pins. − removes the last generated pin.

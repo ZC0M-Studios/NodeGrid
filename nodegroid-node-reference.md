@@ -229,7 +229,7 @@ Outputs:
 
 #### `switch` — Switch on Int
 
-Dynamic: `fields.count` (min 1, max 10, default 3). Outputs count case exec pins named "0".."count-1", then a "default" exec pin.
+Dynamic: `fields.count` (min 1, max 32, default 3). Outputs count case exec pins numbered from fields.startIndex, then a "default" exec pin unless fields.hasDefault is false.
 
 Inputs:
 
@@ -246,6 +246,38 @@ Outputs:
 | 1 | 1 | `exec` |  |
 | 2 | 2 | `exec` |  |
 | 3 | default | `exec` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `startIndex` | number | `0` |  |
+| `hasDefault` | boolean | `true` |  |
+
+#### `switch_string` — Switch on String
+
+Dynamic: `fields.cases` (min 1, max 32, default ["case 1","case 2"]). Outputs one exec pin per string in fields.cases (exact, case-sensitive match), then a "default" exec pin unless fields.hasDefault is false.
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | value | `string` | `""` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | case 1 | `exec` |  |
+| 1 | case 2 | `exec` |  |
+| 2 | default | `exec` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `hasDefault` | boolean | `true` |  |
 
 ### Layout
 
@@ -357,6 +389,23 @@ Outputs:
 | Index | Name | Type | Default |
 | --- | --- | --- | --- |
 | 0 | (exec) | `exec` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `chart` | string | `""` |  |
+| `preset` | select | `""` | ``, `line`, `smooth`, `step`, `area`, `area-stacked`, `scatter`, `bubble`, `monitor`, `bar`, `bar-stacked`, `bar-horizontal`, `combo`, `histogram`, `box`, `heatmap`, `candlestick`, `pie`, `donut`, `radar`, `polar`, `minimal`, `presentation`, `print`, `neon` |
+| `title` | string | `""` |  |
+| `xLabel` | string | `"X"` |  |
+| `yLabel` | string | `"Y"` |  |
+| `y2Label` | string | `""` |  |
+| `legendPos` | select | `"top-right"` | `top-right`, `top-left`, `bottom-right`, `bottom-left` |
+| `showLegend` | boolean | `true` |  |
+| `tickFormat` | select | `"auto"` | `auto`, `fixed`, `scientific` |
+| `logX` | boolean | `false` |  |
+| `logY` | boolean | `false` |  |
+| `refLines` | string | `""` |  |
 
 #### `plot_series` — Plot Series
 
@@ -545,6 +594,8 @@ Fields:
 
 #### `add` — Add
 
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
+
 Inputs:
 
 | Index | Name | Type | Default |
@@ -574,6 +625,8 @@ Outputs:
 | 0 | (unnamed) | `number` |  |
 
 #### `multiply` — Multiply
+
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
 
 Inputs:
 
@@ -908,6 +961,8 @@ Outputs:
 
 #### `min` — Min
 
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
+
 Inputs:
 
 | Index | Name | Type | Default |
@@ -922,6 +977,8 @@ Outputs:
 | 0 | (unnamed) | `number` |  |
 
 #### `max` — Max
+
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
 
 Inputs:
 
@@ -1140,6 +1197,8 @@ Outputs:
 
 #### `and` — AND
 
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
+
 Inputs:
 
 | Index | Name | Type | Default |
@@ -1154,6 +1213,8 @@ Outputs:
 | 0 | (unnamed) | `boolean` |  |
 
 #### `or` — OR
+
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
 
 Inputs:
 
@@ -1183,6 +1244,8 @@ Outputs:
 | 0 | (unnamed) | `boolean` |  |
 
 #### `xor` — XOR
+
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
 
 Inputs:
 
@@ -1216,6 +1279,8 @@ Outputs:
 ### String
 
 #### `concat` — Concat
+
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
 
 Inputs:
 
@@ -1409,7 +1474,9 @@ Outputs:
 
 ### Data
 
-#### `array_create` — Create Array
+#### `array_create` — Make Array
+
+Dynamic: `fields.count` (min 0, max 32, default 0). Inputs are named "0".."count-1" and become the array elements in order; count 0 makes an empty array.
 
 Inputs:
 
@@ -2402,5 +2469,5 @@ Wiring notes:
 - Variable types are number, string, boolean, and any; `container` adds array/set/map semantics (e.g. number+array = number[]).
 - Variables with scope="graph" are local to that graph/function and cannot be referenced from other graphs.
 - Use `is_valid` to test a nullable value; it returns a boolean and never throws on null/undefined.
-- Sequence, Switch, and Plot Graph pin counts are driven by fields, so pin indices depend on those counts.
+- Nodes with a `dynamic` entry have field-driven pins, so set those fields before computing pin indices.
 - The titles shown in the editor are not type strings; always use the `type` value from nodeTypes.

@@ -208,8 +208,8 @@ Additional rules:
 - Pin indices must exist. Out-of-range indices are not validated on import but the
   wire is dead, and generated code will fall back to defaults or `undefined`.
 - **Dynamic nodes change their pin count when their `fields` change.** Set
-  `fields.count` / `fields.seriesCount` **before** computing pin indices, then
-  re-check every connection after any change.
+  `fields.count` / `fields.seriesCount` / `fields.cases` / `fields.hasDefault`
+  **before** computing pin indices, then re-check every connection after any change.
 
 ### 5.2 Pin types
 
@@ -430,11 +430,20 @@ index order before the next starts.
 ### 8.7 `switch` — integer dispatch
 
 Inputs `[exec, value]`; outputs case exec pins `"0"`..`"count-1"` plus `"default"`.
-`fields.count` is 1–10 (default 3).
+`fields.count` is 1–32 (default 3). `fields.startIndex` (default 0) numbers the
+first case; `fields.hasDefault: false` removes the `default` pin.
 
 - `value` is floored (`Math.floor`).
 - The case pin whose **name** equals the floored value runs; otherwise `default`.
 - Case pins are the first `count` outputs; `default` is at index `count`.
+
+`switch_string` is the same with a `string` value: `fields.cases` is an array of
+1–32 strings (one pin each, exact case-sensitive match), followed by `default`
+unless `fields.hasDefault` is false.
+
+Operators with a `dynamic` entry (`add`, `multiply`, `min`, `max`, `and`, `or`,
+`xor`, `concat`) take `fields.count` inputs named `a`, `b`, `c`… (2–26).
+`array_create` (Make Array) takes 0–32 inputs named `"0"`, `"1"`…
 
 ### 8.8 `gate` and `do_once`
 
@@ -522,8 +531,10 @@ design terminating loops and base cases instead.
 
 1. **Use only catalogue types.** Titles in the editor ("Branch (if)", "For Loop") are
    not type strings; use `branch`, `forloop`, etc.
-2. **Compute dynamic pins first.** `sequence`/`switch` depend on `fields.count`;
-   `plot_graph` on `fields.seriesCount`. Set fields, then derive indices.
+2. **Compute dynamic pins first.** `sequence`/`switch`/`array_create` and the
+   multi-input operators depend on `fields.count`, `switch_string` on
+   `fields.cases`, `plot_graph` on `fields.seriesCount`. Set fields, then derive
+   indices.
 3. **Ids:** positive integers, unique per graph; keep `next*Id` above the maximum.
 4. **No dangling connections.** Every `fromNodeId`/`toNodeId` must exist in the same
    graph and every pin index must be within range for that node's current def.
@@ -558,7 +569,7 @@ design terminating loops and base cases instead.
 - [ ] At most one wire per input pin; at most one wire per **exec** output
       (data outputs may fan out).
 - [ ] Dynamic counts set before index calculation
-      (`sequence.count` 2–10, `switch.count` 1–10, `plot_graph.seriesCount` 1–16).
+      (`sequence.count` 2–10, `switch.count` 1–32, `plot_graph.seriesCount` 1–16).
 - [ ] `varId` values exist; variable names are valid identifiers and unique within
       their scope; `container`/`scope`/`graphId` are consistent.
 - [ ] `funcId` values exist; `inputNodeId`/`outputNodeId` point at boundary nodes in
@@ -753,7 +764,7 @@ Outputs:
 
 #### `switch` — Switch on Int
 
-Dynamic: `fields.count` (min 1, max 10, default 3). Outputs count case exec pins named "0".."count-1", then a "default" exec pin.
+Dynamic: `fields.count` (min 1, max 32, default 3). Outputs count case exec pins numbered from fields.startIndex, then a "default" exec pin unless fields.hasDefault is false.
 
 Inputs:
 
@@ -770,6 +781,38 @@ Outputs:
 | 1 | 1 | `exec` |  |
 | 2 | 2 | `exec` |  |
 | 3 | default | `exec` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `startIndex` | number | `0` |  |
+| `hasDefault` | boolean | `true` |  |
+
+#### `switch_string` — Switch on String
+
+Dynamic: `fields.cases` (min 1, max 32, default ["case 1","case 2"]). Outputs one exec pin per string in fields.cases (exact, case-sensitive match), then a "default" exec pin unless fields.hasDefault is false.
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | value | `string` | `""` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | case 1 | `exec` |  |
+| 1 | case 2 | `exec` |  |
+| 2 | default | `exec` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `hasDefault` | boolean | `true` |  |
 
 ### Layout
 
@@ -882,6 +925,23 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | (exec) | `exec` |  |
 
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `chart` | string | `""` |  |
+| `preset` | select | `""` | ``, `line`, `smooth`, `step`, `area`, `area-stacked`, `scatter`, `bubble`, `monitor`, `bar`, `bar-stacked`, `bar-horizontal`, `combo`, `histogram`, `box`, `heatmap`, `candlestick`, `pie`, `donut`, `radar`, `polar`, `minimal`, `presentation`, `print`, `neon` |
+| `title` | string | `""` |  |
+| `xLabel` | string | `"X"` |  |
+| `yLabel` | string | `"Y"` |  |
+| `y2Label` | string | `""` |  |
+| `legendPos` | select | `"top-right"` | `top-right`, `top-left`, `bottom-right`, `bottom-left` |
+| `showLegend` | boolean | `true` |  |
+| `tickFormat` | select | `"auto"` | `auto`, `fixed`, `scientific` |
+| `logX` | boolean | `false` |  |
+| `logY` | boolean | `false` |  |
+| `refLines` | string | `""` |  |
+
 #### `plot_series` — Plot Series
 
 Inputs:
@@ -931,6 +991,8 @@ Fields:
 
 | Key | Kind | Default | Options |
 | --- | --- | --- | --- |
+| `chart` | string | `""` |  |
+| `preset` | select | `""` | ``, `line`, `smooth`, `step`, `area`, `area-stacked`, `scatter`, `bubble`, `monitor`, `bar`, `bar-stacked`, `bar-horizontal`, `combo`, `histogram`, `box`, `heatmap`, `candlestick`, `pie`, `donut`, `radar`, `polar`, `minimal`, `presentation`, `print`, `neon` |
 | `label` | string | `"Data"` |  |
 | `color` | color | `"#00dc82"` |  |
 | `style` | select | `"line"` | `line`, `step`, `scatter`, `bar`, `area` |
@@ -964,6 +1026,48 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | x | `number` |  |
 | 1 | y | `number` |  |
+
+#### `http_fetch` — HTTP Fetch
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | url | `string` | `""` |
+| 2 | method | `string` | `"GET"` |
+| 3 | body | `any` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | data | `any` |  |
+| 2 | status | `number` |  |
+| 3 | ok | `boolean` |  |
+| 4 | error | `string` |  |
+
+#### `data_stream` — Data Stream
+
+Inputs:
+
+_none_
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | value | `number` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `source` | select | `"sine"` | `sine`, `random walk`, `noise`, `counter`, `constant` |
+| `frequency` | number | `0.1` |  |
+| `amplitude` | number | `1` |  |
+| `constant` | number | `0` |  |
 
 ### Constants
 
@@ -1025,6 +1129,8 @@ Fields:
 
 #### `add` — Add
 
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
+
 Inputs:
 
 | Index | Name | Type | Default |
@@ -1054,6 +1160,8 @@ Outputs:
 | 0 | (unnamed) | `number` |  |
 
 #### `multiply` — Multiply
+
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
 
 Inputs:
 
@@ -1388,6 +1496,8 @@ Outputs:
 
 #### `min` — Min
 
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
+
 Inputs:
 
 | Index | Name | Type | Default |
@@ -1402,6 +1512,8 @@ Outputs:
 | 0 | (unnamed) | `number` |  |
 
 #### `max` — Max
+
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
 
 Inputs:
 
@@ -1620,6 +1732,8 @@ Outputs:
 
 #### `and` — AND
 
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
+
 Inputs:
 
 | Index | Name | Type | Default |
@@ -1634,6 +1748,8 @@ Outputs:
 | 0 | (unnamed) | `boolean` |  |
 
 #### `or` — OR
+
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
 
 Inputs:
 
@@ -1663,6 +1779,8 @@ Outputs:
 | 0 | (unnamed) | `boolean` |  |
 
 #### `xor` — XOR
+
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
 
 Inputs:
 
@@ -1696,6 +1814,8 @@ Outputs:
 ### String
 
 #### `concat` — Concat
+
+Dynamic: `fields.count` (min 2, max 26, default 2). Inputs are named a, b, c… (fields.count of them) and are combined left to right.
 
 Inputs:
 
@@ -1889,7 +2009,9 @@ Outputs:
 
 ### Data
 
-#### `array_create` — Create Array
+#### `array_create` — Make Array
+
+Dynamic: `fields.count` (min 0, max 32, default 0). Inputs are named "0".."count-1" and become the array elements in order; count 0 makes an empty array.
 
 Inputs:
 
@@ -2211,6 +2333,227 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | (unnamed) | `boolean` |  |
 
+### Files
+
+#### `open_file` — Open File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | text | `string` |  |
+| 2 | fileName | `string` |  |
+| 3 | size | `number` |  |
+| 4 | ok | `boolean` |  |
+| 5 | error | `string` |  |
+
+#### `read_text_file` — Read Text File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | fileName | `string` | `""` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | text | `string` |  |
+| 2 | lines | `array` |  |
+| 3 | ok | `boolean` |  |
+| 4 | error | `string` |  |
+
+#### `load_file` — Load File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | data | `any` |  |
+| 2 | text | `string` |  |
+| 3 | success | `boolean` |  |
+| 4 | error | `string` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `format` | select | `"auto"` | `auto`, `json`, `csv`, `text` |
+| `hasHeader` | boolean | `true` |  |
+
+#### `parse_json` — Parse JSON
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | jsonText | `string` | `""` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | data | `any` |  |
+| 1 | ok | `boolean` |  |
+| 2 | isArray | `boolean` |  |
+| 3 | error | `string` |  |
+
+#### `parse_csv` — Parse CSV
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | csvText | `string` | `""` |
+| 1 | delimiter | `string` | `","` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | rows | `array` |  |
+| 1 | headers | `array` |  |
+| 2 | rowCount | `number` |  |
+| 3 | ok | `boolean` |  |
+| 4 | error | `string` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `hasHeader` | boolean | `true` |  |
+| `autoNumber` | boolean | `true` |  |
+| `emptyCell` | select | `"text"` | `text`, `null`, `zero` |
+
+#### `write_text_file` — Write Text File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | text | `string` | `""` |
+| 2 | fileName | `string` | `"output.txt"` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | ok | `boolean` |  |
+| 2 | error | `string` |  |
+
+#### `export_json` — Export JSON
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | data | `any` | `null` |
+| 2 | fileName | `string` | `"data.json"` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | jsonText | `string` |  |
+| 2 | ok | `boolean` |  |
+| 3 | error | `string` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `prettyPrint` | boolean | `true` |  |
+
+#### `export_csv` — Export CSV
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | rows | `array` |  |
+| 2 | fileName | `string` | `"data.csv"` |
+| 3 | delimiter | `string` | `","` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | csvText | `string` |  |
+| 2 | ok | `boolean` |  |
+| 3 | error | `string` |  |
+
+#### `download_file` — Download File
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | content | `any` |  |
+| 2 | filename | `string` | `"download.txt"` |
+| 3 | mime | `string` | `"text/plain"` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+
+#### `file_info` — File Info
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | fileName | `string` | `""` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | baseName | `string` |  |
+| 1 | extension | `string` |  |
+| 2 | mimeType | `string` |  |
+
+#### `format_path` — Format Path
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | folder | `string` | `""` |
+| 1 | name | `string` | `"file"` |
+| 2 | extension | `string` | `".txt"` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | path | `string` |  |
+
 ### Variables
 
 #### `get_variable` — Get Variable
@@ -2230,7 +2573,8 @@ Outputs:
 Notes:
 
 - varId must match an id in the top-level variables array.
-- The value pin adopts the variable's declared type and container (number/string/boolean/any × single/array/set/map).
+- The value pin adopts the variable's declared type (number, string, boolean, any) and container (single, array, set, map).
+- A container other than single adds `container` to the pin and changes its shape/color; array and set pins convert implicitly.
 - An `any` variable accepts every type, so use it when a data pin is typed array, object or series.
 - Output index 0 is the variable value.
 
@@ -2252,7 +2596,8 @@ Outputs:
 Notes:
 
 - varId must match an id in the top-level variables array.
-- The value pin adopts the variable's declared type and container (number/string/boolean/any × single/array/set/map).
+- The value pin adopts the variable's declared type (number, string, boolean, any) and container (single, array, set, map).
+- A container other than single adds `container` to the pin and changes its shape/color; array and set pins convert implicitly.
 - An `any` variable accepts every type, so use it when a data pin is typed array, object or series.
 - Output index 0 is the variable value; output index 1 is `is valid` (boolean).
 
@@ -2276,8 +2621,9 @@ Outputs:
 Notes:
 
 - varId must match an id in the top-level variables array.
-- The value pin adopts the variable's declared type and container (number/string/boolean/any × single/array/set/map).
-- An `any` variable accepts arrays and objects, so use it when a data pin is typed array or object.
+- The value pin adopts the variable's declared type (number, string, boolean, any) and container (single, array, set, map).
+- A container other than single adds `container` to the pin and changes its shape/color; array and set pins convert implicitly.
+- An `any` variable accepts every type, so use it when a data pin is typed array, object or series.
 - Input index 0 is the exec pin; input index 1 is the value. Reference the variable by id in `varId`; the node title comes from the variable name.
 
 ### Validation

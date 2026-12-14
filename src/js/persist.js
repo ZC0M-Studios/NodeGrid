@@ -295,6 +295,10 @@ function deserializeNode(data) {
   if (data.fields) {
     node.fields = {};
     for (const k of Object.keys(data.fields)) node.fields[k] = data.fields[k];
+    // Pin-shaping fields added after a file was saved take their defaults.
+    for (const f of node.def().fields || [])
+      if (f.affectsPins && node.fields[f.key] === undefined)
+        node.fields[f.key] = f.default;
   }
   if (data.inputDefaults) {
     node.inputDefaults = {};

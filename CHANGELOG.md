@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Add, Multiply, Min, Max, AND, OR, XOR and Concat accept any number of inputs through **+ Add pin**. Create Array is now **Make Array** and takes its elements as inputs. Saved graphs load unchanged. (src/js/nodes.js, src/js/runtime.js, src/js/codegen.js, src/js/codegen-targets.js, src/js/mathnotation.js)
+- Switch on Int has **Start index** and **Default pin** options and allows 32 cases. New **Switch on String** node with case names edited in the Inspector. (src/js/nodes.js, src/js/main.js, src/js/persist.js, tools/verify.mjs)
 - Sequence, Switch on Int and Plot Graph grow from a **+ Add pin** row on the node, and a generated pin can be removed from its right-click menu. Other wires stay connected, and dragging from an exec input now offers Sequence and Switch. (src/js/nodes.js, src/js/main.js, src/js/node-reference.js, tools/verify.mjs)
 - VS Code-style workbench: activity bar, primary and secondary side bars and a tabbed panel. Tabs, icons and view headers drag between them; drag the borders to resize; right-click to move or hide; the panel sits at the bottom, left or right and can be maximized. `Ctrl+B`, `Ctrl+Alt+B`, `Ctrl+J` and `` Ctrl+` `` toggle the parts and the terminal. (src/js/layout-model.js, src/js/panels.js, index.html, src/css/)
 - Chart system for the Plot panel: 17 chart types (line, step, spline, area, scatter, bubble, bar, horizontal bar, combo, histogram, box, heatmap, candlestick, pie, donut, radar, polar), a preset dropdown with 24 built-ins, a ⚙ drawer for titles, frame, axes, grid, legend, series, behaviour and reference lines, and one tab per named chart. (src/js/chart-*.js, index.html)

@@ -2381,6 +2381,165 @@ if (failures === 0) {
   is(r.plotWires, ["in2<" + s[0], "in3<" + s[2]], "pins: removing a series keeps the other series");
   is([r.floor, r.tail, r.stable, r.menu], [false, false, true, 2], "pins: minimum, tail pin, round-trip, menu def");
 }
+
+// ---- growable operators, switch options, switch on string ----
+{
+  run(`
+    (function () {
+      variables.length = 0;
+      functions.clear();
+      mainGraph.nodes.length = 0;
+      mainGraph.connections.length = 0;
+      setCurrentGraph(mainGraph);
+      const mk = (type, fields, defaults) => {
+        const n = new GNode(type, 0, 0);
+        Object.assign(n.fields, fields || {});
+        Object.assign(n.inputDefaults, defaults || {});
+        n.layout();
+        mainGraph.nodes.push(n);
+        return n;
+      };
+      const wire = (a, ap, b, bp) => mainGraph.connections.push(new GConnection(a.id, ap, b.id, bp));
+      let tail = mk("entry");
+      const chain = (node) => { wire(tail, 0, node, 0); tail = node; };
+      const show = (source) => { const pr = mk("print"); wire(source, 0, pr, 1); chain(pr); };
+
+      show(mk("add", { count: 3 }, { a: 1, b: 2, c: 3 }));
+      show(mk("multiply", { count: 4 }, { a: 2, b: 3, c: 4, d: 5 }));
+      show(mk("min", { count: 3 }, { a: 5, b: 2, c: 8 }));
+      show(mk("max", { count: 3 }, { a: 5, b: 2, c: 8 }));
+      show(mk("and", { count: 3 }, { a: true, b: true, c: false }));
+      show(mk("or", { count: 3 }, { a: false, b: false, c: true }));
+      show(mk("xor", { count: 3 }, { a: true, b: true, c: true }));
+      show(mk("concat", { count: 3 }, { a: "x", b: "y", c: "z" }));
+      const list = mk("array_create", { count: 3 }, { 0: 4, 1: 5, 2: 6 });
+      const sum = mk("array_sum");
+      wire(list, 0, sum, 0);
+      show(sum);
+      const none = mk("array_length");
+      wire(mk("array_create"), 0, none, 0);
+      show(none);
+
+      const fan = mk("sequence", { count: 6 });
+      chain(fan);
+      const say = (from, pinName, text) => {
+        const pr = mk("print", {}, { value: text });
+        wire(from, from.def().out.findIndex((p) => p.name === pinName), pr, 0);
+      };
+      const pick = (slot, type, fields, value) => {
+        const n = mk(type, fields, { value });
+        wire(fan, slot, n, 0);
+        return n;
+      };
+      const offset = pick(0, "switch", { startIndex: 5 }, 6);
+      say(offset, "6", "offset hit");
+      say(offset, "default", "offset miss");
+      const bare = pick(1, "switch", { hasDefault: false }, 99);
+      say(bare, "0", "bare hit");
+      const negative = pick(2, "switch", { startIndex: -2 }, -1.5);
+      say(negative, "-2", "floor hit");
+      say(negative, "default", "floor miss");
+      const word = pick(3, "switch_string", { cases: ["red", "green"] }, "green");
+      say(word, "red", "word red");
+      say(word, "green", "word green");
+      const other = pick(4, "switch_string", { cases: ["default", "two words"] }, "zz");
+      wire(other, 0, mk("print", {}, { value: "case named default" }), 0);
+      wire(other, 2, mk("print", {}, { value: "fallback" }), 0);
+      const spaced = pick(5, "switch_string", { cases: ["default", "two words"] }, "two words");
+      say(spaced, "two words", "spaced hit");
+    })()
+  `);
+  const expected = [
+    "6", "120", "2", "8", "false", "true", "true", "xyz", "15", "0",
+    "offset hit", "floor hit", "word green", "fallback", "spaced hit",
+  ];
+  const is = (actual, wanted, label) => {
+    const good = JSON.stringify(actual) === JSON.stringify(wanted);
+    ok(good, label);
+    if (!good) console.log("  got:", JSON.stringify(actual));
+  };
+  const played = JSON.parse(await asyncRun(`
+    await rtExecute({ graph: mainGraph, silent: false, animate: false, captureTrace: true });
+    return JSON.stringify(traceGetRun().steps.filter((s) => s.log).map((s) => s.log.text));
+  `));
+  is(played, expected, "growable nodes: Play output");
+
+  const printed = [];
+  vm.runInContext(
+    run("generateCode('javascript')"),
+    vm.createContext({ console: { log: (...a) => printed.push(a.map(String).join(" ")) } }),
+  );
+  is(printed, expected, "growable nodes: generated JS output matches");
+
+  const py = runPython(run("generateCode('python')"));
+  if (py.skipped) console.log("SKIP  growable nodes: Python not installed");
+  else {
+    if (py.err) console.log("  " + String(py.err.stderr || py.err).slice(0, 800));
+    is(py.out.split("\n").filter(Boolean), expected, "growable nodes: generated Python output matches");
+  }
+  const cppText = run("generateCode('cpp')");
+  ok(
+    !cppText.includes("Unsupported") &&
+      (cppText.match(/{/g) || []).length === (cppText.match(/}/g) || []).length,
+    "growable nodes: C++ generated with balanced braces",
+  );
+  ok(!run("generateCode('pseudocode')").includes("Unsupported"), "growable nodes: pseudocode generated");
+
+  const state = JSON.parse(run(`
+    (function () {
+      const before = JSON.stringify(exportGraph().mainGraph);
+      importGraph(exportGraph());
+      const stable = JSON.stringify(exportGraph().mainGraph) === before;
+      const byType = (type) => mainGraph.nodes.find((n) => n.type === type);
+
+      const add = byType("add");
+      removeVariadicPin(mainGraph, add, 1);
+      const defaults = JSON.stringify(add.inputDefaults);
+
+      const word = byType("switch_string");
+      const targets = () => mainGraph.connections
+        .filter((c) => c.fromNodeId === word.id)
+        .map((c) => word.def().out[c.fromPin].name)
+        .sort();
+      addVariadicPin(mainGraph, word);
+      const names = word.def().out.map((p) => p.name);
+      removeVariadicPin(mainGraph, word, 0);
+      const afterRemove = targets();
+      setNodePins(mainGraph, word, () => { word.fields.hasDefault = false; });
+      const noDefault = targets();
+
+      importGraph({
+        version: 2,
+        mainGraph: {
+          nodes: [
+            { id: 1, type: "add", x: 0, y: 0, inputDefaults: { a: 2, b: 3 } },
+            { id: 2, type: "switch", x: 0, y: 0, fields: { count: 2 } },
+            { id: 3, type: "array_create", x: 0, y: 0 },
+          ],
+          connections: [],
+        },
+      });
+      const old = mainGraph.nodes.map((n) => ({
+        pins: n.def().in.concat(n.def().out).map((p) => p.name).join(","),
+        fields: n.fields,
+      }));
+      return JSON.stringify({ stable, defaults, names, afterRemove, noDefault, old });
+    })()
+  `));
+  ok(state.stable, "growable nodes: save/load round-trip");
+  is(state.defaults, JSON.stringify({ a: 1, b: 3 }), "growable nodes: defaults follow their pins");
+  is(state.names, ["red", "green", "case 3", "default"], "switch on string: new case gets a free name");
+  is([state.afterRemove, state.noDefault], [["green"], ["green"]], "switch on string: removing cases keeps other wires");
+  is(
+    state.old,
+    [
+      { pins: "a,b,", fields: { count: 2 } },
+      { pins: ",value,0,1,default", fields: { count: 2, startIndex: 0, hasDefault: true } },
+      { pins: "array", fields: { count: 0 } },
+    ],
+    "growable nodes: old saves load unchanged",
+  );
+}
 }
 
 console.log(

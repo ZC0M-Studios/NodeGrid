@@ -386,16 +386,25 @@ function emitNode(ctx, node) {
       }
       return true;
     }
-    case "switch": {
+    case "switch":
+    case "switch_string": {
+      const text = node.type === "switch_string";
       const val = exprForInput(ctx, node, "value");
       const def = node.def();
-      pushLine(ctx, "switch (Math.floor(" + val + ")) {");
+      pushLine(
+        ctx,
+        "switch (" + (text ? "String(" : "Math.floor(") + val + ")) {",
+      );
       ctx.indent++;
       for (let i = 0; i < def.out.length; i++) {
         const p = def.out[i];
         if (p.type !== PIN_EXEC) continue;
-        if (p.name === "default") pushLine(ctx, "default: {");
-        else pushLine(ctx, "case " + p.name + ": {");
+        if (p.isDefault) pushLine(ctx, "default: {");
+        else
+          pushLine(
+            ctx,
+            "case " + (text ? JSON.stringify(p.name) : p.name) + ": {",
+          );
         ctx.indent++;
         emitExecChain(ctx, node, i);
         pushLine(ctx, "break;");
@@ -623,6 +632,11 @@ function exprForInput(ctx, node, pinName) {
   return exprForInputByIdx(ctx, node, idx);
 }
 
+// Every data input in pin order, for nodes with any number of operands.
+function codegenOperands(ctx, node) {
+  return node.def().in.map((_, i) => exprForInputByIdx(ctx, node, i));
+}
+
 function exprForInputByIdx(ctx, node, idx) {
   const def = node.def();
   const pin = def.in[idx];
@@ -707,7 +721,7 @@ function exprForOutput(ctx, node, outPinIdx) {
       break;
 
     case "array_create":
-      result = "[]";
+      result = "[" + codegenOperands(ctx, node).join(", ") + "]";
       break;
     case "array_get":
       result =
@@ -734,12 +748,7 @@ function exprForOutput(ctx, node, outPinIdx) {
       break;
 
     case "add":
-      result =
-        "(" +
-        exprForInput(ctx, node, "a") +
-        " + " +
-        exprForInput(ctx, node, "b") +
-        ")";
+      result = "(" + codegenOperands(ctx, node).join(" + ") + ")";
       break;
     case "subtract":
       result =
@@ -750,12 +759,7 @@ function exprForOutput(ctx, node, outPinIdx) {
         ")";
       break;
     case "multiply":
-      result =
-        "(" +
-        exprForInput(ctx, node, "a") +
-        " * " +
-        exprForInput(ctx, node, "b") +
-        ")";
+      result = "(" + codegenOperands(ctx, node).join(" * ") + ")";
       break;
     case "divide":
       result =
@@ -842,20 +846,10 @@ function exprForOutput(ctx, node, outPinIdx) {
       result = "((" + exprForInput(ctx, node, "x") + ") * 180 / Math.PI)";
       break;
     case "min":
-      result =
-        "Math.min(" +
-        exprForInput(ctx, node, "a") +
-        ", " +
-        exprForInput(ctx, node, "b") +
-        ")";
+      result = "Math.min(" + codegenOperands(ctx, node).join(", ") + ")";
       break;
     case "max":
-      result =
-        "Math.max(" +
-        exprForInput(ctx, node, "a") +
-        ", " +
-        exprForInput(ctx, node, "b") +
-        ")";
+      result = "Math.max(" + codegenOperands(ctx, node).join(", ") + ")";
       break;
     case "atan2":
       result =
@@ -928,14 +922,14 @@ function exprForOutput(ctx, node, outPinIdx) {
       result = "0";
       break;
 
-    case "xor":
-      result =
-        "(!!" +
-        exprForInput(ctx, node, "a") +
-        " !== !!" +
-        exprForInput(ctx, node, "b") +
-        ")";
+    case "xor": {
+      const [first, ...rest] = codegenOperands(ctx, node);
+      result = rest.reduce(
+        (acc, e) => "(" + acc + " !== !!" + e + ")",
+        "!!" + first,
+      );
       break;
+    }
     case "select":
       result =
         "(" +
@@ -1150,20 +1144,10 @@ function exprForOutput(ctx, node, outPinIdx) {
         ")";
       break;
     case "and":
-      result =
-        "(" +
-        exprForInput(ctx, node, "a") +
-        " && " +
-        exprForInput(ctx, node, "b") +
-        ")";
+      result = "(" + codegenOperands(ctx, node).join(" && ") + ")";
       break;
     case "or":
-      result =
-        "(" +
-        exprForInput(ctx, node, "a") +
-        " || " +
-        exprForInput(ctx, node, "b") +
-        ")";
+      result = "(" + codegenOperands(ctx, node).join(" || ") + ")";
       break;
     case "not":
       result = "(!" + exprForInput(ctx, node, "x") + ")";
@@ -1171,11 +1155,11 @@ function exprForOutput(ctx, node, outPinIdx) {
 
     case "concat":
       result =
-        "(String(" +
-        exprForInput(ctx, node, "a") +
-        ") + String(" +
-        exprForInput(ctx, node, "b") +
-        "))";
+        "(" +
+        codegenOperands(ctx, node)
+          .map((e) => "String(" + e + ")")
+          .join(" + ") +
+        ")";
       break;
     case "to_string":
       result = "String(" + exprForInput(ctx, node, "value") + ")";

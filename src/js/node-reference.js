@@ -188,6 +188,8 @@ function buildNodeReferenceEntry(type) {
     const def = getNodeDef({ type: type, fields: {} });
     entry.inputs = nodeRefPinList(def.in);
     entry.outputs = nodeRefPinList(def.out);
+    const fields = nodeRefFieldList(base);
+    if (fields.length) entry.fields = fields;
     return entry;
   }
 
@@ -259,7 +261,7 @@ function buildNodeReference() {
       "Connections that bridge different data types render as a gradient and are coerced automatically by the runtime and codegen.",
       "For unconnected data inputs, put values in `inputDefaults` keyed by the pin name (not by index).",
       "Literal nodes keep their value in `fields.value`.",
-      "Dynamic nodes take their pin counts from `fields`: Sequence/Switch use `fields.count`, Plot Graph uses `fields.seriesCount`.",
+      "Dynamic nodes take their pins from `fields`: Plot Graph uses `fields.seriesCount`, Switch on String uses the `fields.cases` array, the others use `fields.count`. Each node's `dynamic` entry gives the field and its range.",
       "Variable nodes must set `varId` to an id in the top-level `variables` array.",
       "Make every node id unique, and set nextNodeId/nextVariableId/nextFunctionId above the largest id used.",
     ],
@@ -333,7 +335,7 @@ function buildNodeReference() {
       "Variable types are number, string, boolean, and any; `container` adds array/set/map semantics (e.g. number+array = number[]).",
       "Variables with scope=\"graph\" are local to that graph/function and cannot be referenced from other graphs.",
       "Use `is_valid` to test a nullable value; it returns a boolean and never throws on null/undefined.",
-      "Sequence, Switch, and Plot Graph pin counts are driven by fields, so pin indices depend on those counts.",
+      "Nodes with a `dynamic` entry have field-driven pins, so set those fields before computing pin indices.",
       "The titles shown in the editor are not type strings; always use the `type` value from nodeTypes.",
     ],
   };
@@ -474,7 +476,7 @@ function buildNodeReferenceMarkdown() {
           ", max " +
           d.max +
           ", default " +
-          d.default +
+          JSON.stringify(d.default) +
           "). " +
           d.effect,
       );

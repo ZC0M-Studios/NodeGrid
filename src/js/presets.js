@@ -115,8 +115,12 @@ function _localVar(b, fn, name, type, defaultValue) {
 // A node or [node, outPin] is wired in; any other value is typed into the pin.
 function _op(b, type, x, y, args, opts) {
   const n = _node(b, type, x, y, opts);
-  const pins = NODE_DEFS[type].in.filter((p) => p.type !== PIN_EXEC);
-  const offset = NODE_DEFS[type].in.length - pins.length;
+  // Variadic nodes only have their pins on an instantiated def.
+  const def = NODE_DEFS[type].variadic
+    ? getNodeDef({ type, fields: (opts && opts.fields) || {} })
+    : NODE_DEFS[type];
+  const pins = def.in.filter((p) => p.type !== PIN_EXEC);
+  const offset = def.in.length - pins.length;
   args.forEach((arg, i) => {
     if (Array.isArray(arg)) _wire(b, arg[0], arg[1], n, i + offset);
     else if (arg && typeof arg === "object") _wire(b, arg, 0, n, i + offset);

@@ -517,13 +517,16 @@ async function execNode(graph, node, env) {
       }
       return "branched";
     }
-    case "switch": {
-      const val = Math.floor(Number(evalInput(graph, node, "value", env)));
+    case "switch":
+    case "switch_string": {
+      const raw = evalInput(graph, node, "value", env);
+      const val =
+        node.type === "switch" ? String(Math.floor(Number(raw))) : String(raw);
       const def = node.def();
       let idx = def.out.findIndex(
-        (p) => p.type === PIN_EXEC && p.name === String(val),
+        (p) => p.type === PIN_EXEC && !p.isDefault && p.name === val,
       );
-      if (idx === -1) idx = def.out.findIndex((p) => p.name === "default");
+      if (idx === -1) idx = def.out.findIndex((p) => p.isDefault);
       if (idx !== -1) await execChain(graph, node, idx, env);
       return "branched";
     }
@@ -832,6 +835,11 @@ function evalOutput(graph, node, outPinIdx, env) {
   return v;
 }
 
+// Every data input in pin order, for nodes with any number of operands.
+function rtOperands(graph, node, env) {
+  return node.def().in.map((_, i) => evalInputByIdx(graph, node, i, env));
+}
+
 function evalOutputActive(graph, node, outPinIdx, env) {
   switch (node.type) {
     case "number_literal":
@@ -850,7 +858,7 @@ function evalOutputActive(graph, node, outPinIdx, env) {
         : 0;
 
     case "array_create":
-      return [];
+      return rtOperands(graph, node, env);
     case "array_get": {
       const arr = evalInput(graph, node, "array", env);
       const idx = Number(evalInput(graph, node, "index", env));
@@ -870,20 +878,18 @@ function evalOutputActive(graph, node, outPinIdx, env) {
     }
 
     case "add":
-      return (
-        Number(evalInput(graph, node, "a", env)) +
-        Number(evalInput(graph, node, "b", env))
-      );
+      return rtOperands(graph, node, env)
+        .map(Number)
+        .reduce((a, b) => a + b);
     case "subtract":
       return (
         Number(evalInput(graph, node, "a", env)) -
         Number(evalInput(graph, node, "b", env))
       );
     case "multiply":
-      return (
-        Number(evalInput(graph, node, "a", env)) *
-        Number(evalInput(graph, node, "b", env))
-      );
+      return rtOperands(graph, node, env)
+        .map(Number)
+        .reduce((a, b) => a * b);
     case "divide": {
       const b = Number(evalInput(graph, node, "b", env));
       return Number(evalInput(graph, node, "a", env)) / b;
@@ -940,15 +946,9 @@ function evalOutputActive(graph, node, outPinIdx, env) {
     case "rad2deg":
       return (Number(evalInput(graph, node, "x", env)) * 180) / Math.PI;
     case "min":
-      return Math.min(
-        Number(evalInput(graph, node, "a", env)),
-        Number(evalInput(graph, node, "b", env)),
-      );
+      return Math.min(...rtOperands(graph, node, env).map(Number));
     case "max":
-      return Math.max(
-        Number(evalInput(graph, node, "a", env)),
-        Number(evalInput(graph, node, "b", env)),
-      );
+      return Math.max(...rtOperands(graph, node, env).map(Number));
     case "atan2":
       return Math.atan2(
         Number(evalInput(graph, node, "y", env)),
@@ -990,9 +990,8 @@ function evalOutputActive(graph, node, outPinIdx, env) {
     }
 
     case "xor":
-      return (
-        !!evalInput(graph, node, "a", env) !== !!evalInput(graph, node, "b", env)
-      );
+      // True for an odd number of true inputs, matching chained XOR.
+      return rtOperands(graph, node, env).reduce((acc, v) => acc !== !!v, false);
     case "select":
       return evalInput(graph, node, "condition", env)
         ? evalInput(graph, node, "ifTrue", env)
@@ -1153,21 +1152,18 @@ function evalOutputActive(graph, node, outPinIdx, env) {
         Number(evalInput(graph, node, "b", env))
       );
     case "and":
-      return (
-        !!evalInput(graph, node, "a", env) && !!evalInput(graph, node, "b", env)
-      );
+      return node
+        .def()
+        .in.every((_, i) => !!evalInputByIdx(graph, node, i, env));
     case "or":
-      return (
-        !!evalInput(graph, node, "a", env) || !!evalInput(graph, node, "b", env)
-      );
+      return node
+        .def()
+        .in.some((_, i) => !!evalInputByIdx(graph, node, i, env));
     case "not":
       return !evalInput(graph, node, "x", env);
 
     case "concat":
-      return (
-        String(evalInput(graph, node, "a", env)) +
-        String(evalInput(graph, node, "b", env))
-      );
+      return rtOperands(graph, node, env).map(String).join("");
     case "to_string":
       return String(evalInput(graph, node, "value", env));
 

@@ -38,7 +38,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | 24 | Test | `681d6980-4826-40cb-b69b-09966851a208` | [`tools/verify.mjs:1`](tools/verify.mjs#L1) | Headless verifier |
 | 25 | Architecture | `93be0a2b-3ac1-4fe6-8b44-36c6bb929eeb` | [`tools/workspace.mjs:2`](tools/workspace.mjs#L2) | Workspace CLI |
 | 26 | Architecture | `3e362c3c-d2ec-4631-b8a4-9cd718d1ed30` | [`src/js/themes.js:1`](src/js/themes.js#L1) | Theme tokens |
-| 27 | Risk | `1bc16d3c-dfb4-459d-90ca-168dc32b0a05` | [`src/js/presets.js:582`](src/js/presets.js#L582) | Recursive presets avoid two codegen gaps |
+| 27 | Risk | `1bc16d3c-dfb4-459d-90ca-168dc32b0a05` | [`src/js/presets.js:586`](src/js/presets.js#L586) | Recursive presets avoid two codegen gaps |
 | 28 | Architecture | `62a3fda7-cbf2-4003-ac7a-974fbca56c37` | [`src/js/chart-data.js:1`](src/js/chart-data.js#L1) | Chart data |
 | 29 | Architecture | `e75dc1cf-d31e-404c-bd03-76a44c0d32fc` | [`src/js/chart-panel.js:1`](src/js/chart-panel.js#L1) | Chart panel |
 | 30 | Architecture | `38861f29-1042-4168-9b20-93855702b5c1` | [`src/js/chart-render.js:1`](src/js/chart-render.js#L1) | Chart renderer |
@@ -173,7 +173,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 | ID | Kind | Lines | Title | Note |
 | ---: | --- | --- | --- | --- |
 | 15 | Architecture | 1 | Graph presets | Built-in and browser-stored custom graph presets. |
-| 27 | Risk | 582 | Recursive presets avoid two codegen gaps | Python/C++ targets emit no `global` for functions that assign globals, and repeat a call for each read of its result; keep preset functions to locals, array writes and no data outputs until fixed. |
+| 27 | Risk | 586 | Recursive presets avoid two codegen gaps | Python/C++ targets emit no `global` for functions that assign globals, and repeat a call for each read of its result; keep preset functions to locals, array writes and no data outputs until fixed. |
 
 ### src/js/runtime.js
 
@@ -254,7 +254,7 @@ Every comment anchor in this repository is indexed here with its stable short ID
 
 | ID | Kind | Location | Title | Note |
 | ---: | --- | --- | --- | --- |
-| 27 | Risk | [`src/js/presets.js:582`](src/js/presets.js#L582) | Recursive presets avoid two codegen gaps | Python/C++ targets emit no `global` for functions that assign globals, and repeat a call for each read of its result; keep preset functions to locals, array writes and no data outputs until fixed. |
+| 27 | Risk | [`src/js/presets.js:586`](src/js/presets.js#L586) | Recursive presets avoid two codegen gaps | Python/C++ targets emit no `global` for functions that assign globals, and repeat a call for each read of its result; keep preset functions to locals, array writes and no data outputs until fixed. |
 
 ## Anchor kinds
 

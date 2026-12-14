@@ -503,13 +503,66 @@ const NODE_DEFS = {
       field: "count",
       label: "Cases",
       min: 1,
-      max: 10,
+      max: 32,
       default: 3,
-      pin: (i) => ({ name: String(i), type: PIN_EXEC }),
-      tail: [{ name: "default", type: PIN_EXEC }],
+      pin: (i, node) => ({
+        name: String(switchStartIndex(node) + i),
+        type: PIN_EXEC,
+      }),
+      tail: switchDefaultTail,
       effect:
-        "Outputs count case exec pins named \"0\"..\"count-1\", then a \"default\" exec pin.",
+        "Outputs count case exec pins numbered from fields.startIndex, then a \"default\" exec pin unless fields.hasDefault is false.",
     },
+    fields: [
+      {
+        key: "startIndex",
+        label: "Start index",
+        kind: "number",
+        default: 0,
+        step: 1,
+        affectsPins: true,
+      },
+      {
+        key: "hasDefault",
+        label: "Default pin",
+        kind: "boolean",
+        default: true,
+        affectsPins: true,
+      },
+    ],
+  },
+  switch_string: {
+    title: "Switch on String",
+    category: "Flow",
+    color: "#4CAF50",
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "value", type: PIN_STRING, default: "" },
+    ],
+    out: [],
+    variadic: {
+      side: "out",
+      field: "cases",
+      list: true,
+      label: "Cases",
+      min: 1,
+      max: 32,
+      default: ["case 1", "case 2"],
+      newItem: nextCaseName,
+      pin: (i, node, item) => ({ name: String(item), type: PIN_EXEC }),
+      tail: switchDefaultTail,
+      effect:
+        "Outputs one exec pin per string in fields.cases (exact, case-sensitive match), then a \"default\" exec pin unless fields.hasDefault is false.",
+    },
+    fields: [
+      {
+        key: "hasDefault",
+        label: "Default pin",
+        kind: "boolean",
+        default: true,
+        affectsPins: true,
+      },
+    ],
   },
 
   // ---- Layout / annotation ----
@@ -798,9 +851,9 @@ const NODE_DEFS = {
   },
 
   // ---- Math ----
-  add: mathBin("+", "Add"),
+  add: variadicInputs(mathBin("+", "Add")),
   subtract: mathBin("-", "Subtract"),
-  multiply: mathBin("*", "Multiply"),
+  multiply: variadicInputs(mathBin("*", "Multiply")),
   divide: mathBin("/", "Divide"),
   modulo: mathBin("%", "Modulo"),
   power: mathBin("^", "Power"),
@@ -833,8 +886,8 @@ const NODE_DEFS = {
   log10: mathUnary("Log10"),
   deg2rad: mathUnary("DegToRad"),
   rad2deg: mathUnary("RadToDeg"),
-  min: numBin("Min"),
-  max: numBin("Max"),
+  min: variadicInputs(numBin("Min")),
+  max: variadicInputs(numBin("Max")),
   atan2: {
     title: "Atan2",
     category: "Math",
@@ -913,7 +966,7 @@ const NODE_DEFS = {
   less: cmp("<", "Less"),
   greater_eq: cmp(">=", "Greater or Equal"),
   less_eq: cmp("<=", "Less or Equal"),
-  and: {
+  and: variadicInputs({
     title: "AND",
     category: "Logic",
     color: "#E91E63",
@@ -922,8 +975,8 @@ const NODE_DEFS = {
       { name: "b", type: PIN_BOOLEAN, default: false },
     ],
     out: [{ name: "", type: PIN_BOOLEAN }],
-  },
-  or: {
+  }),
+  or: variadicInputs({
     title: "OR",
     category: "Logic",
     color: "#E91E63",
@@ -932,7 +985,7 @@ const NODE_DEFS = {
       { name: "b", type: PIN_BOOLEAN, default: false },
     ],
     out: [{ name: "", type: PIN_BOOLEAN }],
-  },
+  }),
   not: {
     title: "NOT",
     category: "Logic",
@@ -940,7 +993,7 @@ const NODE_DEFS = {
     in: [{ name: "x", type: PIN_BOOLEAN, default: false }],
     out: [{ name: "", type: PIN_BOOLEAN }],
   },
-  xor: {
+  xor: variadicInputs({
     title: "XOR",
     category: "Logic",
     color: "#E91E63",
@@ -949,7 +1002,7 @@ const NODE_DEFS = {
       { name: "b", type: PIN_BOOLEAN, default: false },
     ],
     out: [{ name: "", type: PIN_BOOLEAN }],
-  },
+  }),
   select: {
     title: "Select",
     category: "Logic",
@@ -963,7 +1016,7 @@ const NODE_DEFS = {
   },
 
   // ---- String ----
-  concat: {
+  concat: variadicInputs({
     title: "Concat",
     category: "String",
     color: "#9C27B0",
@@ -972,7 +1025,7 @@ const NODE_DEFS = {
       { name: "b", type: PIN_ANY, default: "" },
     ],
     out: [{ name: "", type: PIN_STRING }],
-  },
+  }),
   to_string: {
     title: "To String",
     category: "String",
@@ -1079,11 +1132,22 @@ const NODE_DEFS = {
 
   // ---- Arrays ----
   array_create: {
-    title: "Create Array",
+    title: "Make Array",
     category: "Data",
     color: "#FF9800",
     in: [],
     out: [{ name: "array", type: PIN_ARRAY }],
+    variadic: {
+      side: "in",
+      field: "count",
+      label: "Items",
+      min: 0,
+      max: 32,
+      default: 0,
+      pin: (i) => ({ name: String(i), type: PIN_ANY, default: 0 }),
+      effect:
+        "Inputs are named \"0\"..\"count-1\" and become the array elements in order; count 0 makes an empty array.",
+    },
   },
   array_push: {
     title: "Array Push",
@@ -1675,9 +1739,16 @@ function nodeOwningGraph(nodeId) {
 }
 
 // ---- Variadic pins ----
-// A def with `variadic` has fixed pins on `side`, then N generated pins (N is
-// stored in node.fields[field]), then the optional fixed `tail` pins.
+// A def with `variadic` has fixed pins on `side`, then N generated pins, then
+// whatever `tail(node)` returns. N is node.fields[field], or the length of that
+// array when `list` is set (one entry names each pin).
+function variadicList(node, v) {
+  const value = node.fields && node.fields[v.field];
+  return Array.isArray(value) ? value : v.default;
+}
+
 function variadicCount(node, v) {
+  if (v.list) return Math.min(v.max, variadicList(node, v).length);
   const n = Number(node.fields && node.fields[v.field]);
   if (!Number.isFinite(n)) return v.default;
   return Math.max(v.min, Math.min(v.max, n | 0));
@@ -1687,8 +1758,53 @@ function buildVariadicDef(node, base) {
   const v = base.variadic;
   const pins = base[v.side].slice();
   const count = variadicCount(node, v);
-  for (let i = 0; i < count; i++) pins.push(v.pin(i));
-  return Object.assign({}, base, { [v.side]: pins.concat(v.tail || []) });
+  const list = v.list ? variadicList(node, v) : null;
+  for (let i = 0; i < count; i++)
+    pins.push(v.pin(i, node, list ? list[i] : undefined));
+  return Object.assign({}, base, {
+    [v.side]: v.tail ? pins.concat(v.tail(node)) : pins,
+  });
+}
+
+// Turns a two-input operator into one that grows: a, b, then c, d, …
+function variadicInputs(def) {
+  const { type, default: fallback } = def.in[0];
+  return Object.assign({}, def, {
+    in: [],
+    variadic: {
+      side: "in",
+      field: "count",
+      label: "Inputs",
+      min: 2,
+      max: 26,
+      default: 2,
+      pin: (i) => ({
+        name: String.fromCharCode(97 + i),
+        type,
+        default: fallback,
+      }),
+      effect:
+        "Inputs are named a, b, c… (fields.count of them) and are combined left to right.",
+    },
+  });
+}
+
+function switchStartIndex(node) {
+  const n = Number(node.fields && node.fields.startIndex);
+  return Number.isFinite(n) ? Math.trunc(n) : 0;
+}
+
+// `isDefault` marks the fallback pin, so a string case may also be "default".
+function switchDefaultTail(node) {
+  return node.fields && node.fields.hasDefault === false
+    ? []
+    : [{ name: "default", type: PIN_EXEC, isDefault: true }];
+}
+
+function nextCaseName(list) {
+  let i = list.length + 1;
+  while (list.includes("case " + i)) i++;
+  return "case " + i;
 }
 
 function canAddPin(node) {
@@ -1762,7 +1878,8 @@ function addVariadicPin(graph, node) {
     graph,
     node,
     () => {
-      node.fields[v.field] = count + 1;
+      const list = v.list ? variadicList(node, v) : null;
+      node.fields[v.field] = list ? list.concat(v.newItem(list)) : count + 1;
     },
     { [v.side]: (i) => (i < at ? i : i + 1) },
   );
@@ -1774,11 +1891,14 @@ function removeVariadicPin(graph, node, pinIndex) {
   const v = base && base.variadic;
   if (!v || !canRemovePin(node, v.side, pinIndex)) return false;
   const count = variadicCount(node, v);
+  const slot = pinIndex - base[v.side].length;
   setNodePins(
     graph,
     node,
     () => {
-      node.fields[v.field] = count - 1;
+      node.fields[v.field] = v.list
+        ? variadicList(node, v).filter((_, i) => i !== slot)
+        : count - 1;
     },
     {
       [v.side]: (i) => (i < pinIndex ? i : i === pinIndex ? -1 : i - 1),
@@ -1888,7 +2008,9 @@ class GNode {
     // Seed the dynamic pin count so the def is computable.
     const variadic = baseDef.variadic;
     if (variadic && this.fields[variadic.field] === undefined) {
-      this.fields[variadic.field] = variadic.default;
+      this.fields[variadic.field] = variadic.list
+        ? variadic.default.slice()
+        : variadic.default;
     }
 
     const def = getNodeDef(this) || baseDef;
@@ -1985,6 +2107,10 @@ class GNode {
     const titleLen = this.displayTitle().length;
     const chipPad = def.isVariableNode ? 24 : 0;
     this.w = Math.max(160, titleLen * 9 + 40 + chipPad);
+    if (def.variadic && def.variadic.list) {
+      const longest = Math.max(0, ...def.out.map((p) => p.name.length));
+      this.w = Math.max(this.w, longest * 7 + 110);
+    }
   }
 
   // Pin geometry — returns world-space x,y for a pin

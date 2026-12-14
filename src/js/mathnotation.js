@@ -624,6 +624,14 @@ function astForInput(ctx, node, pinName) {
   return astForInputByIdx(ctx, node, idx);
 }
 
+function mathOperands(ctx, node) {
+  return node.def().in.map((_, i) => astForInputByIdx(ctx, node, i));
+}
+
+function mathFold(ctx, node, op, prec) {
+  return mathOperands(ctx, node).reduce((a, b) => mkBin(op, a, b, prec));
+}
+
 function astForInputByIdx(ctx, node, idx) {
   const def = node.def();
   const pin = def.in[idx];
@@ -705,11 +713,11 @@ function astForOutputInner(ctx, node, outPinIdx) {
 
     // ---- arithmetic ----
     case "add":
-      return mkBin("+", inp("a"), inp("b"), MP_ADD);
+      return mathFold(ctx, node, "+", MP_ADD);
     case "subtract":
       return mkBin("−", inp("a"), inp("b"), MP_ADD, MP_ADD + 1);
     case "multiply":
-      return mkBin("⋅", inp("a"), inp("b"), MP_MUL);
+      return mathFold(ctx, node, "⋅", MP_MUL);
     case "modulo":
       return mkBin("mod", inp("a"), inp("b"), MP_ADD, MP_ADD + 1);
     case "divide":
@@ -758,9 +766,9 @@ function astForOutputInner(ctx, node, outPinIdx) {
     case "sign":
       return mkCall(mkText("sgn"), [inp("x")]);
     case "min":
-      return mkCall(mkText("min"), [inp("a"), inp("b")]);
+      return mkCall(mkText("min"), mathOperands(ctx, node));
     case "max":
-      return mkCall(mkText("max"), [inp("a"), inp("b")]);
+      return mkCall(mkText("max"), mathOperands(ctx, node));
     case "atan2":
       return mkCall(mkText("atan2"), [inp("y"), inp("x")]);
     case "deg2rad":
@@ -806,11 +814,11 @@ function astForOutputInner(ctx, node, outPinIdx) {
     case "less_eq":
       return mkBin("≤", inp("a"), inp("b"), MP_CMP);
     case "and":
-      return mkBin("∧", inp("a"), inp("b"), MP_AND);
+      return mathFold(ctx, node, "∧", MP_AND);
     case "or":
-      return mkBin("∨", inp("a"), inp("b"), MP_OR);
+      return mathFold(ctx, node, "∨", MP_OR);
     case "xor":
-      return mkBin("⊕", inp("a"), inp("b"), MP_OR);
+      return mathFold(ctx, node, "⊕", MP_OR);
     case "not":
       return mkUn("¬", inp("x"), MP_NOT, MP_NOT);
     case "select": {
