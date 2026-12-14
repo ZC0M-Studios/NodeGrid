@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Graph-saved enums and structures, Object variables, polymorphic Switch dispatch, and customizable comment blocks
 - Built-in presets: Binary Search (beginner), recursive Quicksort (advanced) and Dijkstra Shortest Path (expert), with verifier checks on their results. (src/js/presets.js, tools/verify.mjs)
 - Built-in themes (Phase 7): High Contrast (black/white surfaces, brighter green accent) and Midnight (deep navy surfaces, teal accent) inherit `dark` through THEME_BUILTIN_EXTENDS and are listed automatically by getThemeOptions() via THEME_BUILTIN_NAMES; overrides, export naming and imported themes that extend a variant keep working. (src/js/themes.js, tools/verify.mjs, README.md)
 - Theme inheritance (Phase 6): user themes and built-ins can declare an `extends` parent, resolved parent-first with cycle protection before `themeOverrides`; import validates the parent (dangling references are dropped) and export round-trips the field. Settings → Appearance shows the parent next to the token count. (src/js/themes.js, src/js/settings.js, tools/verify.mjs, README.md)

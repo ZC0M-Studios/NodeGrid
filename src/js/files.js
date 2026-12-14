@@ -408,6 +408,54 @@ const NG_HELPER_DEPS = {
   ngExportCsv: ["ngToCsv", "ngSaveFile"],
 };
 
+function ngSwitchEqual(a, b, pairs) {
+  if (Object.is(a, b)) return true;
+  if (
+    a === null ||
+    b === null ||
+    typeof a !== "object" ||
+    typeof b !== "object"
+  )
+    return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  pairs = pairs || new WeakMap();
+  if (pairs.has(a)) return pairs.get(a) === b;
+  pairs.set(a, b);
+  if (a instanceof Set || b instanceof Set) {
+    if (!(a instanceof Set && b instanceof Set) || a.size !== b.size)
+      return false;
+    const remaining = Array.from(b);
+    for (const value of a) {
+      const index = remaining.findIndex((other) =>
+        ngSwitchEqual(value, other, pairs),
+      );
+      if (index < 0) return false;
+      remaining.splice(index, 1);
+    }
+    return true;
+  }
+  if (a instanceof Map || b instanceof Map) {
+    if (!(a instanceof Map && b instanceof Map) || a.size !== b.size)
+      return false;
+    for (const [key, value] of a) {
+      if (!b.has(key) || !ngSwitchEqual(value, b.get(key), pairs))
+        return false;
+    }
+    return true;
+  }
+  const keysA = Object.keys(a).sort();
+  const keysB = Object.keys(b).sort();
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    if (
+      keysA[i] !== keysB[i] ||
+      !ngSwitchEqual(a[keysA[i]], b[keysB[i]], pairs)
+    )
+      return false;
+  }
+  return true;
+}
+
 function ngHelperSource(names) {
   const done = new Set();
   const out = [];

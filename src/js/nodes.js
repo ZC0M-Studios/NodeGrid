@@ -166,6 +166,14 @@ function canonicalPinDescriptor(pinOrType, containerOverride) {
     };
   }
   if (type === PIN_OBJECT) {
+    if (container !== CONTAINER_MAP) {
+      return {
+        type,
+        element: PIN_OBJECT,
+        container,
+        wildcard: false,
+      };
+    }
     return {
       type,
       element: PIN_ANY,
@@ -201,7 +209,7 @@ function pinShapeFor(pinOrType) {
   const desc = canonicalPinDescriptor(pinOrType);
   if (desc.type === PIN_EXEC) return "exec";
   if (desc.type === PIN_ARRAY) return "square";
-  if (desc.type === PIN_OBJECT) return "hex";
+  if (desc.type === PIN_OBJECT && desc.container === CONTAINER_MAP) return "hex";
   return containerShape(desc.container);
 }
 
@@ -209,7 +217,14 @@ function pinTypeLabel(pinOrType) {
   const desc = canonicalPinDescriptor(pinOrType);
   if (desc.type === PIN_EXEC) return "exec";
   if (desc.type === PIN_ARRAY) return "array";
-  if (desc.type === PIN_OBJECT) return "object";
+  if (desc.type === PIN_OBJECT) {
+    if (desc.container === CONTAINER_MAP) return "object";
+    return "object" + containerSymbol(desc.container);
+  }
+  const dataType = typeof getDataTypeDefinition === "function"
+    ? getDataTypeDefinition(desc.type)
+    : null;
+  if (dataType) return (desc.type.startsWith("enum:") ? "Enum " : "Struct ") + dataType.name;
   if (desc.container === CONTAINER_SINGLE) return desc.type;
   return desc.type + containerSymbol(desc.container);
 }
@@ -242,6 +257,24 @@ function pinConnectionInfo(fromPin, toPin) {
 
   // `any` (single) is a full wildcard and keeps its existing graph semantics.
   if (from.wildcard || to.wildcard) {
+    result.ok = true;
+    return result;
+  }
+
+  const fromStruct =
+    String(from.type).startsWith("struct:") &&
+    from.container === CONTAINER_SINGLE;
+  const toStruct =
+    String(to.type).startsWith("struct:") &&
+    to.container === CONTAINER_SINGLE;
+  if (
+    (from.type === PIN_OBJECT &&
+      from.container === CONTAINER_SINGLE &&
+      toStruct) ||
+    (to.type === PIN_OBJECT &&
+      to.container === CONTAINER_SINGLE &&
+      fromStruct)
+  ) {
     result.ok = true;
     return result;
   }
@@ -309,6 +342,12 @@ function convertPinValue(value, fromPin, toPin) {
 function variableSpecFromPin(pin) {
   const desc = canonicalPinDescriptor(pin);
   if (desc.type === PIN_EXEC) return null;
+  if (desc.type === PIN_OBJECT)
+    return {
+      type: VAR_TYPE_OBJECT,
+      container:
+        desc.container === CONTAINER_MAP ? CONTAINER_SINGLE : desc.container,
+    };
   if (desc.container === CONTAINER_ARRAY)
     return {
       type:
@@ -338,6 +377,11 @@ function pinVariableType(pinType) {
   if (pinType === PIN_NUMBER) return "number";
   if (pinType === PIN_STRING) return "string";
   if (pinType === PIN_BOOLEAN) return "boolean";
+  if (
+    typeof pinType === "string" &&
+    (pinType.startsWith("enum:") || pinType.startsWith("struct:"))
+  )
+    return pinType;
   return "any";
 }
 
@@ -492,6 +536,30 @@ const NODE_DEFS = {
       { name: "", type: PIN_EXEC },
       { name: "value", type: PIN_NUMBER, default: 0 },
     ],
+    out: [],
+  },
+  enum_literal: {
+    title: "Enum Value",
+    category: "Constants",
+    color: "#AB47BC",
+    isEnumLiteral: true,
+    in: [],
+    out: [],
+  },
+  make_struct: {
+    title: "Make Struct",
+    category: "Data",
+    color: "#607D8B",
+    isMakeStruct: true,
+    in: [],
+    out: [],
+  },
+  break_struct: {
+    title: "Break Struct",
+    category: "Data",
+    color: "#607D8B",
+    isBreakStruct: true,
+    in: [],
     out: [],
   },
 
@@ -1479,6 +1547,11 @@ function defaultForPinType(t) {
   if (t === PIN_BOOLEAN) return false;
   if (t === PIN_ARRAY) return [];
   if (t === PIN_OBJECT) return {};
+  if (
+    typeof t === "string" &&
+    (t.startsWith("enum:") || t.startsWith("struct:"))
+  )
+    return defaultScalarForType(t);
   return null;
 }
 
@@ -1512,6 +1585,9 @@ function getNodeDef(node) {
   }
   if (base && base.isVariableNode && typeof getVariableById === "function")
     return buildVariableDef(node, base);
+  if (base && base.isEnumLiteral) return buildEnumLiteralDef(node);
+  if (base && (base.isMakeStruct || base.isBreakStruct))
+    return buildStructNodeDef(node, base);
   if (base && base.isPlotGraph) return buildPlotGraphDef(node);
   if (base && base.isSequence) return buildSequenceDef(node);
   if (base && base.isSwitch) return buildSwitchDef(node);
@@ -1522,16 +1598,23 @@ function getNodeDef(node) {
 function buildVariableDef(node, base) {
   const kind = base.isVariableNode;
   const v = getVariableById(node.varId);
-  const pinType =
-    v && typeof VAR_TYPE_PIN !== "undefined"
-      ? VAR_TYPE_PIN[v.type] || PIN_ANY
-      : PIN_ANY;
-  const container =
+  const pinType = v
+    ? typeof variablePinType === "function"
+      ? variablePinType(v)
+      : VAR_TYPE_PIN[v.type] || PIN_ANY
+    : PIN_ANY;
+  const declaredContainer =
     v && typeof normalizeContainer === "function"
       ? normalizeContainer(v.container)
       : CONTAINER_SINGLE;
+  const container =
+    v && v.type === VAR_TYPE_OBJECT && declaredContainer === CONTAINER_SINGLE
+      ? CONTAINER_MAP
+      : declaredContainer;
   const suffix =
-    container === CONTAINER_SINGLE ? "" : " " + containerSymbol(container);
+    declaredContainer === CONTAINER_SINGLE
+      ? ""
+      : " " + containerSymbol(declaredContainer);
   const title = v
     ? (kind === "set"
         ? "Set "
@@ -1649,24 +1732,152 @@ function buildSequenceDef(node) {
 }
 
 function buildSwitchDef(node) {
-  const count = getDynCount(node, 1, 10, 3);
+  const valueType = node.fields.switchType || PIN_NUMBER;
+  const definition =
+    typeof getDataTypeDefinition === "function"
+      ? getDataTypeDefinition(valueType)
+      : null;
+  const maxCases =
+    valueType === PIN_BOOLEAN
+      ? 2
+      : definition && valueType.startsWith("enum:")
+        ? Math.max(1, definition.values.length)
+        : 10;
+  const count = getDynCount(node, 1, maxCases, 3);
+  const pinType =
+    typeof dataTypePinType === "function"
+      ? dataTypePinType(valueType)
+      : valueType;
+  const caseValues = switchCaseValues(node, count);
   const outPins = [];
   for (let i = 0; i < count; i++) {
-    outPins.push({ name: String(i), type: PIN_EXEC });
+    const value = caseValues[i];
+    outPins.push({
+      name: value && typeof value === "object" ? JSON.stringify(value) : String(value),
+      type: PIN_EXEC,
+    });
   }
   outPins.push({ name: "default", type: PIN_EXEC });
+  const typeName =
+    typeof variableTypeName === "function"
+      ? variableTypeName(valueType)
+      : valueType;
   return {
-    title: "Switch on Int",
+    title: "Switch on " + typeName,
     category: "Flow",
     color: "#4CAF50",
     in: [
       { name: "", type: PIN_EXEC },
-      { name: "value", type: PIN_NUMBER, default: 0 },
+      { name: "value", type: pinType, default: defaultSwitchValue(valueType) },
     ],
     out: outPins,
     fields: [],
     isSwitch: true,
   };
+}
+
+function defaultSwitchValue(type) {
+  if (type === PIN_NUMBER) return 0;
+  if (type === PIN_BOOLEAN) return false;
+  if (type === PIN_ARRAY) return [];
+  if (type === PIN_OBJECT) return {};
+  const definition =
+    typeof getDataTypeDefinition === "function"
+      ? getDataTypeDefinition(type)
+      : null;
+  if (definition && type.startsWith("enum:")) return definition.values[0];
+  if (definition && type.startsWith("struct:"))
+    return defaultStructValue(definition);
+  return "";
+}
+
+function switchCaseValues(node, count) {
+  const type = node.fields.switchType || PIN_NUMBER;
+  const existing = Array.isArray(node.fields.caseValues)
+    ? node.fields.caseValues.slice(0, count)
+    : [];
+  while (existing.length < count)
+    existing.push(defaultSwitchCaseValue(type, existing.length));
+  return existing;
+}
+
+function defaultSwitchCaseValue(type, index) {
+  if (type === PIN_BOOLEAN) return index === 0;
+  if (type === PIN_NUMBER) return index;
+  if (type === PIN_ARRAY) return [index];
+  if (type === PIN_OBJECT) return { case: index };
+  const definition = getDataTypeDefinition(type);
+  if (definition && type.startsWith("enum:"))
+    return definition.values[index] || definition.values[0];
+  if (definition && type.startsWith("struct:")) {
+    const value = defaultStructValue(definition);
+    const first = definition.fields[0];
+    if (first && first.type === PIN_NUMBER) value[first.name] = index;
+    else if (first && first.type === PIN_STRING) value[first.name] = String(index);
+    else if (first && first.type === PIN_BOOLEAN) value[first.name] = index % 2 === 0;
+    return value;
+  }
+  return String(index);
+}
+
+function buildEnumLiteralDef(node) {
+  const definition = getDataTypeDefinition("enum:" + Number(node.fields.enumId));
+  const values = definition ? definition.values : [];
+  return {
+    title: definition ? definition.name : "Enum Value",
+    category: "Constants",
+    color: "#AB47BC",
+    in: [],
+    out: [{ name: "", type: definition ? "enum:" + definition.id : PIN_ANY }],
+    fields: [
+      {
+        key: "value",
+        label: "Value",
+        kind: "select",
+        options: values,
+        default: values[0] || "",
+      },
+    ],
+    isEnumLiteral: true,
+  };
+}
+
+function buildStructNodeDef(node, base) {
+  const definition = getDataTypeDefinition("struct:" + Number(node.fields.structId));
+  const fields = definition ? definition.fields : [];
+  const type = definition ? "struct:" + definition.id : PIN_ANY;
+  if (base.isMakeStruct) {
+    return {
+      title: definition ? "Make " + definition.name : "Make Struct",
+      category: "Data",
+      color: "#607D8B",
+      in: fields.map((field) => ({
+        name: field.name,
+        type: dataTypePinType(field.type),
+        default: defaultScalarForType(field.type),
+      })),
+      out: [{ name: definition ? definition.name : "struct", type }],
+      isMakeStruct: true,
+    };
+  }
+  return {
+    title: definition ? "Break " + definition.name : "Break Struct",
+    category: "Data",
+    color: "#607D8B",
+    in: [{ name: definition ? definition.name : "struct", type }],
+    out: fields.map((field) => ({
+      name: field.name,
+      type: dataTypePinType(field.type),
+    })),
+    isBreakStruct: true,
+  };
+}
+
+function dataTypePinType(type) {
+  if (String(type).startsWith("enum:") || String(type).startsWith("struct:"))
+    return type;
+  if (type === VAR_TYPE_OBJECT) return PIN_OBJECT;
+  return VAR_TYPE_PIN[type] || PIN_ANY;
 }
 
 function numBin(title) {
@@ -1788,8 +1999,12 @@ class GNode {
     this.y = y;
     this.w = 180;
     this.h = 0; // computed in layout()
-    this.fields = {}; // for literal nodes: {value: ...}
-    this.inputDefaults = {}; // for unconnected input pins, by pin name
+    this.fields =
+      opts.fields && typeof opts.fields === "object" ? { ...opts.fields } : {};
+    this.inputDefaults =
+      opts.inputDefaults && typeof opts.inputDefaults === "object"
+        ? { ...opts.inputDefaults }
+        : {};
     this.varId = opts.varId || null; // for variable nodes
     this.funcId = opts.funcId || null; // for function_call/input/output nodes
     this.locked = !!opts.locked; // locked nodes cannot be moved or deleted
@@ -1812,6 +2027,24 @@ class GNode {
     if (baseDef.isSwitch && this.fields.count === undefined) {
       this.fields.count = 3;
     }
+    if (baseDef.isSwitch && this.fields.switchType === undefined) {
+      this.fields.switchType = PIN_NUMBER;
+    }
+    if (
+      baseDef.isEnumLiteral &&
+      this.fields.enumId === undefined &&
+      enumDefinitions.length
+    ) {
+      this.fields.enumId = enumDefinitions[0].id;
+      this.fields.value = enumDefinitions[0].values[0];
+    }
+    if (
+      (baseDef.isMakeStruct || baseDef.isBreakStruct) &&
+      this.fields.structId === undefined &&
+      structDefinitions.length
+    ) {
+      this.fields.structId = structDefinitions[0].id;
+    }
 
     const def = getNodeDef(this) || baseDef;
 
@@ -1824,7 +2057,14 @@ class GNode {
     // Initialize input pin defaults
     if (def.in) {
       for (const pin of def.in) {
-        if (pin.type !== PIN_EXEC && "default" in pin) {
+        if (
+          pin.type !== PIN_EXEC &&
+          "default" in pin &&
+          !Object.prototype.hasOwnProperty.call(
+            this.inputDefaults,
+            pin.name,
+          )
+        ) {
           this.inputDefaults[pin.name] = pin.default;
         }
       }
@@ -2066,6 +2306,9 @@ function normalizeCommentFields(node) {
 function getNodeCategories() {
   const cats = {};
   for (const [type, def] of Object.entries(NODE_DEFS)) {
+    if (def.isEnumLiteral && !enumDefinitions.length) continue;
+    if ((def.isMakeStruct || def.isBreakStruct) && !structDefinitions.length)
+      continue;
     if (def.isVariableNode) continue; // variables added per-variable instead
     if (def.isFunctionNode) continue; // functions added per-function instead
     if (def.isReroute) continue;

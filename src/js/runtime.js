@@ -545,13 +545,17 @@ async function execNode(graph, node, env) {
       return "branched";
     }
     case "switch": {
-      const val = Math.floor(Number(evalInput(graph, node, "value", env)));
+      const val = evalInput(graph, node, "value", env);
       const def = node.def();
-      let idx = def.out.findIndex(
-        (p) => p.type === PIN_EXEC && p.name === String(val),
+      const caseValues = switchCaseValues(node, def.out.length - 1);
+      const switchType = node.fields.switchType || PIN_NUMBER;
+      const idx = caseValues.findIndex((caseValue) =>
+        switchType === PIN_NUMBER
+          ? Math.floor(Number(val)) === Number(caseValue)
+          : switchValuesEqual(val, caseValue),
       );
-      if (idx === -1) idx = def.out.findIndex((p) => p.name === "default");
-      if (idx !== -1) await execChain(graph, node, idx, env);
+      const target = idx < 0 ? def.out.length - 1 : idx;
+      if (target >= 0) await execChain(graph, node, target, env);
       return "branched";
     }
     case "gate": {
@@ -890,6 +894,26 @@ function evalOutputActive(graph, node, outPinIdx, env) {
 
     case "object_create":
       return {};
+    case "enum_literal":
+      return String(node.fields.value || "");
+    case "make_struct": {
+      const definition = getDataTypeDefinition(
+        "struct:" + Number(node.fields.structId),
+      );
+      const result = {};
+      for (const field of (definition && definition.fields) || [])
+        result[field.name] = evalInput(graph, node, field.name, env);
+      return result;
+    }
+    case "break_struct": {
+      const value = evalInput(graph, node, node.def().in[0].name, env);
+      const definition = getDataTypeDefinition(
+        "struct:" + Number(node.fields.structId),
+      );
+      return value && typeof value === "object"
+        ? value[(definition && definition.fields[outPinIdx])?.name]
+        : undefined;
+    }
     case "object_get": {
       const obj = evalInput(graph, node, "object", env);
       const key = evalInput(graph, node, "key", env);

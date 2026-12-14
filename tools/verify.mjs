@@ -928,7 +928,7 @@ if (failures === 0) {
 
   // ---- persist round-trip ----
   const persisted = run("JSON.stringify(exportGraph())");
-  ok(JSON.parse(persisted).version === 2, "exportGraph writes schema v2");
+  ok(JSON.parse(persisted).version === 3, "exportGraph writes schema v3");
   run("importGraph(JSON.parse(" + JSON.stringify(persisted) + "));");
   ok(run("mainGraph.nodes.length") === 3, "importGraph restores nodes");
 
@@ -1634,6 +1634,335 @@ if (failures === 0) {
   ok(
     containerJs.includes("new Set("),
     "codegen emits a Set initializer/conversion for set containers",
+  );
+
+  // ---- Enumerations, structures and Object variables ----
+  const typedData = JSON.parse(
+    run(`
+      (function () {
+      enumDefinitions.length = 0;
+      structDefinitions.length = 0;
+      nextEnumId = 1;
+      nextStructId = 1;
+      const state = createEnumDefinition("State", ["Idle", "Active"]);
+      const actor = createStructDefinition("Actor", [
+        { name: "health", type: "number" },
+        { name: "state", type: dataTypeId("enum", state.id) },
+      ]);
+      variables.length = 0;
+      const actorVar = createVariableOfType(dataTypeId("struct", actor.id), "actor");
+      const entry = new GNode("entry", 0, 0);
+      const enumNode = new GNode("enum_literal", 200, 0, {
+        fields: { enumId: state.id, value: "Active" },
+      });
+      const make = new GNode("make_struct", 400, 0, {
+        fields: { structId: actor.id },
+      });
+      make.inputDefaults.health = 42;
+      const set = new GNode("set_variable", 600, 0, { varId: actorVar.id });
+      const get = new GNode("get_variable", 800, 0, { varId: actorVar.id });
+      const split = new GNode("break_struct", 1000, 0, {
+        fields: { structId: actor.id },
+      });
+      const print = new GNode("print", 1200, 0);
+      mainGraph.nodes.length = 0;
+      mainGraph.connections.length = 0;
+      setCurrentGraph(mainGraph);
+      mainGraph.nodes.push(entry, enumNode, make, set, get, split, print);
+      const enumWired = tryConnect(enumNode.id, "out", 0, make.id, "in", 1);
+      const makeWired = tryConnect(make.id, "out", 0, set.id, "in", 1);
+      const getWired = tryConnect(get.id, "out", 0, split.id, "in", 0);
+      const fieldWired = tryConnect(split.id, "out", 0, print.id, "in", 1);
+      tryConnect(entry.id, "out", 0, set.id, "in", 0);
+      tryConnect(set.id, "out", 0, print.id, "in", 0);
+      globalThis.__typedData = { state, actor, actorVar, enumWired, makeWired, getWired, fieldWired };
+      return JSON.stringify(globalThis.__typedData);
+      })()
+    `),
+  );
+  ok(
+    typedData.enumWired &&
+      typedData.makeWired &&
+      typedData.getWired &&
+      typedData.fieldWired,
+    "enum and structure pins connect with their declared types",
+  );
+  const typedDataRun = await asyncRun(`
+    return await rtExecute({ graph: mainGraph, animate: false, silent: true, captureTrace: true });
+  `);
+  const typedDataLogs = typedDataRun.trace.steps
+    .filter((step) => step.log && step.log.kind !== "sys")
+    .map((step) => step.log.text);
+  ok(
+    typedDataRun.env.vars.actor.health === 42 &&
+      typedDataRun.env.vars.actor.state === "Active" &&
+      typedDataLogs.includes("42"),
+    "Make/Break Struct and enum values execute correctly (" +
+      JSON.stringify({
+        actor: typedDataRun.env.vars.actor,
+        logs: typedDataLogs,
+      }) +
+      ")",
+  );
+  const typedDataJs = run("generateCode('javascript')");
+  const typedDataJsLogs = [];
+  vm.runInContext(typedDataJs, vm.createContext({
+    console: { log: (...args) => typedDataJsLogs.push(args.map(String).join(" ")) },
+    performance,
+    Math,
+    Number,
+    String,
+    Boolean,
+    JSON,
+    Array,
+    Object,
+    Set,
+    Map,
+    WeakMap,
+    isNaN,
+    parseInt,
+    parseFloat,
+  }));
+  ok(
+    JSON.stringify(typedDataJsLogs) === JSON.stringify(typedDataLogs),
+    "generated JavaScript matches enum/structure runtime output",
+  );
+  const typedDataPy = runPython(run("generateCode('python')"));
+  if (typedDataPy.skipped) console.log("SKIP  Python enum/structure execution");
+  else
+    ok(
+      !typedDataPy.err && typedDataPy.out.trim().endsWith("42"),
+      "generated Python handles enum and structure nodes",
+    );
+  const typedDataSave = JSON.parse(run("JSON.stringify(exportGraph())"));
+  run("importGraph(JSON.parse(" + JSON.stringify(JSON.stringify(typedDataSave)) + "));");
+  ok(
+    run("getDataTypeDefinition('enum:' + __typedData.state.id).values[1]") === "Active" &&
+      run("getDataTypeDefinition('struct:' + __typedData.actor.id).fields.length") === 2,
+    "enum and structure definitions round-trip with the graph",
+  );
+  const typedDataEditing = JSON.parse(run(`
+    (function () {
+      const { state, actor } = __typedData;
+      const enumUpdated = updateEnumDefinition(state.id, "Mode", ["Idle", "Active", "Paused"]);
+      const structUpdated = updateStructDefinition(actor.id, "Actor", [
+        { name: "health", type: "number" },
+        { name: "state", type: dataTypeId("enum", state.id) },
+        { name: "alive", type: "boolean" },
+      ]);
+      const make = mainGraph.nodes.find((node) => node.type === "make_struct");
+      const literal = mainGraph.nodes.find((node) => node.type === "enum_literal");
+      return JSON.stringify({
+        enumUpdated,
+        structUpdated,
+        enumName: getDataTypeDefinition(dataTypeId("enum", state.id)).name,
+        enumValue: literal.fields.value,
+        structFields: make.def().in.map((pin) => pin.name),
+        structDefault: make.inputDefaults.alive,
+        enumDeleteBlocked: !deleteDataType("enum", state.id),
+        structDeleteBlocked: !deleteDataType("struct", actor.id),
+      });
+    })()
+  `));
+  ok(
+    typedDataEditing.enumUpdated &&
+      typedDataEditing.structUpdated &&
+      typedDataEditing.enumName === "Mode" &&
+      typedDataEditing.enumValue === "Active" &&
+      typedDataEditing.structFields.includes("alive") &&
+      typedDataEditing.structDefault === false &&
+      typedDataEditing.enumDeleteBlocked &&
+      typedDataEditing.structDeleteBlocked,
+    "editing named types updates dependent nodes and blocks deletion while in use",
+  );
+
+  const objectSwitch = run(`
+    (function () {
+      variables.length = 0;
+      variables.push({ id: 1, name: "record", type: "object", container: "single",
+        defaultValue: { a: 1 }, scope: "global", graphId: null });
+      mainGraph.nodes.length = 0;
+      mainGraph.connections.length = 0;
+      setCurrentGraph(mainGraph);
+      const entry = new GNode("entry", 0, 0);
+      const get = new GNode("get_variable", 200, 0, { varId: 1 });
+      const sw = new GNode("switch", 400, 0, {
+        fields: { count: 1, switchType: "object", caseValues: [{ a: 1 }] },
+      });
+      const match = new GNode("print", 600, 0);
+      match.inputDefaults.value = "object-match";
+      const fallback = new GNode("print", 600, 100);
+      fallback.inputDefaults.value = "default";
+      mainGraph.nodes.push(entry, get, sw, match, fallback);
+      tryConnect(entry.id, "out", 0, sw.id, "in", 0);
+      tryConnect(get.id, "out", 0, sw.id, "in", 1);
+      tryConnect(sw.id, "out", 0, match.id, "in", 0);
+      tryConnect(sw.id, "out", 1, fallback.id, "in", 0);
+      return JSON.stringify({
+        compatible: pinTypesCompatible(get.def().out[0], sw.def().in[1]),
+        output: get.def().out[0],
+        input: sw.def().in[1],
+        values: [getVariableById(1).type, getVariableById(1).container],
+      });
+    })()
+  `);
+  ok(JSON.parse(objectSwitch).compatible, "Object variables connect to Object Switch inputs (" + objectSwitch + ")");
+  const objectSwitchRun = await asyncRun(`
+    return await rtExecute({ graph: mainGraph, animate: false, silent: true, captureTrace: true });
+  `);
+  const objectSwitchLogs = objectSwitchRun.trace.steps
+    .filter((step) => step.log && step.log.kind !== "sys")
+    .map((step) => step.log.text);
+  ok(
+    objectSwitchLogs.includes("object-match"),
+    "Object Switch compares structured values deeply (" +
+      JSON.stringify(objectSwitchLogs) +
+      ")",
+  );
+  const objectSwitchJsLogs = [];
+  vm.runInContext(run("generateCode('javascript')"), vm.createContext({
+    console: { log: (...args) => objectSwitchJsLogs.push(args.map(String).join(" ")) },
+    performance,
+    Math,
+    Number,
+    String,
+    Boolean,
+    JSON,
+    Array,
+    Object,
+    Set,
+    Map,
+    WeakMap,
+    isNaN,
+    parseInt,
+    parseFloat,
+  }));
+  ok(
+    JSON.stringify(objectSwitchJsLogs) === JSON.stringify(objectSwitchLogs),
+    "generated JavaScript matches Object Switch runtime output",
+  );
+  const objectSave = JSON.parse(run("JSON.stringify(exportGraph())"));
+  run("importGraph(JSON.parse(" + JSON.stringify(JSON.stringify(objectSave)) + "));");
+  ok(
+    run("getVariableById(1).type") === "object" &&
+      run("getVariableById(1).defaultValue.a") === 1,
+    "Object variable definitions and map defaults round-trip through graph JSON",
+  );
+
+  const enumSwitchType = "enum:" + run("__typedData.state.id");
+  const structSwitchType = "struct:" + run("__typedData.actor.id");
+  const switchScenarios = [
+    { type: "number", label: "Number", value: 2.8, cases: [1, 2], expected: "number-case" },
+    { type: "string", label: "String", value: "green", cases: ["red", "green"], expected: "string-case" },
+    { type: "boolean", label: "Boolean", value: true, cases: [true, false], matchIndex: 0, expected: "boolean-case" },
+    { type: "array", label: "Array", value: [1, { a: 2 }], cases: [[0], [1, { a: 2 }]], expected: "array-case" },
+    { type: "series", label: "Series", value: { x: [1], y: [2] }, cases: [{ x: [0] }, { x: [1], y: [2] }], expected: "series-case" },
+    { type: "any", label: "Any", value: { wrapped: [true] }, cases: [{ wrapped: [false] }, { wrapped: [true] }], expected: "any-case" },
+    { type: enumSwitchType, label: "Enum", value: "Active", cases: ["Idle", "Active"], expected: "enum-case" },
+    { type: structSwitchType, label: "Struct", value: { health: 5, state: "Active", alive: true }, cases: [{ health: 0, state: "Idle", alive: false }, { health: 5, state: "Active", alive: true }], expected: "struct-case" },
+  ];
+  for (const scenario of switchScenarios) {
+    run(`
+      (function () {
+        mainGraph.nodes.length = 0;
+        mainGraph.connections.length = 0;
+        setCurrentGraph(mainGraph);
+        const entry = new GNode("entry", 0, 0);
+        const sw = new GNode("switch", 200, 0, {
+          fields: {
+            count: ${scenario.cases.length},
+            switchType: ${JSON.stringify(scenario.type)},
+            caseValues: ${JSON.stringify(scenario.cases)},
+          },
+          inputDefaults: { value: ${JSON.stringify(scenario.value)} },
+        });
+        const matched = new GNode("print", 400, 0, {
+          inputDefaults: { value: ${JSON.stringify(scenario.expected)} },
+        });
+        const fallback = new GNode("print", 400, 100, {
+          inputDefaults: { value: "wrong-default" },
+        });
+        mainGraph.nodes.push(entry, sw, matched, fallback);
+        tryConnect(entry.id, "out", 0, sw.id, "in", 0);
+        tryConnect(sw.id, "out", ${scenario.matchIndex ?? scenario.cases.length - 1}, matched.id, "in", 0);
+        tryConnect(sw.id, "out", ${scenario.cases.length}, fallback.id, "in", 0);
+      })()
+    `);
+    const scenarioRun = await asyncRun(`
+      return await rtExecute({ graph: mainGraph, animate: false, silent: true, captureTrace: true });
+    `);
+    const scenarioLogs = scenarioRun.trace.steps
+      .filter((step) => step.log && step.log.kind !== "sys")
+      .map((step) => step.log.text);
+    ok(
+      scenarioLogs.includes(scenario.expected),
+      "Switch on " + scenario.label + " selects its matching case",
+    );
+    const scenarioJsLogs = [];
+    vm.runInContext(run("generateCode('javascript')"), vm.createContext({
+      console: { log: (...args) => scenarioJsLogs.push(args.map(String).join(" ")) },
+      performance,
+      Math,
+      Number,
+      String,
+      Boolean,
+      JSON,
+      Array,
+      Object,
+      Set,
+      Map,
+      WeakMap,
+      isNaN,
+      parseInt,
+      parseFloat,
+    }));
+    ok(
+      JSON.stringify(scenarioJsLogs) === JSON.stringify(scenarioLogs),
+      "generated " + scenario.label + " Switch matches Play",
+    );
+    const scenarioPy = runPython(run("generateCode('python')"));
+    if (scenarioPy.skipped)
+      console.log("SKIP  Python " + scenario.label + " Switch execution");
+    else
+      ok(
+        !scenarioPy.err &&
+          scenarioPy.out.trim().endsWith(scenario.expected),
+        "generated Python Switch matches " + scenario.label + " Play",
+      );
+  }
+
+  const commentHitTest = run(`
+    (function () {
+      mainGraph.nodes.length = 0;
+      setCurrentGraph(mainGraph);
+      const comment = new GNode("comment", 0, 0);
+      comment.fields.w = 300;
+      comment.fields.h = 200;
+      comment.fields.color = "#123456";
+      comment.fields.bgColor = "#234567";
+      comment.fields.borderColor = "#345678";
+      comment.layout();
+      const style = commentStyle(comment);
+      const styleUsesCustomColors =
+        style.accent === "#123456" &&
+        style.bg === "#234567" &&
+        style.border === "#345678";
+      mainGraph.nodes.push(comment);
+      const resizePoint = { x: 292, y: 192 };
+      const commentResizeWorks = commentResizeTargetAt(resizePoint.x, resizePoint.y) === comment;
+      const child = new GNode("entry", 270, 175);
+      mainGraph.nodes.push(child);
+      const childTakesClick = nodeAt(resizePoint.x, resizePoint.y) === child;
+      const resizeDoesNotStealChild = commentResizeTargetAt(resizePoint.x, resizePoint.y) === null;
+      return styleUsesCustomColors &&
+        commentResizeWorks &&
+        childTakesClick &&
+        resizeDoesNotStealChild;
+    })()
+  `);
+  ok(
+    commentHitTest,
+    "nodes inside a comment take priority over the comment resize handle",
   );
 
   // ---- Is Valid node ----

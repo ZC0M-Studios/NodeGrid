@@ -473,6 +473,13 @@ function pinAt(wx, wy, includeReroute) {
   return null;
 }
 
+function commentResizeTargetAt(wx, wy) {
+  const comment = commentResizeAt(wx, wy);
+  if (!comment) return null;
+  const topNode = nodeAt(wx, wy);
+  return !topNode || topNode.type === "comment" ? comment : null;
+}
+
 // Wire drops may land on a reroute's centre, whose side depends on the source.
 function wireTargetAt(wx, wy, fromSide) {
   const hit = pinAt(wx, wy);
@@ -765,6 +772,10 @@ function render() {
   for (const n of comments)
     if (selectedNodeIds.has(n.id)) drawComment(n);
 
+  // Even the selected comment outline stays behind graph nodes and wires.
+  for (const n of comments)
+    if (selectedNodeIds.has(n.id)) drawCommentSelectionOverlay(n);
+
   drawConnections();
   if (drag && drag.type === "wire") drawPendingWire();
 
@@ -774,11 +785,6 @@ function render() {
 
   if (drag && (drag.type === "node" || drag.type === "multi-node"))
     drawAlignmentGuides();
-
-  // Keep a selected comment's outline + resize handle visible/grabbable even
-  // when a child node overlaps it.
-  for (const n of comments)
-    if (selectedNodeIds.has(n.id)) drawCommentSelectionOverlay(n);
 
   // Rubber-band selection rect (world-space)
   if (drag && drag.type === "rubberband") drawRubberband();
@@ -1956,7 +1962,7 @@ canvas.addEventListener("mousedown", function (e) {
   }
 
   // --- Comment resize handle ---
-  const resizeComment = commentResizeAt(mouseWorld.x, mouseWorld.y);
+  const resizeComment = commentResizeTargetAt(mouseWorld.x, mouseWorld.y);
   if (resizeComment) {
     selectOnly(resizeComment.id);
     drag = {
@@ -3657,7 +3663,7 @@ function refreshNodeDetails() {
       panel.appendChild(
         makeFieldRow(
           "type",
-          { kind: "select", options: VAR_TYPES },
+          { kind: "select", options: variableTypeOptions() },
           v.type,
           (next) => setVariableType(v.id, next),
         ),
@@ -3692,6 +3698,12 @@ function refreshNodeDetails() {
       panel.appendChild(scopeRow);
     }
   }
+
+  if (node.type === "enum_literal")
+    panel.appendChild(makeDataTypePicker(node, "enum"));
+  if (node.type === "make_struct" || node.type === "break_struct")
+    panel.appendChild(makeDataTypePicker(node, "struct"));
+  if (node.type === "switch") panel.appendChild(makeSwitchControls(node));
 
   // Function picker
   if (NODE_DEFS[node.type] && NODE_DEFS[node.type].isFunctionNode === "call") {
@@ -3742,7 +3754,9 @@ function refreshNodeDetails() {
     panel.appendChild(makeCountControl(node, "Outputs", 2, 10));
   }
   if (node.type === "switch") {
-    panel.appendChild(makeCountControl(node, "Cases", 1, 10));
+    panel.appendChild(
+      makeCountControl(node, "Cases", 1, switchCaseLimit(node)),
+    );
   }
 
   // Files nodes: the file bound to this node for the session.
@@ -4017,6 +4031,164 @@ function makeCountControl(node, label, min, max) {
     if (next === cur()) return;
     for (let i = connections.length - 1; i >= 0; i--) {
       if (connections[i].fromNodeId === node.id) connections.splice(i, 1);
+    }
+
+    function makeDataTypePicker(node, kind) {
+      const list = kind === "enum" ? enumDefinitions : structDefinitions;
+      const field = kind === "enum" ? "enumId" : "structId";
+      const wrap = document.createElement("div");
+      wrap.className = "field-row";
+      const label = document.createElement("span");
+      label.className = "field-label";
+      label.textContent = kind;
+      const select = document.createElement("select");
+      select.className = "field-input";
+      for (const definition of list) {
+        const option = document.createElement("option");
+        option.value = String(definition.id);
+        option.textContent = definition.name;
+        option.selected = definition.id === Number(node.fields[field]);
+        select.appendChild(option);
+      }
+      select.disabled = list.length === 0;
+      select.onchange = () => {
+        node.fields[field] = Number(select.value);
+        if (kind === "enum") {
+          const definition = getDataTypeDefinition("enum:" + node.fields[field]);
+          node.fields.value = definition ? definition.values[0] : "";
+        }
+        node.layout();
+        refreshNodeDetails();
+        saveHistoryState();
+      };
+      wrap.appendChild(label);
+      wrap.appendChild(select);
+      return wrap;
+    }
+
+    function switchCaseLimit(node) {
+      const type = node.fields.switchType || PIN_NUMBER;
+      if (type === PIN_BOOLEAN) return 2;
+      const definition = getDataTypeDefinition(type);
+      if (definition && type.startsWith("enum:"))
+        return Math.max(1, Math.min(10, definition.values.length));
+      return 10;
+    }
+
+    function makeSwitchControls(node) {
+      const section = document.createElement("div");
+      section.className = "switch-controls";
+      section.appendChild(
+        makeFieldRow(
+          "Switch type",
+          { kind: "select", options: switchTypeOptions() },
+          node.fields.switchType || PIN_NUMBER,
+          (next) => {
+            node.fields.switchType = next;
+            node.fields.caseValues = [];
+            const limit = switchCaseLimit(node);
+            if (getDynCount(node, 1, 10, 3) > limit) node.fields.count = limit;
+            node.inputDefaults.value = defaultSwitchValue(next);
+            removeIncompatibleNodeConnections(node);
+            node.layout();
+            refreshNodeDetails();
+            saveHistoryState();
+          },
+        ),
+      );
+      const heading = document.createElement("div");
+      heading.className = "details-subheading";
+      heading.textContent = "Case values";
+      section.appendChild(heading);
+      const values = switchCaseValues(
+        node,
+        getDynCount(node, 1, switchCaseLimit(node), 3),
+      );
+      for (let i = 0; i < values.length; i++) {
+        const type = node.fields.switchType || PIN_NUMBER;
+        const definition = getDataTypeDefinition(type);
+        const kind = type === PIN_NUMBER ? "number"
+          : type === PIN_BOOLEAN ? "boolean"
+            : definition && type.startsWith("enum:") ? "select"
+              : definition && type.startsWith("struct:") || type === PIN_ARRAY || type === PIN_OBJECT || type === PIN_ANY || type === PIN_SERIES
+                ? "string"
+                : "string";
+        const options = definition && type.startsWith("enum:") ? definition.values : [];
+        const field = { kind, options, default: values[i] };
+        const valueIndex = i;
+        section.appendChild(
+          makeFieldRow(
+            "Case " + (i + 1),
+            field,
+            kind === "string" && (type === PIN_ARRAY || type === PIN_OBJECT || type === PIN_ANY || type === PIN_SERIES || (definition && type.startsWith("struct:")))
+              ? JSON.stringify(values[i])
+              : values[i],
+            (raw) => {
+              let value;
+              try {
+                value = parseSwitchCaseValue(raw, type);
+                const next = values.slice();
+                next[valueIndex] = value;
+                if (next.some((entry, index) => index !== valueIndex && switchValuesEqual(entry, value)))
+                  throw new Error("Switch case values must be unique.");
+                node.fields.caseValues = next;
+                node.layout();
+                refreshNodeDetails();
+                saveHistoryState();
+              } catch (error) {
+                if (typeof toast === "function") toast(error.message || String(error));
+              }
+            },
+          ),
+        );
+      }
+      return section;
+    }
+
+    function parseSwitchCaseValue(raw, type) {
+      if (type === PIN_NUMBER) {
+        const value = Number(raw);
+        if (!Number.isFinite(value)) throw new Error("Enter a finite number.");
+        return value;
+      }
+      if (type === PIN_BOOLEAN) return !!raw;
+      if (type === PIN_STRING) return String(raw);
+      if (type.startsWith("enum:")) {
+        const definition = getDataTypeDefinition(type);
+        if (!definition || !definition.values.includes(String(raw)))
+          throw new Error("Choose a value from the selected enum.");
+        return String(raw);
+      }
+      let value;
+      try {
+        value = JSON.parse(String(raw));
+      } catch (error) {
+        if (type === PIN_ANY) return String(raw);
+        throw new Error("Enter valid JSON for this case value.");
+      }
+      if (type === PIN_ARRAY && !Array.isArray(value))
+        throw new Error("Array case values must be JSON arrays.");
+      if ((type === PIN_OBJECT || type.startsWith("struct:")) && (!value || Array.isArray(value) || typeof value !== "object"))
+        throw new Error("Object and structure case values must be JSON objects.");
+      if (type.startsWith("struct:"))
+        return normalizeVariableDefault(value, type, "single");
+      return value;
+    }
+
+    function removeIncompatibleNodeConnections(node) {
+      let removed = 0;
+      for (let i = currentGraph.connections.length - 1; i >= 0; i--) {
+        const connection = currentGraph.connections[i];
+        if (
+          (connection.fromNodeId === node.id || connection.toNodeId === node.id) &&
+          !connectionCompatibleInGraph(currentGraph, connection)
+        ) {
+          currentGraph.connections.splice(i, 1);
+          removed++;
+        }
+      }
+      if (removed && typeof toast === "function")
+        toast(removed + " incompatible connection(s) removed after changing the node type.");
     }
     node.fields.count = next;
     node.layout();

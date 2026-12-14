@@ -138,7 +138,8 @@ panels → main`.
   AST → `GNode`s). `equation-studio.js` owns the panel.
 - **Persistence:** `persist.js` serializes nodes generically as
   `{ type, x, y, fields, inputDefaults, varId, funcId, pinType?, pinContainer?, locked? }`.
-  Anything you store in `node.fields` is saved for free (e.g. comment size lives
+  Graph save version 3 also stores named enum and structure definitions alongside
+  graphs; versions 1 and 2 remain importable. Anything you store in `node.fields` is saved for free (e.g. comment size lives
   in `fields.w/h`). Variables serialize as
   `{ id, name, type, container, defaultValue, scope, graphId }` (sets are written
   as arrays). Settings are stored separately in localStorage and exported by
@@ -150,11 +151,17 @@ panels → main`.
 - **Variables:** `get_variable` / `set_variable` defs are built dynamically from
   the referenced variable's type + container via `buildVariableDef()`. A third
   kind, `get_variable_validated`, outputs `value` + `is valid`; the standalone
-  `is_valid` node returns the same boolean for any value. Variables have a
-  `scope` — `global` (in `env.vars`) or `graph`/local (in the executing frame's
+  `  `is_valid` node returns the same boolean for any value. Variable records
+  support a generic `object` map type plus graph-persisted `enum:<id>` and
+  `struct:<id>` named types; `Make Struct`/`Break Struct` pins follow the
+  structure schema. Variables have a `scope` — `global` (in `env.vars`) or
+  `graph`/local (in the executing frame's
   `env.locals`, guarded by `graphId`). `setVariableType`/`setVariableContainer`
   call `syncVariableNodesForVariable()` to re-layout bound nodes and sever wires
   that no longer type-check.
+- **Switch:** `buildSwitchDef()` derives the input type and case labels from
+  `fields.switchType` and `fields.caseValues`; numeric switches preserve flooring,
+  while other values use strict or deep equality as appropriate.
 - **Editor commands:** `runMenuCommand()` in `main.js` is the single dispatcher
   behind the File/Edit/View/Graph/Run/Help menu bar. Alignment/distribution and
   `autoArrangeSelection()` operate on the current selection; `snapPointForNode()`
@@ -197,8 +204,9 @@ configurable title color (Settings → Appearance).
 - Box-select, Shift add-to-select, `Ctrl+A` select all
 - **Copy/Paste/Duplicate** (`Ctrl+C/V/D`) with connection remapping
 - **Comment/group boxes** — resizable and customizable (icon, font size,
-  accent/background/border colors and styles); nodes fully enclosed by a
-  comment move with it; double-click to edit text
+  accent/background/border colors and styles); rendered beneath wires and nodes;
+  node hit targets take precedence when a node overlaps a comment; nodes fully
+  enclosed by a comment move with it; double-click to edit text
 - **Minimap** (bottom-right) — click to recenter the camera
 - Undo/redo (`Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`), configurable depth (default 50)
 - Collapse a selection into a reusable function; double-click a call to enter it

@@ -565,6 +565,11 @@ body {
   margin-bottom: 6px;
 }
 
+.panel-title-actions {
+  display: flex;
+  gap: 4px;
+}
+
 .panel-input {
   width: 100%;
   padding: 4px 6px;
@@ -691,6 +696,14 @@ body {
   font-family: monospace;
   overflow: hidden;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45) inset;
+}
+
+.data-type-detail {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-muted);
+  font: 9px monospace;
+  overflow-wrap: anywhere;
 }
 
 .scope-chip {

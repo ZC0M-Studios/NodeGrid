@@ -4,7 +4,7 @@
 // Schema is `{ version: 1, ... }`. The file is human-readable.
 // ============================================================
 
-const SAVE_FILE_VERSION = 2;
+const SAVE_FILE_VERSION = 3;
 
 function serializePersistedValue(value) {
   if (value instanceof Set)
@@ -31,6 +31,21 @@ function exportGraph() {
     nextNodeId: nextNodeId,
     nextVariableId: nextVariableId,
     nextFunctionId: nextFunctionId,
+    nextEnumId: nextEnumId,
+    nextStructId: nextStructId,
+    enums: enumDefinitions.map((item) => ({
+      id: item.id,
+      name: item.name,
+      values: item.values.slice(),
+    })),
+    structs: structDefinitions.map((item) => ({
+      id: item.id,
+      name: item.name,
+      fields: item.fields.map((field) => ({
+        name: field.name,
+        type: field.type,
+      })),
+    })),
     variables: variables.map((v) => ({
       id: v.id,
       name: v.name,
@@ -100,7 +115,7 @@ function serializeNode(n) {
 
 // Normalise a saved variable record (v1 files lack container/scope).
 function normalizeImportedVariable(rec) {
-  const type = VAR_TYPES.includes(rec.type) ? rec.type : VAR_TYPE_ANY;
+  const type = isVariableType(rec.type) ? rec.type : VAR_TYPE_ANY;
   const container = normalizeContainer(rec.container);
   const scope =
     rec.scope === VAR_SCOPE_GRAPH ? VAR_SCOPE_GRAPH : VAR_SCOPE_GLOBAL;
@@ -128,11 +143,11 @@ function normalizeImportedVariable(rec) {
 function importGraph(data) {
   if (!data || typeof data !== "object")
     throw new Error("Invalid file (not an object).");
-  if (data.version !== 1 && data.version !== SAVE_FILE_VERSION) {
+  if (data.version !== 1 && data.version !== 2 && data.version !== SAVE_FILE_VERSION) {
     throw new Error(
       "Unsupported file version: " +
         data.version +
-        " (expected 1 or " +
+        " (expected 1, 2 or " +
         SAVE_FILE_VERSION +
         ").",
     );
@@ -150,6 +165,8 @@ function importGraph(data) {
 
   // ---- Clear existing state (mutate in place so external refs stay valid) ----
   variables.length = 0;
+  enumDefinitions.length = 0;
+  structDefinitions.length = 0;
   functions.clear();
   mainGraph.nodes.length = 0;
   mainGraph.connections.length = 0;
@@ -161,6 +178,54 @@ function importGraph(data) {
   primarySelectedNodeId = null;
 
   // ---- Restore variables ----
+  for (const item of data.enums || []) {
+    if (
+      Number.isInteger(item.id) &&
+      item.id > 0 &&
+      typeof item.name === "string" &&
+      Array.isArray(item.values) &&
+      item.values.length
+    ) {
+      enumDefinitions.push({
+        id: item.id,
+        name: safeIdentifier(item.name),
+        values: Array.from(new Set(item.values.map(String))),
+      });
+      if (typeof TYPE_COLORS !== "undefined")
+        TYPE_COLORS[dataTypeId("enum", item.id)] = "#AB47BC";
+    }
+  }
+  for (const item of data.structs || []) {
+    if (
+      Number.isInteger(item.id) &&
+      item.id > 0 &&
+      typeof item.name === "string" &&
+      Array.isArray(item.fields)
+    ) {
+      const fields = item.fields
+        .filter((field) => field && typeof field.name === "string")
+        .map((field) => ({
+          name: safeIdentifier(field.name),
+          type: String(field.type || ""),
+        }))
+        .filter((field) => field.name && isVariableType(field.type));
+      structDefinitions.push({
+        id: item.id,
+        name: safeIdentifier(item.name),
+        fields,
+      });
+      if (typeof TYPE_COLORS !== "undefined")
+        TYPE_COLORS[dataTypeId("struct", item.id)] = "#607D8B";
+    }
+  }
+  nextEnumId = Math.max(
+    Number(data.nextEnumId) || 1,
+    ...enumDefinitions.map((item) => item.id + 1),
+  );
+  nextStructId = Math.max(
+    Number(data.nextStructId) || 1,
+    ...structDefinitions.map((item) => item.id + 1),
+  );
   for (const v of data.variables || []) {
     variables.push(
       normalizeImportedVariable(v),

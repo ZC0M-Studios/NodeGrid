@@ -1,6 +1,6 @@
 # Nodegroid node reference (v1)
 
-Generated from the editor's own node library, so these are the exact `type` strings and pin indices. Save-file version: 2.
+Generated from the editor's own node library, so these are the exact `type` strings and pin indices. Save-file version: 3.
 
 ## Prompt preamble
 
@@ -16,7 +16,7 @@ Top level:
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "activeGraphId": "main",
   "nextNodeId": 20,
   "nextVariableId": 2,
@@ -229,7 +229,7 @@ Outputs:
 
 #### `switch` — Switch on Int
 
-Dynamic: `fields.count` (min 1, max 10, default 3). Outputs count case exec pins named "0".."count-1", then a "default" exec pin.
+Dynamic: `fields.undefined` (min 1, max 10, default 3). Switches on a number, string, boolean, array, object, series, any, enum or structure. Outputs case exec pins labelled by caseValues, then a default exec pin; number inputs are floored.
 
 Inputs:
 
@@ -246,6 +246,51 @@ Outputs:
 | 1 | 1 | `exec` |  |
 | 2 | 2 | `exec` |  |
 | 3 | default | `exec` |  |
+
+### Constants
+
+#### `enum_literal` — Enum Value
+
+Requires: `enumId`
+Dynamic: `fields.enumId` (min undefined, max undefined, default undefined). The output pin type and value selector come from the selected top-level enum definition.
+
+Inputs:
+
+_none_
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (unnamed) | `custom enum` |  |
+
+### Data
+
+#### `make_struct` — Make Struct
+
+Requires: `structId`
+Dynamic: `fields.structId` (min undefined, max undefined, default undefined). Make Struct inputs / Break Struct outputs come from the selected top-level structure definition.
+
+Inputs:
+
+_none_
+
+Outputs:
+
+_none_
+
+#### `break_struct` — Break Struct
+
+Requires: `structId`
+Dynamic: `fields.structId` (min undefined, max undefined, default undefined). Make Struct inputs / Break Struct outputs come from the selected top-level structure definition.
+
+Inputs:
+
+_none_
+
+Outputs:
+
+_none_
 
 ### Layout
 
@@ -1969,7 +2014,7 @@ Outputs:
 Notes:
 
 - varId must match an id in the top-level variables array.
-- The value pin adopts the variable's declared type (number, string, boolean, any) and container (single, array, set, map).
+- The value pin adopts the variable's declared type (number, string, boolean, object, any, enum:<id> or struct:<id>) and container (single, array, set, map).
 - A container other than single adds `container` to the pin and changes its shape/color; array and set pins convert implicitly.
 - An `any` variable accepts every type, so use it when a data pin is typed array, object or series.
 - Output index 0 is the variable value.
@@ -1992,7 +2037,7 @@ Outputs:
 Notes:
 
 - varId must match an id in the top-level variables array.
-- The value pin adopts the variable's declared type (number, string, boolean, any) and container (single, array, set, map).
+- The value pin adopts the variable's declared type (number, string, boolean, object, any, enum:<id> or struct:<id>) and container (single, array, set, map).
 - A container other than single adds `container` to the pin and changes its shape/color; array and set pins convert implicitly.
 - An `any` variable accepts every type, so use it when a data pin is typed array, object or series.
 - Output index 0 is the variable value; output index 1 is `is valid` (boolean).
@@ -2017,7 +2062,7 @@ Outputs:
 Notes:
 
 - varId must match an id in the top-level variables array.
-- The value pin adopts the variable's declared type (number, string, boolean, any) and container (single, array, set, map).
+- The value pin adopts the variable's declared type (number, string, boolean, object, any, enum:<id> or struct:<id>) and container (single, array, set, map).
 - A container other than single adds `container` to the pin and changes its shape/color; array and set pins convert implicitly.
 - An `any` variable accepts every type, so use it when a data pin is typed array, object or series.
 - Input index 0 is the exec pin; input index 1 is the value. Reference the variable by id in `varId`; the node title comes from the variable name.
@@ -2396,7 +2441,7 @@ Wiring notes:
 ## Notes
 
 - There is no `array_average` node type. Use array_sum ÷ array_length, or define a user function.
-- Variable types are number, string, boolean, and any; `container` adds array/set/map semantics (e.g. number+array = number[]).
+- Variable types include number, string, boolean, object and any, plus graph-persisted enum:<id> and struct:<id> types. Structures have typed fields; generic objects are key/value maps.
 - Variables with scope="graph" are local to that graph/function and cannot be referenced from other graphs.
 - Use `is_valid` to test a nullable value; it returns a boolean and never throws on null/undefined.
 - Sequence, Switch, and Plot Graph pin counts are driven by fields, so pin indices depend on those counts.

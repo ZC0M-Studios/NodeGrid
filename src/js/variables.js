@@ -6,12 +6,14 @@
 const VAR_TYPE_NUMBER = "number";
 const VAR_TYPE_STRING = "string";
 const VAR_TYPE_BOOLEAN = "boolean";
+const VAR_TYPE_OBJECT = "object";
 const VAR_TYPE_ANY = "any";
 
 const VAR_TYPES = [
   VAR_TYPE_NUMBER,
   VAR_TYPE_STRING,
   VAR_TYPE_BOOLEAN,
+  VAR_TYPE_OBJECT,
   VAR_TYPE_ANY,
 ];
 
@@ -19,8 +21,328 @@ const VAR_TYPE_PIN = {
   [VAR_TYPE_NUMBER]: "number",
   [VAR_TYPE_STRING]: "string",
   [VAR_TYPE_BOOLEAN]: "boolean",
+  [VAR_TYPE_OBJECT]: "object",
   [VAR_TYPE_ANY]: "any",
 };
+
+const enumDefinitions = [];
+const structDefinitions = [];
+let nextEnumId = 1;
+let nextStructId = 1;
+
+function dataTypeId(kind, id) {
+  return (kind === "enum" ? "enum:" : "struct:") + id;
+}
+
+function getDataTypeDefinition(type) {
+  const match = /^(enum|struct):(\d+)$/.exec(String(type || ""));
+  if (!match) return null;
+  const list = match[1] === "enum" ? enumDefinitions : structDefinitions;
+  return list.find((item) => item.id === Number(match[2])) || null;
+}
+
+function variableTypeOptions() {
+  return VAR_TYPES.map((type) => ({ value: type, label: type })).concat(
+    enumDefinitions.map((item) => ({
+      value: dataTypeId("enum", item.id),
+      label: "Enum · " + item.name,
+    })),
+    structDefinitions.map((item) => ({
+      value: dataTypeId("struct", item.id),
+      label: "Struct · " + item.name,
+    })),
+  );
+}
+
+function switchTypeOptions() {
+  const builtins = ["number", "string", "boolean", "array", "object", "series", "any"];
+  return builtins
+    .map((type) => ({ value: type, label: type }))
+    .concat(
+      enumDefinitions.map((item) => ({
+        value: dataTypeId("enum", item.id),
+        label: "Enum · " + item.name,
+      })),
+      structDefinitions.map((item) => ({
+        value: dataTypeId("struct", item.id),
+        label: "Struct · " + item.name,
+      })),
+    );
+}
+
+function variableTypeName(type) {
+  const definition = getDataTypeDefinition(type);
+  return definition ? definition.name : String(type);
+}
+
+function isVariableType(type) {
+  return VAR_TYPES.includes(type) || !!getDataTypeDefinition(type);
+}
+
+function resolveVariableTypeName(name) {
+  const text = String(name || "").trim();
+  if (VAR_TYPES.includes(text)) return text;
+  for (const kind of ["enum", "struct"]) {
+    const list = kind === "enum" ? enumDefinitions : structDefinitions;
+    const item = list.find((entry) => entry.name === text);
+    if (item) return dataTypeId(kind, item.id);
+  }
+  return null;
+}
+
+function createEnumDefinition(name, values) {
+  const safeName = safeIdentifier(name);
+  const entries = Array.from(
+    new Set((values || []).map((value) => String(value).trim()).filter(Boolean)),
+  );
+  if (!safeName || !entries.length)
+    throw new Error("An enum needs a name and at least one value.");
+  if (
+    enumDefinitions.concat(structDefinitions).some((item) => item.name === safeName)
+  )
+    throw new Error("A data type named '" + safeName + "' already exists.");
+  const item = { id: nextEnumId++, name: safeName, values: entries };
+  enumDefinitions.push(item);
+  if (typeof TYPE_COLORS !== "undefined")
+    TYPE_COLORS[dataTypeId("enum", item.id)] = "#AB47BC";
+  refreshVariablePanel();
+  if (typeof libraryRefreshFn === "function") libraryRefreshFn();
+  if (typeof saveHistoryState === "function") saveHistoryState();
+  return item;
+}
+
+function createStructDefinition(name, fields) {
+  const safeName = safeIdentifier(name);
+  const list = (fields || []).map((field) => ({
+    name: safeIdentifier(field.name),
+    type: field.type,
+  }));
+  if (!safeName || !list.length || list.some((field) => !field.name))
+    throw new Error("A structure needs a name and at least one named field.");
+  if (new Set(list.map((field) => field.name)).size !== list.length)
+    throw new Error("Structure field names must be unique.");
+  if (list.some((field) => !isVariableType(field.type)))
+    throw new Error("A structure field uses an unknown data type.");
+  if (
+    enumDefinitions.concat(structDefinitions).some((item) => item.name === safeName)
+  )
+    throw new Error("A data type named '" + safeName + "' already exists.");
+  const item = { id: nextStructId++, name: safeName, fields: list };
+  structDefinitions.push(item);
+  if (typeof TYPE_COLORS !== "undefined")
+    TYPE_COLORS[dataTypeId("struct", item.id)] = "#607D8B";
+  refreshVariablePanel();
+  if (typeof libraryRefreshFn === "function") libraryRefreshFn();
+  if (typeof saveHistoryState === "function") saveHistoryState();
+  return item;
+}
+
+function updateEnumDefinition(id, name, values) {
+  const definition = enumDefinitions.find((item) => item.id === id);
+  if (!definition) return false;
+  const safeName = safeIdentifier(name);
+  const entries = Array.from(
+    new Set((values || []).map((value) => String(value).trim()).filter(Boolean)),
+  );
+  if (!entries.length) throw new Error("An enum needs at least one value.");
+  if (
+    enumDefinitions.concat(structDefinitions).some(
+      (item) => item !== definition && item.name === safeName,
+    )
+  )
+    throw new Error("A data type named '" + safeName + "' already exists.");
+  definition.name = safeName;
+  definition.values = entries;
+  const type = dataTypeId("enum", id);
+  for (const variable of variables)
+    if (variable.type === type)
+      variable.defaultValue = normalizeVariableDefault(
+        variable.defaultValue,
+        type,
+        variable.container,
+      );
+  for (const graph of typeof allGraphs === "function" ? allGraphs() : []) {
+    for (const node of graph.nodes) {
+      if (node.type === "enum_literal" && node.fields.enumId === id) {
+        if (!entries.includes(node.fields.value)) node.fields.value = entries[0];
+      }
+      if (node.type === "switch" && node.fields.switchType === type) {
+        const oldCount = Math.max(1, Number(node.fields.count) || 3);
+        const nextCount = Math.min(oldCount, entries.length);
+        if (nextCount !== oldCount) {
+          removeDataTypeNodeConnections(graph, node);
+          node.fields.count = nextCount;
+        }
+        node.fields.caseValues = Array.from(
+          { length: nextCount },
+          (_, index) =>
+            entries.includes((node.fields.caseValues || [])[index])
+              ? node.fields.caseValues[index]
+              : entries[index],
+        );
+        if (!entries.includes(node.inputDefaults.value))
+          node.inputDefaults.value = entries[0];
+        node.layout();
+      }
+    }
+  }
+  refreshVariablePanel();
+  if (typeof libraryRefreshFn === "function") libraryRefreshFn();
+  if (typeof refreshNodeDetails === "function") refreshNodeDetails();
+  if (typeof saveHistoryState === "function") saveHistoryState();
+  return true;
+}
+
+function structTypeReaches(type, targetId, visited) {
+  if (!String(type).startsWith("struct:")) return false;
+  const id = Number(String(type).slice("struct:".length));
+  if (id === targetId) return true;
+  visited = visited || new Set();
+  if (visited.has(id)) return false;
+  visited.add(id);
+  const definition = structDefinitions.find((item) => item.id === id);
+  return !!definition &&
+    definition.fields.some((field) =>
+      structTypeReaches(field.type, targetId, visited),
+    );
+}
+
+function updateStructDefinition(id, name, fields) {
+  const definition = structDefinitions.find((item) => item.id === id);
+  if (!definition) return false;
+  const safeName = safeIdentifier(name);
+  const list = (fields || []).map((field) => ({
+    name: safeIdentifier(field.name),
+    type: field.type,
+  }));
+  if (!list.length || list.some((field) => !field.name))
+    throw new Error("A structure needs at least one named field.");
+  if (new Set(list.map((field) => field.name)).size !== list.length)
+    throw new Error("Structure field names must be unique.");
+  if (list.some((field) => !isVariableType(field.type)))
+    throw new Error("A structure field uses an unknown data type.");
+  if (list.some((field) => structTypeReaches(field.type, id)))
+    throw new Error("Structures cannot contain themselves, directly or indirectly.");
+  if (
+    enumDefinitions.concat(structDefinitions).some(
+      (item) => item !== definition && item.name === safeName,
+    )
+  )
+    throw new Error("A data type named '" + safeName + "' already exists.");
+
+  definition.name = safeName;
+  definition.fields = list;
+  const type = dataTypeId("struct", id);
+  for (const variable of variables)
+    if (variable.type === type)
+      variable.defaultValue = normalizeVariableDefault(
+        variable.defaultValue,
+        type,
+        variable.container,
+      );
+  for (const graph of typeof allGraphs === "function" ? allGraphs() : []) {
+    for (const node of graph.nodes) {
+      if (
+        (node.type === "make_struct" || node.type === "break_struct") &&
+        node.fields.structId === id
+      ) {
+        removeDataTypeNodeConnections(graph, node);
+        if (node.type === "make_struct") {
+          const names = new Set(node.def().in.map((pin) => pin.name));
+          for (const key of Object.keys(node.inputDefaults))
+            if (!names.has(key)) delete node.inputDefaults[key];
+          for (const pin of node.def().in)
+            if (!Object.prototype.hasOwnProperty.call(node.inputDefaults, pin.name))
+              node.inputDefaults[pin.name] = defaultForPin(pin);
+        }
+        node.layout();
+      }
+    }
+    for (const node of graph.nodes) {
+      if (node.type !== "make_struct") continue;
+      for (const pin of node.def().in) {
+        if (
+          graph.connections.some(
+            (connection) =>
+              connection.toNodeId === node.id &&
+              connection.toPin === node.def().in.indexOf(pin),
+          )
+        )
+          continue;
+        const old = node.inputDefaults[pin.name];
+        node.inputDefaults[pin.name] = normalizeVariableDefault(
+          old === undefined ? defaultForPin(pin) : old,
+          pin.type,
+          pin.container || "single",
+        );
+      }
+      node.layout();
+    }
+  }
+  refreshVariablePanel();
+  if (typeof libraryRefreshFn === "function") libraryRefreshFn();
+  if (typeof refreshNodeDetails === "function") refreshNodeDetails();
+  if (typeof saveHistoryState === "function") saveHistoryState();
+  return true;
+}
+
+function removeDataTypeNodeConnections(graph, node) {
+  for (let i = graph.connections.length - 1; i >= 0; i--) {
+    const connection = graph.connections[i];
+    if (
+      connection.fromNodeId === node.id ||
+      connection.toNodeId === node.id
+    )
+      graph.connections.splice(i, 1);
+  }
+}
+
+function deleteDataType(kind, id) {
+  const type = dataTypeId(kind, id);
+  const usedByVariable = variables.some((variable) => variable.type === type);
+  const usedByStruct = structDefinitions.some((definition) =>
+    definition.fields.some((field) => field.type === type),
+  );
+  const usedByNode = typeof allGraphs === "function" && allGraphs().some((graph) =>
+    graph.nodes.some((node) =>
+      node.fields &&
+      (node.fields.type === type ||
+        node.fields.valueType === type ||
+        node.fields.switchType === type ||
+        node.fields.enumId === id ||
+        node.fields.structId === id),
+    ),
+  );
+  if (usedByVariable || usedByStruct || usedByNode) {
+    const message = "Cannot delete a data type that is used by a variable or node.";
+    if (typeof toast === "function") toast(message);
+    else if (typeof rtLog === "function") rtLog(message, "warn");
+    return false;
+  }
+  const list = kind === "enum" ? enumDefinitions : structDefinitions;
+  const index = list.findIndex((item) => item.id === id);
+  if (index < 0) return false;
+  list.splice(index, 1);
+  refreshVariablePanel();
+  if (typeof libraryRefreshFn === "function") libraryRefreshFn();
+  if (typeof saveHistoryState === "function") saveHistoryState();
+  return true;
+}
+
+function parseStructFieldLines(text) {
+  const fields = [];
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const entry = line.trim();
+    if (!entry) continue;
+    const split = entry.lastIndexOf(":");
+    if (split < 1) throw new Error("Use one field per line as name:type.");
+    const name = entry.slice(0, split).trim();
+    const type = resolveVariableTypeName(entry.slice(split + 1));
+    if (!type) throw new Error("Unknown field type in '" + entry + "'.");
+    fields.push({ name, type });
+  }
+  return fields;
+}
 
 // Variable scope: globals live in `env.vars`; graph-scoped locals live in the
 // executing frame's `env.locals` and never leak into other graphs/functions.
@@ -91,9 +413,24 @@ function defaultScalarForType(type) {
       return "";
     case VAR_TYPE_BOOLEAN:
       return false;
+    case VAR_TYPE_OBJECT:
+      return {};
     default:
+      if (String(type).startsWith("enum:")) {
+        const definition = getDataTypeDefinition(type);
+        return definition ? definition.values[0] : "";
+      }
+      if (String(type).startsWith("struct:"))
+        return defaultStructValue(getDataTypeDefinition(type));
       return null;
   }
+}
+
+function defaultStructValue(definition) {
+  const value = {};
+  for (const field of (definition && definition.fields) || [])
+    value[field.name] = defaultScalarForType(field.type);
+  return value;
 }
 
 function defaultValueFor(type, container) {
@@ -127,6 +464,54 @@ function defaultVariableValue(v) {
   return cloneVariableValue(v ? v.defaultValue : null, null);
 }
 
+function switchValuesEqual(a, b, pairs) {
+  if (Object.is(a, b)) return true;
+  if (
+    a === null ||
+    b === null ||
+    typeof a !== "object" ||
+    typeof b !== "object"
+  )
+    return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  pairs = pairs || new WeakMap();
+  if (pairs.has(a)) return pairs.get(a) === b;
+  pairs.set(a, b);
+  if (a instanceof Set || b instanceof Set) {
+    if (!(a instanceof Set && b instanceof Set) || a.size !== b.size)
+      return false;
+    const remaining = Array.from(b);
+    for (const value of a) {
+      const index = remaining.findIndex((other) =>
+        switchValuesEqual(value, other, pairs),
+      );
+      if (index < 0) return false;
+      remaining.splice(index, 1);
+    }
+    return true;
+  }
+  if (a instanceof Map || b instanceof Map) {
+    if (!(a instanceof Map && b instanceof Map) || a.size !== b.size)
+      return false;
+    for (const [key, value] of a) {
+      if (!b.has(key) || !switchValuesEqual(value, b.get(key), pairs))
+        return false;
+    }
+    return true;
+  }
+  const keysA = Object.keys(a).sort();
+  const keysB = Object.keys(b).sort();
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    if (
+      keysA[i] !== keysB[i] ||
+      !switchValuesEqual(a[keysA[i]], b[keysB[i]], pairs)
+    )
+      return false;
+  }
+  return true;
+}
+
 // Normalise a user-entered / imported default value to its container.
 function normalizeVariableDefault(value, type, container) {
   const c = normalizeContainer(container);
@@ -138,6 +523,31 @@ function normalizeVariableDefault(value, type, container) {
     if (type === VAR_TYPE_BOOLEAN) return !!value;
     if (type === VAR_TYPE_STRING)
       return value === null || value === undefined ? "" : String(value);
+    if (type === VAR_TYPE_OBJECT || String(type).startsWith("struct:")) {
+      const source = value && typeof value === "object" && !Array.isArray(value)
+        ? value
+        : {};
+      if (type === VAR_TYPE_OBJECT) return cloneVariableValue(source, {});
+      const definition = getDataTypeDefinition(type);
+      const result = {};
+      for (const field of (definition && definition.fields) || []) {
+        result[field.name] = normalizeVariableDefault(
+          source[field.name],
+          field.type,
+          "single",
+        );
+      }
+      return result;
+    }
+    if (String(type).startsWith("enum:")) {
+      const definition = getDataTypeDefinition(type);
+      const selected = String(value == null ? "" : value);
+      return definition && definition.values.includes(selected)
+        ? selected
+        : definition
+          ? definition.values[0]
+          : "";
+    }
     return value === undefined ? null : value;
   }
   if (c === "set") {
@@ -170,6 +580,10 @@ function normalizeVariableDefault(value, type, container) {
 
 function formatVariableDefault(v) {
   const c = normalizeContainer(v.container);
+  if (c === "single" && (v.type === VAR_TYPE_OBJECT || String(v.type).startsWith("struct:")))
+    return JSON.stringify(v.defaultValue || {});
+  if (c === "single" && String(v.type).startsWith("enum:"))
+    return String(v.defaultValue || "");
   if (c === "set") return Array.from(v.defaultValue || []).join(", ");
   if (c === "map") return JSON.stringify(v.defaultValue || {});
   if (c === "array")
@@ -180,7 +594,7 @@ function formatVariableDefault(v) {
 // Parse the compact text editor used by the Variables panel.
 function parseVariableDefaultText(text, type, container) {
   const c = normalizeContainer(container);
-  if (c === "map") {
+  if (c === "map" || type === VAR_TYPE_OBJECT || String(type).startsWith("struct:")) {
     try {
       const parsed = JSON.parse(String(text || "{}"));
       return normalizeVariableDefault(parsed, type, c);
@@ -200,10 +614,12 @@ function parseVariableDefaultText(text, type, container) {
 
 function variableTypeLabel(v) {
   const container = normalizeContainer(v.container);
-  if (container === "single") return v.type;
-  if (container === "array") return v.type + "[]";
-  if (container === "set") return "set<" + v.type + ">";
-  return "map<" + v.type + ">";
+  const definition = getDataTypeDefinition(v.type);
+  const name = definition ? definition.name : v.type;
+  if (container === "single") return name;
+  if (container === "array") return name + "[]";
+  if (container === "set") return "set<" + name + ">";
+  return "map<" + name + ">";
 }
 
 // Identifier used by codegen. Locals shadow safely by suffixing when they
@@ -221,7 +637,16 @@ function variableCodegenType(v) {
   const c = normalizeContainer(v.container);
   if (c === "array" || c === "set") return PIN_ARRAY;
   if (c === "map") return PIN_OBJECT;
+  if (v.type === VAR_TYPE_OBJECT || String(v.type).startsWith("struct:"))
+    return PIN_OBJECT;
   return VAR_TYPE_PIN[v.type] || PIN_ANY;
+}
+
+function variablePinType(v) {
+  if (!v) return PIN_ANY;
+  return String(v.type).startsWith("enum:") || String(v.type).startsWith("struct:")
+    ? v.type
+    : VAR_TYPE_PIN[v.type] || PIN_ANY;
 }
 
 function variableCodegenValue(v) {
@@ -301,7 +726,7 @@ function createVariableOfType(type, baseName, container, scope, graphId) {
         : "main"
     : null;
   const id = nextVariableId++;
-  const resolvedType = VAR_TYPES.includes(type) ? type : VAR_TYPE_ANY;
+  const resolvedType = isVariableType(type) ? type : VAR_TYPE_ANY;
   const resolvedContainer =
     typeof normalizeContainer === "function"
       ? normalizeContainer(container)
@@ -379,7 +804,7 @@ function propagateVariableChange(v) {
 function setVariableType(id, newType) {
   const v = getVariableById(id);
   if (!v) return;
-  if (!VAR_TYPES.includes(newType)) return;
+  if (!isVariableType(newType)) return;
   if (v.type === newType) return;
   v.type = newType;
   v.defaultValue = defaultValueFor(newType, v.container);
@@ -453,7 +878,91 @@ function renderVariableEmpty(list, text) {
   list.appendChild(empty);
 }
 
+function renderDataTypeManager() {
+  const host = document.getElementById("data-type-list");
+  if (!host) return;
+  host.innerHTML = "";
+  const groups = [
+    { kind: "enum", label: "Enums", list: enumDefinitions },
+    { kind: "struct", label: "Structures", list: structDefinitions },
+  ];
+  for (const group of groups) {
+    const heading = document.createElement("div");
+    heading.className = "empty-msg";
+    heading.textContent = group.label;
+    host.appendChild(heading);
+    if (!group.list.length) {
+      renderVariableEmpty(host, "None");
+      continue;
+    }
+    for (const item of group.list) {
+      const row = document.createElement("div");
+      row.className = "var-row";
+      const name = document.createElement("span");
+      name.className = "field-label";
+      name.textContent = item.name;
+      const detail = document.createElement("span");
+      detail.className = "data-type-detail";
+      detail.textContent =
+        group.kind === "enum"
+          ? item.values.join(" · ")
+          : item.fields.map((field) => field.name + ": " + variableTypeLabel({ type: field.type, container: "single" })).join(", ");
+      const remove = document.createElement("button");
+      remove.className = "mini-btn danger";
+      remove.textContent = "×";
+      remove.title = "Delete unused " + group.kind;
+      remove.onclick = () => deleteDataType(group.kind, item.id);
+      const edit = document.createElement("button");
+      edit.className = "mini-btn";
+      edit.textContent = "…";
+      edit.title = "Edit " + group.kind;
+      edit.onclick = () => editDataType(group.kind, item);
+      row.appendChild(name);
+      row.appendChild(detail);
+      row.appendChild(edit);
+      row.appendChild(remove);
+      host.appendChild(row);
+    }
+  }
+}
+
+function editDataType(kind, definition) {
+  const name = prompt(kind === "enum" ? "Enum name:" : "Structure name:", definition.name);
+  if (name === null) return;
+  const text =
+    kind === "enum"
+      ? prompt("Enum values (comma-separated):", definition.values.join(", "))
+      : prompt(
+          "Fields, one per line as name:type.",
+          definition.fields
+            .map(
+              (field) =>
+                field.name +
+                ":" +
+                (getDataTypeDefinition(field.type)
+                  ? getDataTypeDefinition(field.type).name
+                  : field.type),
+            )
+            .join("\n"),
+        );
+  if (text === null) return;
+  try {
+    if (kind === "enum")
+      updateEnumDefinition(definition.id, name, text.split(","));
+    else
+      updateStructDefinition(
+        definition.id,
+        name,
+        parseStructFieldLines(text),
+      );
+  } catch (error) {
+    if (typeof toast === "function") toast(error.message || String(error));
+    else throw error;
+  }
+}
+
 function refreshVariablePanel() {
+  renderDataTypeManager();
   const list = document.getElementById("variable-list");
   if (list) {
     list.innerHTML = "";
@@ -494,7 +1003,13 @@ function renderVariableRow(v) {
   const container = normalizeContainer(v.container);
   const badge = document.createElement("span");
   badge.className = "var-type-badge";
-  badge.style.background = pinColorFor({ type: VAR_TYPE_PIN[v.type], container });
+  badge.style.background = pinColorFor({
+    type: variablePinType(v),
+    container:
+      v.type === VAR_TYPE_OBJECT && container === CONTAINER_SINGLE
+        ? CONTAINER_MAP
+        : container,
+  });
   badge.textContent = container === "single" ? "" : containerSymbol(container);
   badge.title = variableTypeLabel(v);
   head.appendChild(badge);
@@ -525,11 +1040,11 @@ function renderVariableRow(v) {
   const typeSel = document.createElement("select");
   typeSel.className = "var-type-select";
   typeSel.title = "Value type";
-  for (const t of VAR_TYPES) {
+  for (const t of variableTypeOptions()) {
     const opt = document.createElement("option");
-    opt.value = t;
-    opt.textContent = t;
-    if (t === v.type) opt.selected = true;
+    opt.value = t.value;
+    opt.textContent = t.label;
+    if (t.value === v.type) opt.selected = true;
     typeSel.appendChild(opt);
   }
   typeSel.onchange = () => setVariableType(v.id, typeSel.value);
@@ -564,7 +1079,20 @@ function renderVariableRow(v) {
   defLabel.textContent = "default";
   body.appendChild(defLabel);
 
-  if (container === "single" && v.type === VAR_TYPE_BOOLEAN) {
+  const enumDefinition = getDataTypeDefinition(v.type);
+  if (container === "single" && enumDefinition && v.type.startsWith("enum:")) {
+    const sel = document.createElement("select");
+    sel.className = "field-input";
+    for (const value of enumDefinition.values) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      option.selected = value === v.defaultValue;
+      sel.appendChild(option);
+    }
+    sel.onchange = () => setVariableDefault(v.id, sel.value);
+    body.appendChild(sel);
+  } else if (container === "single" && v.type === VAR_TYPE_BOOLEAN) {
     const cb = document.createElement("input");
     cb.type = "checkbox";
     cb.className = "field-input";
@@ -626,5 +1154,36 @@ function initVariablesPanel() {
             ? currentGraph.id
             : "main",
       });
+  const enumBtn = document.getElementById("enum-add");
+  if (enumBtn)
+    enumBtn.onclick = () => {
+      const name = prompt("Enum name:");
+      if (name === null) return;
+      const values = prompt("Enum values (comma-separated):", "NewEnumerator0, NewEnumerator1");
+      if (values === null) return;
+      try {
+        createEnumDefinition(name, values.split(","));
+      } catch (error) {
+        if (typeof toast === "function") toast(error.message || String(error));
+        else throw error;
+      }
+    };
+  const structBtn = document.getElementById("struct-add");
+  if (structBtn)
+    structBtn.onclick = () => {
+      const name = prompt("Structure name:");
+      if (name === null) return;
+      const fields = prompt(
+        "Fields, one per line as name:type. Built-in types: number, string, boolean, object, any.",
+        "value:number",
+      );
+      if (fields === null) return;
+      try {
+        createStructDefinition(name, parseStructFieldLines(fields));
+      } catch (error) {
+        if (typeof toast === "function") toast(error.message || String(error));
+        else throw error;
+      }
+    };
   refreshVariablePanel();
 }

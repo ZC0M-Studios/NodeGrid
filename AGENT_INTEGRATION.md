@@ -7,7 +7,7 @@ generates equivalent code.
 Nodegroid is a browser-based visual algorithm editor. A graph is nodes + wires on
 an infinite canvas; it is executed by an interpreter (Play) and can be exported as
 JavaScript, Python, C++, or pseudocode. This document is the complete authoring
-contract for the **graph JSON import/export format** (save-file version 2).
+contract for the **graph JSON import/export format** (save-file version 3).
 
 ---
 
@@ -29,11 +29,15 @@ contract for the **graph JSON import/export format** (save-file version 2).
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "activeGraphId": "main",
   "nextNodeId": 4,
   "nextVariableId": 1,
   "nextFunctionId": 1,
+  "nextEnumId": 1,
+  "nextStructId": 1,
+  "enums": [],
+  "structs": [],
   "variables": [],
   "functions": [],
   "mainGraph": {
@@ -52,9 +56,9 @@ contract for the **graph JSON import/export format** (save-file version 2).
 
 That file is complete and importable. The rules it demonstrates:
 
-1. `version` is `2` (version `1` is also accepted; always emit `2`).
+1. `version` is `3` (versions `1` and `2` are also accepted; always emit `3`).
 2. `mainGraph` holds `nodes` and `connections`; every id is a positive integer.
-3. `nextNodeId`, `nextVariableId`, `nextFunctionId` are greater than every id used.
+3. Each `next*Id` counter is greater than every id used in its category.
 4. A connection is `{ fromNodeId, fromPin, toNodeId, toPin }`; pin numbers are
    **zero-based indices** into the node's output/input pin arrays.
 5. Exec pins (`exec`) represent control flow; data pins carry values. Exec only
@@ -72,7 +76,7 @@ That file is complete and importable. The rules it demonstrates:
 | Action | UI path | Notes |
 | --- | --- | --- |
 | Import | **File ▸ Open Graph…** or **File ▸ Import Graph JSON…** | Both open the same picker; accepts `.json`. |
-| Export | **File ▸ Export Graph JSON** or **File ▸ Save As… (JSON)** | Writes the version-2 save file. |
+| Export | **File ▸ Export Graph JSON** or **File ▸ Save As… (JSON)** | Writes the version-3 save file. |
 | Play | **Run ▸ Play** | Animated interpreter. |
 | Generate code | **Run ▸ Generate Code** | JavaScript plus other targets (`Run` menu language selector). |
 | Node schema | **Help ▸ Export Node Reference** | JSON or Markdown, generated from the live library. |
@@ -96,11 +100,15 @@ Do not mix those wrappers into a graph file.
 
 ```jsonc
 {
-  "version": 2,                 // required; 1 or 2 accepted, emit 2
+  "version": 3,                 // required; 1, 2 or 3 accepted, emit 3
   "activeGraphId": "main",      // optional; use "main" (see note)
   "nextNodeId": 20,             // recommended; importer clamps upward
   "nextVariableId": 2,          // recommended; importer clamps upward
   "nextFunctionId": 1,          // recommended; importer clamps upward
+  "nextEnumId": 1,              // recommended; importer clamps upward
+  "nextStructId": 1,            // recommended; importer clamps upward
+  "enums": [],                  // optional; named enum definitions
+  "structs": [],                // optional; named structure definitions
   "variables": [],              // optional; defaults to []
   "functions": [],              // optional; defaults to []
   "mainGraph": {                // required
@@ -112,11 +120,15 @@ Do not mix those wrappers into a graph file.
 
 | Key | Required | Type | Rules |
 | --- | --- | --- | --- |
-| `version` | yes | integer | `1` or `2`. Anything else is rejected. Emit `2`. |
+| `version` | yes | integer | `1`, `2` or `3`. Anything else is rejected. Emit `3`. |
 | `activeGraphId` | no | string | `"main"` opens the main graph. A function graph is stored with id `"fn_<id>"`, which the importer does **not** resolve, so always use `"main"`. |
 | `nextNodeId` | recommended | integer | Must be greater than every node id in **all** graphs (main + functions). Importer raises it to `max(id)+1` if too low. |
 | `nextVariableId` | recommended | integer | Greater than every variable id. |
 | `nextFunctionId` | recommended | integer | Greater than every function id. |
+| `nextEnumId` | recommended | integer | Greater than every enum id. |
+| `nextStructId` | recommended | integer | Greater than every structure id. |
+| `enums` | no | array | Named enum definitions (section 6.1). |
+| `structs` | no | array | Named structure definitions (section 6.1). |
 | `variables` | no | array | Variable records (section 6). |
 | `functions` | no | array | Function records (section 7). |
 | `mainGraph` | **yes** | object | `{ nodes: [...], connections: [...] }`. Both arrays default to empty. |
@@ -220,7 +232,7 @@ Additional rules:
 | `string` | Text | string nodes, literals, `to_string` |
 | `boolean` | True/false | comparisons, logic, literals |
 | `array` | JSON array | `array_create`, `split`, `array_*` |
-| `object` | JSON object | `object_create`, `object_*` |
+| `object` | Generic JSON object / key-value map | `object_create`, `object_*` |
 | `series` | Plot series handle (structural) | `plot_series`, `plot_data` |
 | `any` | Anything | variable gets of `any` variables, `select`, `foreach` item |
 
@@ -234,6 +246,8 @@ Compatibility (`pinTypesCompatible`):
 - Container conversions: `array` ↔ `set` (unique values). `single` ↔ container is
   **incompatible** (no implicit wrap/unwrap), as is `array`/`set` ↔ `map`.
 - Any other pairing (e.g. `number` ↔ `series`) → **incompatible**.
+- Named enum and structure pins use stable `enum:<id>` / `struct:<id>` types.
+  Their definitions are included at the top level, and the IDs must match.
 
 Conversion wires are drawn with a linear gradient from the source type color to the
 target type color. The importer does not re-type-check silently; after import the
@@ -266,15 +280,46 @@ and color, and container changes propagate to every bound variable node.
 | --- | --- |
 | `id` | Unique positive integer, referenced by `varId`. |
 | `name` | **Valid JavaScript identifier** (`/^[A-Za-z_$][A-Za-z0-9_$]*$/`) and unique within its scope. Codegen emits `let <name> = ...` verbatim (locals collide-free by suffixing `_local` when needed). |
-| `type` | Exactly `number`, `string`, `boolean`, or `any`. |
-| `container` | `single` (default), `array`, `set`, or `map`. `number` + `array` = `number[]`; a `set` de-duplicates; a `map` is a dictionary keyed by strings. Older files omit it (treated as `single`). |
-| `defaultValue` | Initial value each run. Scalars as usual; for containers use an array (array/set) or a JSON object (map). |
+| `type` | `number`, `string`, `boolean`, `object`, `any`, `enum:<id>`, or `struct:<id>`. A named type ID must exist in the top-level definitions. |
+| `container` | `single` (default), `array`, `set`, or `map`. `number` + `array` = `number[]`; a `set` de-duplicates; a `map` is a dictionary keyed by strings. Object variables are generic key/value maps. Older files omit it (treated as `single`). |
+| `defaultValue` | Initial value each run. Enum values are strings from the enum; structure values are JSON objects keyed by field name. Containers use arrays (array/set) or JSON objects (map). |
 | `scope` | `global` (default) or `graph`. Graph-scoped variables are **local** to one function graph (`graphId` is its id, e.g. `"fn_3"`, or `"main"`). |
 | `graphId` | Owning graph id for `scope: "graph"`; `null` for globals. |
 
 Local variables resolve only inside their owning graph's execution frame; nodes in
 other graphs that reference them are skipped on paste and read/write defaults/no-op
 at runtime.
+
+### 6.1 Named enums and structures
+
+Definitions are stored with the graph, not in application settings. IDs remain
+stable when names or members/fields are edited.
+
+```json
+{
+  "enums": [{ "id": 1, "name": "Direction", "values": ["North", "South"] }],
+  "structs": [{
+    "id": 1,
+    "name": "Point",
+    "fields": [{ "name": "x", "type": "number" }, { "name": "y", "type": "number" }]
+  }],
+  "variables": [
+    { "id": 1, "name": "direction", "type": "enum:1", "defaultValue": "North" },
+    { "id": 2, "name": "origin", "type": "struct:1", "defaultValue": { "x": 0, "y": 0 } },
+    { "id": 3, "name": "metadata", "type": "object", "defaultValue": { "source": "editor" } }
+  ]
+}
+```
+
+- Enum `values` are distinct non-empty strings. An enum variable's default and
+  enum-literal nodes store one of those strings.
+- Structure `fields` are distinct `{ name, type }` entries. Types use built-ins,
+  `enum:<id>` or another `struct:<id>`; recursive/self-containing structures are
+  rejected. Make Struct and Break Struct nodes adopt the current field layout.
+- Generic `object` variables remain maps; they are not named structures. Use a
+  structure variable when the field shape and pin types should be fixed.
+- `object` can carry objects, arrays, or other JSON values at runtime, but it does
+  not provide compile-time field pins.
 
 Variable nodes:
 
@@ -427,14 +472,20 @@ Inputs `[exec]`; outputs one exec pin per case, named `"0"`..`"count-1"`, no dat
 outputs. `fields.count` is 2–10 (default 2). Each output runs its full chain in
 index order before the next starts.
 
-### 8.7 `switch` — integer dispatch
+### 8.7 `switch` — typed dispatch
 
-Inputs `[exec, value]`; outputs case exec pins `"0"`..`"count-1"` plus `"default"`.
-`fields.count` is 1–10 (default 3).
+Inputs `[exec, value]`; outputs one exec pin for each `fields.caseValues` entry,
+then `"default"`. Set `fields.switchType` and `fields.caseValues` before
+calculating wire indices; `fields.count` is 1–10 and should match the case list.
+Supported types are number, string, boolean, array, object, series, any, and
+named enum or structure types (`enum:<id>` / `struct:<id>`).
 
-- `value` is floored (`Math.floor`).
-- The case pin whose **name** equals the floored value runs; otherwise `default`.
-- Case pins are the first `count` outputs; `default` is at index `count`.
+- Number values and cases are floored before comparison, preserving legacy
+  integer-switch behavior.
+- Other types use strict equality; arrays and objects (including structures) use
+  deep value equality.
+- The matched case's output index equals its index in `caseValues`; `default` is
+  at output index `count`.
 
 ### 8.8 `gate` and `do_once`
 
@@ -751,25 +802,26 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | (exec) | `exec` |  |
 
-#### `switch` — Switch on Int
+#### `switch` — Typed Switch
 
-Dynamic: `fields.count` (min 1, max 10, default 3). Outputs count case exec pins named "0".."count-1", then a "default" exec pin.
+Dynamic fields: `fields.switchType`, `fields.caseValues`, and `fields.count` (min 1, max 10). Supported types are number, string, boolean, array, object, series, any, and named enum/structure types. Case labels are taken from `caseValues`; outputs are ordered by case index followed by `default`.
 
 Inputs:
 
 | Index | Name | Type | Default |
 | --- | --- | --- | --- |
 | 0 | (exec) | `exec` |  |
-| 1 | value | `number` | `0` |
+| 1 | value | selected type | type-specific |
 
 Outputs:
 
 | Index | Name | Type | Default |
 | --- | --- | --- | --- |
-| 0 | 0 | `exec` |  |
-| 1 | 1 | `exec` |  |
-| 2 | 2 | `exec` |  |
-| 3 | default | `exec` |  |
+| 0..count-1 | case label | `exec` |  |
+| count | default | `exec` |  |
+
+Number switches compare floored values. Other types use strict equality, with
+deep equality for arrays and objects.
 
 ### Layout
 
@@ -800,6 +852,9 @@ Fields:
 Notes:
 
 - Layout-only node; it does not execute. `fields.w` and `fields.h` store its size.
+- `color`, `bgColor`, `bgStyle`, `borderColor`, `borderStyle`, and `borderWidth`
+  customize its appearance. Comments render behind wires and nodes; node hit
+  testing takes precedence over a comment body beneath a node.
 
 ### Output
 
@@ -2230,7 +2285,7 @@ Outputs:
 Notes:
 
 - varId must match an id in the top-level variables array.
-- The value pin adopts the variable's declared type and container (number/string/boolean/any × single/array/set/map).
+- The value pin adopts the variable's declared type and container (built-in, `object`, `any`, enum, or structure × single/array/set/map).
 - An `any` variable accepts every type, so use it when a data pin is typed array, object or series.
 - Output index 0 is the variable value.
 
@@ -2252,7 +2307,7 @@ Outputs:
 Notes:
 
 - varId must match an id in the top-level variables array.
-- The value pin adopts the variable's declared type and container (number/string/boolean/any × single/array/set/map).
+- The value pin adopts the variable's declared type and container (built-in, `object`, `any`, enum, or structure × single/array/set/map).
 - An `any` variable accepts every type, so use it when a data pin is typed array, object or series.
 - Output index 0 is the variable value; output index 1 is `is valid` (boolean).
 
@@ -2276,7 +2331,7 @@ Outputs:
 Notes:
 
 - varId must match an id in the top-level variables array.
-- The value pin adopts the variable's declared type and container (number/string/boolean/any × single/array/set/map).
+- The value pin adopts the variable's declared type and container (built-in, `object`, `any`, enum, or structure × single/array/set/map).
 - An `any` variable accepts arrays and objects, so use it when a data pin is typed array or object.
 - Input index 0 is the exec pin; input index 1 is the value. Reference the variable by id in `varId`; the node title comes from the variable name.
 
@@ -2389,7 +2444,7 @@ keep the structural rules intact.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "activeGraphId": "main",
   "nextNodeId": 3,
   "nextVariableId": 1,
@@ -2414,7 +2469,7 @@ keep the structural rules intact.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "activeGraphId": "main",
   "nextNodeId": 14,
   "nextVariableId": 3,
@@ -2463,7 +2518,7 @@ keep the structural rules intact.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "activeGraphId": "main",
   "nextNodeId": 22,
   "nextVariableId": 1,
@@ -2534,7 +2589,7 @@ keep the structural rules intact.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "activeGraphId": "main",
   "nextNodeId": 25,
   "nextVariableId": 1,
@@ -2619,7 +2674,7 @@ Series 1 is `plot_graph` input index 2.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "activeGraphId": "main",
   "nextNodeId": 6,
   "nextVariableId": 1,
@@ -2654,7 +2709,7 @@ is its top-left corner.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "activeGraphId": "main",
   "nextNodeId": 4,
   "nextVariableId": 1,
@@ -2695,7 +2750,7 @@ Use as the first message, then follow with a task prompt.
 
 ```text
 You are a Nodegroid graph author. Nodegroid is a browser visual algorithm editor
-that imports version-2 graph JSON.
+that imports version-3 graph JSON.
 
 I will attach AGENT_INTEGRATION.md. Treat it as the authoritative specification:
 node `type` strings, pin indices, pin types, fields, dynamic counts, execution
@@ -2745,7 +2800,7 @@ Modify it as follows:
 {{CHANGES}}
 
 Rules:
-- Keep the file valid version-2 graph JSON using only types/pins from the attached
+- Keep the file valid version-3 graph JSON using only types/pins from the attached
   AGENT_INTEGRATION.md.
 - Preserve existing node ids where possible; give new nodes unused ids.
 - Update nextNodeId/nextVariableId/nextFunctionId if you add ids.
@@ -2791,7 +2846,7 @@ Requirements:
 - Avoid unsupported constructs: no array_average node, no array/object variable
   types, no data-pin cycles.
 
-Return one complete version-2 graph JSON object, raw, no fences.
+Return one complete version-3 graph JSON object, raw, no fences.
 ````
 
 ### 13.6 Add a user-defined function
@@ -2920,7 +2975,7 @@ Imports successfully and shows only an Entry node.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "activeGraphId": "main",
   "nextNodeId": 2,
   "nextVariableId": 1,

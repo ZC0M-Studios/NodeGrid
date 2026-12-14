@@ -192,16 +192,41 @@ function buildNodeReferenceEntry(type) {
 
   if (base.isSwitch) {
     entry.dynamic = {
-      field: "count",
+      fields: ["count", "switchType", "caseValues"],
       min: 1,
       max: 10,
       default: 3,
       effect:
-        "Outputs count case exec pins named \"0\"..\"count-1\", then a \"default\" exec pin.",
+        "Switches on a number, string, boolean, array, object, series, any, enum or structure. Outputs case exec pins labelled by caseValues, then a default exec pin; number inputs are floored.",
     };
-    const def = getNodeDef({ type: type, fields: { count: 3 } });
+    const def = getNodeDef({
+      type: type,
+      fields: { count: 3, switchType: PIN_NUMBER, caseValues: [0, 1, 2] },
+    });
     entry.inputs = nodeRefPinList(def.in);
     entry.outputs = nodeRefPinList(def.out);
+    return entry;
+  }
+
+  if (base.isEnumLiteral) {
+    entry.dynamic = {
+      field: "enumId",
+      effect: "The output pin type and value selector come from the selected top-level enum definition.",
+    };
+    entry.requires = ["enumId"];
+    entry.inputs = [];
+    entry.outputs = [{ index: 0, name: "", type: "custom enum" }];
+    return entry;
+  }
+
+  if (base.isMakeStruct || base.isBreakStruct) {
+    entry.dynamic = {
+      field: "structId",
+      effect: "Make Struct inputs / Break Struct outputs come from the selected top-level structure definition.",
+    };
+    entry.requires = ["structId"];
+    entry.inputs = [];
+    entry.outputs = [];
     return entry;
   }
 
@@ -227,7 +252,7 @@ function buildNodeReferenceEntry(type) {
     entry.outputs = nodeRefPinList(def.out);
     entry.notes = [
       "varId must match an id in the top-level variables array.",
-      "The value pin adopts the variable's declared type (number, string, boolean, any) and container (single, array, set, map).",
+      "The value pin adopts the variable's declared type (number, string, boolean, object, any, enum:<id> or struct:<id>) and container (single, array, set, map).",
       "A container other than single adds `container` to the pin and changes its shape/color; array and set pins convert implicitly.",
       "An `any` variable accepts every type, so use it when a data pin is typed array, object or series.",
     ];
@@ -277,7 +302,7 @@ function buildNodeReference() {
     format: "nodegroid-node-reference",
     version: NODE_REFERENCE_VERSION,
     saveFileVersion:
-      typeof SAVE_FILE_VERSION !== "undefined" ? SAVE_FILE_VERSION : 2,
+      typeof SAVE_FILE_VERSION !== "undefined" ? SAVE_FILE_VERSION : 3,
     generatedAt: new Date().toISOString(),
     instructions: [
       "Return exactly one JSON object that the Nodegroid web app can import via File ▸ Open Graph….",
@@ -288,19 +313,23 @@ function buildNodeReference() {
       "Connections that bridge different data types render as a gradient and are coerced automatically by the runtime and codegen.",
       "For unconnected data inputs, put values in `inputDefaults` keyed by the pin name (not by index).",
       "Literal nodes keep their value in `fields.value`.",
-      "Dynamic nodes take their pin counts from `fields`: Sequence/Switch use `fields.count`, Plot Graph uses `fields.seriesCount`.",
+      "Dynamic nodes take their settings from `fields`: Sequence uses `fields.count`; Switch uses `fields.count`, `fields.switchType` and `fields.caseValues`; Plot Graph uses `fields.seriesCount`.",
       "Variable nodes must set `varId` to an id in the top-level `variables` array.",
-      "Make every node id unique, and set nextNodeId/nextVariableId/nextFunctionId above the largest id used.",
+      "Make every node id unique, and set nextNodeId/nextVariableId/nextFunctionId/nextEnumId/nextStructId above the largest id used.",
     ],
     pinTypes: NODE_REFERENCE_PIN_TYPES,
     pinContainers: NODE_REFERENCE_CONTAINER_TYPES,
     graphFormat: {
       topLevel: {
-        version: "save-file version; currently 2",
+        version: "save-file version; currently 3 (versions 1 and 2 also import)",
         activeGraphId: "\"main\" unless you are editing a function graph",
         nextNodeId: "integer greater than every node id",
         nextVariableId: "integer greater than every variable id",
         nextFunctionId: "integer greater than every function id",
+        nextEnumId: "integer greater than every enum id",
+        nextStructId: "integer greater than every structure id",
+        enums: "array of { id, name, values } enum definitions",
+        structs: "array of { id, name, fields } structure definitions",
         variables: "array of { id, name, type, container, defaultValue, scope, graphId }",
         functions: "array of function records; use [] when there are none",
         mainGraph: "{ nodes: [...], connections: [...] }",
@@ -308,7 +337,7 @@ function buildNodeReference() {
       variable: {
         id: "unique integer",
         name: "unique identifier used by codegen",
-        type: "number | string | boolean | any",
+        type: "number | string | boolean | object | any | enum:<id> | struct:<id>",
         container: "single | array | set | map (default single)",
         defaultValue:
           "value used before the first Set; arrays are lists, sets are unique lists, maps are JSON objects",
@@ -359,7 +388,7 @@ function buildNodeReference() {
     },
     notes: [
       "There is no `array_average` node type. Use array_sum ÷ array_length, or define a user function.",
-      "Variable types are number, string, boolean, and any; `container` adds array/set/map semantics (e.g. number+array = number[]).",
+      "Variable types include number, string, boolean, object and any, plus graph-persisted enum:<id> and struct:<id> types. Structures have typed fields; generic objects are key/value maps.",
       "Variables with scope=\"graph\" are local to that graph/function and cannot be referenced from other graphs.",
       "Use `is_valid` to test a nullable value; it returns a boolean and never throws on null/undefined.",
       "Sequence, Switch, and Plot Graph pin counts are driven by fields, so pin indices depend on those counts.",

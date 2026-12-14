@@ -389,19 +389,43 @@ function emitNode(ctx, node) {
     case "switch": {
       const val = exprForInput(ctx, node, "value");
       const def = node.def();
-      pushLine(ctx, "switch (Math.floor(" + val + ")) {");
-      ctx.indent++;
-      for (let i = 0; i < def.out.length; i++) {
-        const p = def.out[i];
-        if (p.type !== PIN_EXEC) continue;
-        if (p.name === "default") pushLine(ctx, "default: {");
-        else pushLine(ctx, "case " + p.name + ": {");
+      const switchVar = "_switch_" + node.id;
+      const valueType = node.fields.switchType || PIN_NUMBER;
+      const caseValues = switchCaseValues(node, def.out.length - 1);
+      pushLine(ctx, "const " + switchVar + " = " + val + ";");
+      if (
+        valueType === PIN_ARRAY ||
+        valueType === PIN_OBJECT ||
+        valueType === PIN_ANY ||
+        valueType === PIN_SERIES ||
+        valueType.startsWith("struct:")
+      )
+        ctx.out.helpers.add("ngSwitchEqual");
+      for (let i = 0; i < def.out.length - 1; i++) {
+        const caseValue = caseValues[i];
+        const caseExpr = JSON.stringify(caseValue);
+        const condition =
+          valueType === PIN_NUMBER
+            ? "Math.floor(Number(" + switchVar + ")) === " + Number(caseValue)
+            : valueType === PIN_ARRAY ||
+                valueType === PIN_OBJECT ||
+                valueType === PIN_ANY ||
+                valueType === PIN_SERIES ||
+                valueType.startsWith("struct:")
+              ? "ngSwitchEqual(" + switchVar + ", " + caseExpr + ")"
+              : switchVar + " === " + caseExpr;
+        pushLine(
+          ctx,
+          (i === 0 ? "if" : "else if") + " (" + condition + ") {",
+        );
         ctx.indent++;
         emitExecChain(ctx, node, i);
-        pushLine(ctx, "break;");
         ctx.indent--;
         pushLine(ctx, "}");
       }
+      pushLine(ctx, "else {");
+      ctx.indent++;
+      emitExecChain(ctx, node, def.out.length - 1);
       ctx.indent--;
       pushLine(ctx, "}");
       return true;
@@ -724,6 +748,41 @@ function exprForOutput(ctx, node, outPinIdx) {
     case "object_create":
       result = "({})";
       break;
+    case "enum_literal":
+      result = JSON.stringify(node.fields.value || "");
+      break;
+    case "make_struct": {
+      const definition = getDataTypeDefinition(
+        "struct:" + Number(node.fields.structId),
+      );
+      const fields = (definition && definition.fields) || [];
+      result =
+        "({" +
+        fields
+          .map(
+            (field) =>
+              JSON.stringify(field.name) +
+              ": " +
+              exprForInput(ctx, node, field.name),
+          )
+          .join(", ") +
+        "})";
+      break;
+    }
+    case "break_struct": {
+      const definition = getDataTypeDefinition(
+        "struct:" + Number(node.fields.structId),
+      );
+      const field = definition && definition.fields[outPinIdx];
+      result = field
+        ? "(" +
+          exprForInput(ctx, node, node.def().in[0].name) +
+          ")[" +
+          JSON.stringify(field.name) +
+          "]"
+        : "undefined";
+      break;
+    }
     case "object_get":
       result =
         "(" +
@@ -1383,7 +1442,12 @@ function variableCodegenLiteral(v) {
     );
   if (container === CONTAINER_ARRAY)
     return literalize(Array.isArray(v.defaultValue) ? v.defaultValue : [], PIN_ARRAY);
-  return literalize(v.defaultValue, VAR_TYPE_PIN[v.type] || PIN_ANY);
+  return literalize(
+    v.defaultValue,
+    typeof variableCodegenType === "function"
+      ? variableCodegenType(v)
+      : VAR_TYPE_PIN[v.type] || PIN_ANY,
+  );
 }
 
 function formatNumberLiteral(n) {

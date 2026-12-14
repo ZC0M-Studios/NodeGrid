@@ -208,6 +208,26 @@ function cgOutInner(ctx, node, outIdx) {
 
     case "object_create":
       return P.obj([]);
+    case "enum_literal":
+      return P.lit(node.fields.value || "", PIN_STRING);
+    case "make_struct": {
+      const definition = getDataTypeDefinition(
+        "struct:" + Number(node.fields.structId),
+      );
+      return P.obj(
+        ((definition && definition.fields) || []).map((field) => [
+          P.strLit(field.name),
+          inp(field.name),
+        ]),
+      );
+    }
+    case "break_struct": {
+      const definition = getDataTypeDefinition(
+        "struct:" + Number(node.fields.structId),
+      );
+      const field = definition && definition.fields[outIdx];
+      return field ? P.get(inp(node.def().in[0].name), P.strLit(field.name)) : P.nil();
+    }
     case "object_get":
       return P.get(inp("object"), inp("key"));
     case "object_has":
@@ -475,19 +495,25 @@ function cgNode(ctx, node) {
     case "switch": {
       const val = inp("value");
       const def = node.def();
+      const valueType = node.fields.switchType || PIN_NUMBER;
+      const caseValues = switchCaseValues(node, def.out.length - 1);
       let first = true;
-      for (let i = 0; i < def.out.length; i++) {
-        const p = def.out[i];
-        if (p.type !== PIN_EXEC) continue;
-        if (!findConnInGraph(ctx.graph, node.id, "out", i)) continue;
+      for (let i = 0; i < def.out.length - 1; i++) {
+        const caseValue = caseValues[i];
         const cond =
-          p.name === "default"
-            ? null
-            : P.bin("eq", P.raw(P.castInt(val)), P.num(Number(p.name)));
+          valueType === PIN_NUMBER
+            ? P.bin(
+                "eq",
+                P.raw(P.castInt(val)),
+                P.num(Number(caseValue)),
+              )
+            : P.bin(
+                "eq",
+                P.raw(val),
+                P.raw(P.lit(caseValue, dataTypePinType(valueType))),
+              );
         let header;
-        if (first && cond === null) header = P.ifOpen(P.raw(P.boolLit(true)));
-        else if (first) header = P.ifOpen(cond);
-        else if (cond === null) header = P.elseOpen();
+        if (first) header = P.ifOpen(cond);
         else header = P.elseIfOpen(cond);
         cgPush(ctx, header);
         first = false;
@@ -497,7 +523,14 @@ function cgNode(ctx, node) {
         cgEnsureBody(ctx, caseBody);
         ctx.indent--;
       }
-      if (!first) cgPush(ctx, P.blockClose("switch"));
+      if (first) cgPush(ctx, P.ifOpen(P.raw(P.boolLit(true))));
+      else cgPush(ctx, P.elseOpen());
+      ctx.indent++;
+      const defaultBody = ctx.out.lines.length;
+      cgChain(ctx, node, def.out.length - 1);
+      cgEnsureBody(ctx, defaultBody);
+      ctx.indent--;
+      cgPush(ctx, P.blockClose("switch"));
       return true;
     }
     case "gate": {
