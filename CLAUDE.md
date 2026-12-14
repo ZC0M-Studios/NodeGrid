@@ -223,7 +223,11 @@ configurable title color (Settings → Appearance).
   comment move with it; double-click to edit text
 - **Minimap** (bottom-right) — click to recenter the camera
 - Undo/redo (`Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`), configurable depth (default 50)
-- Collapse a selection into a reusable function; double-click a call to enter it
+- Collapse a selection into a reusable function (at most one exec entry and
+  exit); double-click a call to enter it
+- **Signature editor** (Functions panel ▸ Pins, or Inspector): add/remove/
+  reorder/rename/retype pins, **Pure** toggle, **New** function. All changes go
+  through `setFunctionSignature()` in `functions.js`
 - Drag from a pin onto empty canvas → context menu of compatible nodes, with
   **Promote to Variable** for data pins
 - **Promote to Variable** from any data pin (right-click or drag-to-empty):

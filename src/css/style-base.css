@@ -390,6 +390,7 @@ body {
 }
 .func-row .func-name {
   flex: 1;
+  min-width: 0;
   background: transparent;
   border: none;
   color: var(--fg-primary);
@@ -400,6 +401,13 @@ body {
 .func-row .func-name:focus {
   outline: 1px solid var(--border-focus);
   background: var(--bg-input);
+}
+
+.signature-editor {
+  padding: 0 6px 6px;
+}
+.signature-editor select.field-input {
+  flex: 0 0 82px;
 }
 
 #output-log {

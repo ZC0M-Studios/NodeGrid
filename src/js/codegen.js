@@ -76,8 +76,7 @@ function generateJavaScript() {
 function emitFunctionBody(ctxOut, fn) {
   const params = fn.inputPins
     .filter((p) => p.type !== PIN_EXEC)
-    .map((p) => p.name);
-  const sig = fn.inputPins.filter((p) => p.type !== PIN_EXEC);
+    .map((p) => fnParamName(fn, p.name));
 
   ctxOut.lines.push("function " + fn.name + "(" + params.join(", ") + ") {");
 
@@ -1232,7 +1231,7 @@ function exprForOutput(ctx, node, outPinIdx) {
       // Look up the pin by index, return the parameter name.
       if (ctx.fnContext) {
         const pin = ctx.fnContext.inputPins[outPinIdx];
-        result = pin ? pin.name : "undefined";
+        result = pin ? fnParamName(ctx.fnContext, pin.name) : "undefined";
       } else {
         result = "undefined";
       }

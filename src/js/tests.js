@@ -174,7 +174,9 @@ async function runTest(fn, test) {
     let expectedMap = test.expected;
     if (expectedMap && typeof expectedMap === "object") {
       const keys = Object.keys(expectedMap);
-      const isPinMap = keys.some((k) => outs.some((p) => p.name === k));
+      const isPinMap =
+        (!keys.length && !Array.isArray(expectedMap)) ||
+        keys.some((k) => outs.some((p) => p.name === k));
       if (!isPinMap && outs.length === 1) {
         expectedMap = { [outs[0].name]: test.expected };
       } else if (!isPinMap && outs.length !== 1) {

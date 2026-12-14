@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Function signature editor in the Functions panel (**Pins**) and Inspector: add, remove, reorder, rename and retype inputs and outputs, with a **Pure** checkbox. Calls, wires, defaults and Test Bench keys follow. A **New** button creates an empty function. (src/js/functions.js, src/js/main.js, index.html, tools/verify.mjs)
+- Collapse now refuses a selection with more than one exec entry or exit, and gives an exec function exactly one of each. (src/js/functions.js)
+- Fixed generated code for functions: pins named like keywords or variables, multi-output calls and repeated calls in Python/C++/pseudocode. (src/js/codegen.js, src/js/codegen-targets.js)
 - Add, Multiply, Min, Max, AND, OR, XOR and Concat accept any number of inputs through **+ Add pin**. Create Array is now **Make Array** and takes its elements as inputs. Saved graphs load unchanged. (src/js/nodes.js, src/js/runtime.js, src/js/codegen.js, src/js/codegen-targets.js, src/js/mathnotation.js)
 - Switch on Int has **Start index** and **Default pin** options and allows 32 cases. New **Switch on String** node with case names edited in the Inspector. (src/js/nodes.js, src/js/main.js, src/js/persist.js, tools/verify.mjs)
 - Sequence, Switch on Int and Plot Graph grow from a **+ Add pin** row on the node, and a generated pin can be removed from its right-click menu. Other wires stay connected, and dragging from an exec input now offers Sequence and Switch. (src/js/nodes.js, src/js/main.js, src/js/node-reference.js, tools/verify.mjs)

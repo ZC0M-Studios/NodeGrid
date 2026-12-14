@@ -168,77 +168,66 @@ function collapseToFunction(graph, selectedIds, suggestedName) {
 
   // Boundary wires share a function pin when they share a key. Data wires are
   // grouped by source. Exec wires are grouped by destination: several may merge
-  // into one target, and a call node only follows one exec pin.
-  const boundaryKey = (c) => {
+  // into one target.
+  const sourcePin = (c) => {
     const src = graph.nodes.find((n) => n.id === c.fromNodeId);
-    const pin = src && src.def().out[c.fromPin];
-    return pin && pin.type === PIN_EXEC
+    return src && src.def().out[c.fromPin];
+  };
+  const isExecWire = (c) => {
+    const pin = sourcePin(c);
+    return !!pin && pin.type === PIN_EXEC;
+  };
+  const boundaryKey = (c) =>
+    isExecWire(c)
       ? "exec>" + c.toNodeId + "#" + c.toPin
       : c.fromNodeId + "#" + c.fromPin;
-  };
-
-  // Derive input pin definitions:
-  // dedupe incoming wires by (outerSourceNodeId, outerSourcePin) so that
-  // multiple inside destinations from the same outer source share one pin.
-  const inputPinList = []; // [{ name, type, outerSrcNodeId, outerSrcPin }]
-  const incomingPinIdx = new Map(); // key -> pinIdx
   const keys = new Map(); // connection -> key, computed before nodes move
   for (const c of incoming.concat(outgoing)) keys.set(c, boundaryKey(c));
-  for (const c of incoming) {
-    const key = keys.get(c);
-    if (incomingPinIdx.has(key)) continue;
-    const fromNode = graph.nodes.find((n) => n.id === c.fromNodeId);
-    if (!fromNode) continue;
-    const pin = fromNode.def().out[c.fromPin];
-    if (!pin) continue;
-    const baseName =
-      pin.name && pin.name !== ""
-        ? pin.name
-        : pin.type === PIN_EXEC
-          ? "exec"
-          : "in";
-    const name = uniqueName(
-      baseName,
-      inputPinList.map((p) => p.name),
-    );
-    inputPinList.push({
-      name,
-      type: pin.type,
-      outerSrcNodeId: c.fromNodeId,
-      outerSrcPin: c.fromPin,
-    });
-    incomingPinIdx.set(key, inputPinList.length - 1);
-  }
 
-  // Derive output pin definitions:
-  // dedupe outgoing wires by (insideSourceNodeId, insideSourcePin).
-  const outputPinList = []; // [{ name, type, insideSrcNodeId, insideSrcPin }]
-  const outgoingPinIdx = new Map();
-  for (const c of outgoing) {
-    const key = keys.get(c);
-    if (outgoingPinIdx.has(key)) continue;
-    const fromNode = graph.nodes.find((n) => n.id === c.fromNodeId);
-    if (!fromNode) continue;
-    const pin = fromNode.def().out[c.fromPin];
-    if (!pin) continue;
-    const baseName =
-      pin.name && pin.name !== ""
-        ? pin.name
-        : pin.type === PIN_EXEC
-          ? "exec"
-          : "out";
-    const name = uniqueName(
-      baseName,
-      outputPinList.map((p) => p.name),
-    );
-    outputPinList.push({
-      name,
-      type: pin.type,
-      insideSrcNodeId: c.fromNodeId,
-      insideSrcPin: c.fromPin,
-    });
-    outgoingPinIdx.set(key, outputPinList.length - 1);
+  // A function has at most one exec way in and one way out.
+  const execCount = (wires) =>
+    new Set(wires.filter(isExecWire).map((c) => keys.get(c))).size;
+  const entries = execCount(incoming);
+  const exits = execCount(outgoing);
+  if (entries > 1 || exits > 1) {
+    return {
+      ok: false,
+      error:
+        "Cannot collapse: the selection has " +
+        entries +
+        " exec entries and " +
+        exits +
+        " exec exits. A function has at most one of each.",
+    };
   }
+  const impure = entries + exits > 0;
+
+  // One pin per key; the exec pin, wired or not, always comes first.
+  const derivePins = (wires, dataName) => {
+    const pins = impure ? [{ name: "exec", type: PIN_EXEC }] : [];
+    const indexByKey = new Map();
+    for (const c of wires) {
+      const key = keys.get(c);
+      if (indexByKey.has(key)) continue;
+      const pin = sourcePin(c);
+      if (!pin) continue;
+      if (pin.type === PIN_EXEC) {
+        indexByKey.set(key, 0);
+        continue;
+      }
+      const name = uniqueName(
+        signatureName(pin.name || dataName),
+        pins.map((p) => p.name),
+      );
+      pins.push({ name, type: pin.type });
+      indexByKey.set(key, pins.length - 1);
+    }
+    return { pins, indexByKey };
+  };
+  const inputs = derivePins(incoming, "in");
+  const outputs = derivePins(outgoing, "out");
+  const incomingPinIdx = inputs.indexByKey;
+  const outgoingPinIdx = outputs.indexByKey;
 
   // Create function record
   const id = nextFunctionId++;
@@ -246,8 +235,8 @@ function collapseToFunction(graph, selectedIds, suggestedName) {
     safeFunctionName(suggestedName) || "func" + id,
   );
   const fn = new FunctionRec(id, fname);
-  fn.inputPins = inputPinList.map((p) => ({ name: p.name, type: p.type }));
-  fn.outputPins = outputPinList.map((p) => ({ name: p.name, type: p.type }));
+  fn.inputPins = inputs.pins;
+  fn.outputPins = outputs.pins;
   functions.set(id, fn);
 
   // Compute centroid of selection for placement
@@ -409,6 +398,270 @@ function uniqueName(base, existing) {
   return base + n;
 }
 
+// ============================================================
+// SIGNATURE EDITING
+// ============================================================
+//
+// A function is "pure" when it has no exec pins; otherwise it has one exec
+// input and one exec output. Editing covers data pins only.
+// ============================================================
+
+// Reserved (or shadowing) in at least one export target.
+const CODE_RESERVED_WORDS = new Set(
+  "abs and arguments as assert async auto await bool break case catch char class const continue debugger def default del delete do double elif else enum eval except export extends extern false False final finally float for from function global goto if implements import in instanceof int interface is lambda len let long main math max min namespace new None nonlocal not null operator or pass private protected public raise range register return short signed sizeof static std str struct super switch template this throw True true try typedef typeof typename undefined union unsigned using var virtual void volatile while with yield".split(
+    " ",
+  ),
+);
+
+const SIGNATURE_SIDES = {
+  in: { pins: "inputPins", tests: "inputs", base: "value" },
+  out: { pins: "outputPins", tests: "expected", base: "result" },
+};
+
+function signatureName(base) {
+  return safeFunctionName(base || "value");
+}
+
+// Parameter name in generated code: never a keyword, variable or function name.
+function fnParamName(fn, pinName) {
+  let name = signatureName(pinName);
+  const taken = (n) =>
+    CODE_RESERVED_WORDS.has(n) ||
+    (n !== pinName && fn.inputPins.some((p) => p.name === n)) ||
+    Array.from(functions.values()).some((f) => f.name === n) ||
+    (typeof variables !== "undefined" &&
+      variables.some((v) => variableCodegenName(v) === n));
+  while (taken(name)) name += "_";
+  return name;
+}
+
+function isPureFunction(fn) {
+  return !fn.inputPins.some((p) => p.type === PIN_EXEC);
+}
+
+// Every graph that can hold a node of some function.
+function functionNodeGraphs() {
+  const graphs = Array.from(functions.values(), (f) => f.graph);
+  if (typeof mainGraph !== "undefined") graphs.unshift(mainGraph);
+  return graphs;
+}
+
+// Replace a function's pins, carrying wires and input defaults along.
+// maps.in / maps.out take an old pin index to its new one (-1 drops it).
+function setFunctionSignature(fn, inputPins, outputPins, maps) {
+  maps = maps || {};
+  const before = { in: fn.inputPins, out: fn.outputPins };
+  const graphs = functionNodeGraphs();
+  for (const graph of graphs) {
+    for (const node of graph.nodes) {
+      const base = NODE_DEFS[node.type];
+      const kind = base && base.isFunctionNode;
+      if (!kind || node.funcId !== fn.id) continue;
+      // setNodePins reads the old layout first, so restore it per node.
+      fn.inputPins = before.in;
+      fn.outputPins = before.out;
+      setNodePins(
+        graph,
+        node,
+        () => {
+          fn.inputPins = inputPins;
+          fn.outputPins = outputPins;
+        },
+        kind === "call"
+          ? maps
+          : kind === "input"
+            ? { out: maps.in }
+            : { in: maps.out },
+      );
+    }
+  }
+  fn.inputPins = inputPins;
+  fn.outputPins = outputPins;
+  // A retype can leave wires that no longer fit.
+  if (typeof revalidateGraphConnections === "function")
+    graphs.forEach(revalidateGraphConnections);
+  if (typeof TEST_BENCH !== "undefined")
+    TEST_BENCH.results = TEST_BENCH.results.filter((r) => r.fnId !== fn.id);
+}
+
+function setSidePins(fn, side, pins, map) {
+  setFunctionSignature(
+    fn,
+    side === "in" ? pins : fn.inputPins,
+    side === "out" ? pins : fn.outputPins,
+    { [side]: map },
+  );
+}
+
+// Apply `update` to the pin-keyed values of every golden test on one side.
+function updateTestValues(fn, side, update) {
+  const field = SIGNATURE_SIDES[side].tests;
+  const outs = fn.outputPins.filter((p) => p.type !== PIN_EXEC);
+  for (const test of fn.tests || []) {
+    let values = test[field];
+    // A lone output may store its expected value unwrapped.
+    const isMap =
+      values &&
+      typeof values === "object" &&
+      outs.some((p) => Object.prototype.hasOwnProperty.call(values, p.name));
+    const empty =
+      values === undefined ||
+      (!!values &&
+        typeof values === "object" &&
+        !Array.isArray(values) &&
+        !Object.keys(values).length);
+    if (side === "out" && !isMap && !empty && outs.length === 1)
+      values = { [outs[0].name]: values };
+    test[field] = values && typeof values === "object" ? values : {};
+    update(test[field]);
+  }
+}
+
+function addSignaturePin(fn, side) {
+  const s = SIGNATURE_SIDES[side];
+  const pins = fn[s.pins];
+  const name = uniqueName(
+    s.base,
+    pins.map((p) => p.name),
+  );
+  // Existing tests get a value for a new input, but no expectation for a new output.
+  updateTestValues(fn, side, (values) => {
+    if (side === "in") values[name] = defaultForPinType(PIN_NUMBER);
+  });
+  setSidePins(fn, side, pins.concat({ name, type: PIN_NUMBER }));
+  return name;
+}
+
+function removeSignaturePin(fn, side, index) {
+  const pins = fn[SIGNATURE_SIDES[side].pins];
+  const pin = pins[index];
+  if (!pin || pin.type === PIN_EXEC) return false;
+  updateTestValues(fn, side, (values) => delete values[pin.name]);
+  setSidePins(
+    fn,
+    side,
+    pins.filter((_, i) => i !== index),
+    (i) => (i < index ? i : i === index ? -1 : i - 1),
+  );
+  return true;
+}
+
+// Swap with the previous (delta -1) or next (delta 1) data pin.
+function moveSignaturePin(fn, side, index, delta) {
+  const pins = fn[SIGNATURE_SIDES[side].pins];
+  const other = index + delta;
+  if (!pins[index] || pins[index].type === PIN_EXEC) return false;
+  if (!pins[other] || pins[other].type === PIN_EXEC) return false;
+  const next = pins.slice();
+  next[index] = pins[other];
+  next[other] = pins[index];
+  setSidePins(fn, side, next, (i) =>
+    i === index ? other : i === other ? index : i,
+  );
+  return true;
+}
+
+function renameSignaturePin(fn, side, index, newName) {
+  const pins = fn[SIGNATURE_SIDES[side].pins];
+  const pin = pins[index];
+  if (!pin || pin.type === PIN_EXEC) return false;
+  const name = uniqueName(
+    signatureName(newName),
+    pins.filter((_, i) => i !== index).map((p) => p.name),
+  );
+  if (name === pin.name) return true;
+  updateTestValues(fn, side, (values) => {
+    if (!Object.prototype.hasOwnProperty.call(values, pin.name)) return;
+    values[name] = values[pin.name];
+    delete values[pin.name];
+  });
+  setSidePins(
+    fn,
+    side,
+    pins.map((p, i) => (i === index ? { name, type: p.type } : p)),
+  );
+  return true;
+}
+
+function retypeSignaturePin(fn, side, index, type) {
+  const pins = fn[SIGNATURE_SIDES[side].pins];
+  const pin = pins[index];
+  if (!pin || pin.type === PIN_EXEC || type === PIN_EXEC) return false;
+  if (pin.type === type) return true;
+  updateTestValues(fn, side, (values) => {
+    if (Object.prototype.hasOwnProperty.call(values, pin.name))
+      values[pin.name] = defaultForPinType(type);
+  });
+  // Drop stored defaults of the old type so the new type's default is seeded.
+  const owner = side === "in" ? "function_call" : "function_output";
+  for (const graph of functionNodeGraphs())
+    for (const node of graph.nodes)
+      if (node.type === owner && node.funcId === fn.id)
+        delete node.inputDefaults[pin.name];
+  setSidePins(
+    fn,
+    side,
+    pins.map((p, i) => (i === index ? { name: p.name, type } : p)),
+  );
+  return true;
+}
+
+function setFunctionPure(fn, pure) {
+  if (pure === isPureFunction(fn)) return;
+  const data = (pins) => pins.filter((p) => p.type !== PIN_EXEC);
+  if (pure) {
+    const dropExec = (pins) => {
+      let next = 0;
+      const map = pins.map((p) => (p.type === PIN_EXEC ? -1 : next++));
+      return (i) => map[i];
+    };
+    setFunctionSignature(fn, data(fn.inputPins), data(fn.outputPins), {
+      in: dropExec(fn.inputPins),
+      out: dropExec(fn.outputPins),
+    });
+    return;
+  }
+  const addExec = (pins) =>
+    [
+      {
+        name: uniqueName(
+          "exec",
+          data(pins).map((p) => p.name),
+        ),
+        type: PIN_EXEC,
+      },
+    ].concat(data(pins));
+  const shift = (i) => i + 1;
+  setFunctionSignature(fn, addExec(fn.inputPins), addExec(fn.outputPins), {
+    in: shift,
+    out: shift,
+  });
+  const has = (id) => fn.graph.nodes.some((n) => n.id === id);
+  if (has(fn.inputNodeId) && has(fn.outputNodeId))
+    fn.graph.connections.push(
+      new GConnection(fn.inputNodeId, 0, fn.outputNodeId, 0),
+    );
+}
+
+// An empty, impure function: input wired straight to output.
+function createFunction(name) {
+  const id = nextFunctionId++;
+  const fn = new FunctionRec(
+    id,
+    uniqueFunctionName(safeFunctionName(name || "Function" + id)),
+  );
+  fn.inputPins = [{ name: "exec", type: PIN_EXEC }];
+  fn.outputPins = [{ name: "exec", type: PIN_EXEC }];
+  functions.set(id, fn);
+  const input = new GNode("function_input", 80, 200, { funcId: id });
+  const output = new GNode("function_output", 520, 200, { funcId: id });
+  fn.inputNodeId = input.id;
+  fn.outputNodeId = output.id;
+  fn.graph.nodes.push(input, output);
+  fn.graph.connections.push(new GConnection(input.id, 0, output.id, 0));
+  return fn;
+}
+
 // Re-layout any nodes referencing a function (called when function name/pins change)
 function relayoutFunctionNodes(funcId) {
   const visit = (graph) => {
@@ -447,6 +700,97 @@ function removeFunctionCallNodes(funcId) {
 // FUNCTION PANEL UI
 // ============================================================
 
+const openSignatures = new Set(); // function ids expanded in the panel
+
+// Signature editor shared by the Functions panel and the Details panel.
+function makeSignatureEditor(fn) {
+  const box = document.createElement("div");
+  box.className = "signature-editor";
+  const commit = () => {
+    refreshFunctionPanel();
+    if (typeof refreshNodeDetails === "function") refreshNodeDetails();
+    if (typeof saveHistoryState === "function") saveHistoryState();
+  };
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const button = (label, title, action, disabled) => {
+    const btn = el("button", "mini-btn", label);
+    btn.title = title;
+    btn.disabled = !!disabled;
+    btn.onclick = () => {
+      action();
+      commit();
+    };
+    return btn;
+  };
+
+  const pureRow = el("label", "field-row");
+  pureRow.title = "No exec pins: evaluated when an output is read";
+  const pure = el("input");
+  pure.type = "checkbox";
+  pure.checked = isPureFunction(fn);
+  pure.onchange = () => {
+    setFunctionPure(fn, pure.checked);
+    commit();
+  };
+  pureRow.append(pure, el("span", "", "Pure"));
+  box.appendChild(pureRow);
+
+  for (const [side, title] of [
+    ["in", "Inputs"],
+    ["out", "Outputs"],
+  ]) {
+    const pins = fn[SIGNATURE_SIDES[side].pins];
+    const head = el("div", "field-row");
+    head.append(
+      el("span", "field-label", title),
+      button("+", "Add " + title.slice(0, -1).toLowerCase(), () =>
+        addSignaturePin(fn, side),
+      ),
+    );
+    box.appendChild(head);
+
+    pins.forEach((pin, index) => {
+      if (pin.type === PIN_EXEC) return;
+      const row = el("div", "field-row");
+      const name = el("input", "field-input");
+      name.value = pin.name;
+      name.title = "Pin name";
+      name.onchange = () => {
+        renameSignaturePin(fn, side, index, name.value);
+        commit();
+      };
+      const type = el("select", "field-input");
+      type.title = "Pin type";
+      for (const entry of DATA_TYPE_REGISTRY) {
+        if (entry.type === PIN_EXEC) continue;
+        const option = el("option", "", entry.label);
+        option.value = entry.type;
+        option.selected = entry.type === pin.type;
+        type.appendChild(option);
+      }
+      type.onchange = () => {
+        retypeSignaturePin(fn, side, index, type.value);
+        commit();
+      };
+      const isData = (i) => !!pins[i] && pins[i].type !== PIN_EXEC;
+      row.append(
+        name,
+        type,
+        button("↑", "Move up", () => moveSignaturePin(fn, side, index, -1), !isData(index - 1)),
+        button("↓", "Move down", () => moveSignaturePin(fn, side, index, 1), !isData(index + 1)),
+        button("×", "Remove pin", () => removeSignaturePin(fn, side, index)),
+      );
+      box.appendChild(row);
+    });
+  }
+  return box;
+}
+
 function refreshFunctionPanel() {
   const list = document.getElementById("function-list");
   if (!list) return;
@@ -454,7 +798,8 @@ function refreshFunctionPanel() {
   if (functions.size === 0) {
     const empty = document.createElement("div");
     empty.className = "empty-msg";
-    empty.textContent = "No functions yet. Select nodes and click Collapse.";
+    empty.textContent =
+      "No functions yet. Click New, or select nodes and click Collapse.";
     list.appendChild(empty);
     return;
   }
@@ -485,6 +830,16 @@ function refreshFunctionPanel() {
       if (typeof placeFunctionCall === "function") placeFunctionCall(fn.id);
     };
     row.appendChild(placeBtn);
+
+    const pinsBtn = document.createElement("button");
+    pinsBtn.className = "mini-btn";
+    pinsBtn.textContent = "Pins";
+    pinsBtn.title = "Edit inputs and outputs";
+    pinsBtn.onclick = () => {
+      if (!openSignatures.delete(fn.id)) openSignatures.add(fn.id);
+      refreshFunctionPanel();
+    };
+    row.appendChild(pinsBtn);
 
     if (typeof testSummaryFor === "function") {
       const summary = testSummaryFor(fn);
@@ -520,5 +875,6 @@ function refreshFunctionPanel() {
     };
     row.appendChild(delBtn);
     list.appendChild(row);
+    if (openSignatures.has(fn.id)) list.appendChild(makeSignatureEditor(fn));
   }
 }

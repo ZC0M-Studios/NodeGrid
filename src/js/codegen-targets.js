@@ -168,7 +168,7 @@ function cgOutInner(ctx, node, outIdx) {
     case "function_input": {
       const fn = ctx.fnContext;
       const pin = fn && fn.inputPins ? fn.inputPins[outIdx] : null;
-      return cgSafeName(pin ? pin.name : "x");
+      return pin ? fnParamName(fn, pin.name) : "x";
     }
     case "function_call": {
       const fn = getFunctionById(node.funcId);
@@ -179,7 +179,11 @@ function cgOutInner(ctx, node, outIdx) {
           const idx = fn.inputPins.findIndex((q) => q.name === p.name);
           return cgInByIdx(ctx, node, idx);
         });
-      return P.call(cgSafeName(fn.name), args);
+      const call = P.call(cgSafeName(fn.name), args);
+      const outs = fn.outputPins.filter((p) => p.type !== PIN_EXEC);
+      return outs.length > 1
+        ? P.get(call, P.strLit(fn.outputPins[outIdx].name))
+        : call;
     }
 
     case "array_create":
@@ -537,7 +541,25 @@ function cgNode(ctx, node) {
           const idx = fn.inputPins.findIndex((q) => q.name === p.name);
           return cgInByIdx(ctx, node, idx);
         });
-      cgPush(ctx, P.exprStmt(P.call(cgSafeName(fn.name), args)));
+      const call = P.call(cgSafeName(fn.name), args);
+      const outs = fn.outputPins.filter((p) => p.type !== PIN_EXEC);
+      if (outs.length === 0) {
+        cgPush(ctx, P.exprStmt(call));
+        return false;
+      }
+      // Keep the result so reading an output doesn't call the function again.
+      const tmp = "_r" + node.id;
+      cgPush(
+        ctx,
+        P.decl(tmp, call, outs.length === 1 ? outs[0].type : PIN_OBJECT),
+      );
+      fn.outputPins.forEach((p, i) => {
+        if (p.type === PIN_EXEC) return;
+        ctx.cache.set(
+          node.id + "#out#" + i,
+          outs.length === 1 ? tmp : P.get(tmp, P.strLit(p.name)),
+        );
+      });
       return false;
     }
     case "function_output": {
@@ -633,7 +655,9 @@ function cgMakeCtx(out, graph, indent, profile, fnContext) {
 
 // ---- program assembly ----
 function cgEmitFunction(out, fn, profile) {
-  const params = fn.inputPins.filter((p) => p.type !== PIN_EXEC);
+  const params = fn.inputPins
+    .filter((p) => p.type !== PIN_EXEC)
+    .map((p) => ({ name: fnParamName(fn, p.name), type: p.type }));
   const ctx = cgMakeCtx(out, fn.graph, 0, profile, fn);
   const fInput = fn.graph.nodes.find((n) => n.id === fn.inputNodeId);
 

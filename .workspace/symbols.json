@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 1139,
+  "count": 1158,
   "symbols": [
     {
       "name": "chartNum",
@@ -948,85 +948,85 @@
       "name": "cgEnsureBody",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 356
+      "line": 360
     },
     {
       "name": "cgNode",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 361
+      "line": 365
     },
     {
       "name": "returnExprForFunction",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 569
+      "line": 591
     },
     {
       "name": "cgChain",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 587
+      "line": 609
     },
     {
       "name": "cgMakeCtx",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 612
+      "line": 634
     },
     {
       "name": "cgEmitFunction",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 635
+      "line": 657
     },
     {
       "name": "cgEmitProgram",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 691
+      "line": 715
     },
     {
       "name": "cgGenerateFor",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 766
+      "line": 790
     },
     {
       "name": "cgPythonHeader",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 774
+      "line": 798
     },
     {
       "name": "PYTHON_PROFILE",
       "kind": "variable",
       "file": "src/js/codegen-targets.js",
-      "line": 841
+      "line": 865
     },
     {
       "name": "CPP_PRELUDE",
       "kind": "variable",
       "file": "src/js/codegen-targets.js",
-      "line": 998
+      "line": 1022
     },
     {
       "name": "cgCppType",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 1135
+      "line": 1159
     },
     {
       "name": "CPP_PROFILE",
       "kind": "variable",
       "file": "src/js/codegen-targets.js",
-      "line": 1143
+      "line": 1167
     },
     {
       "name": "PSEUDO_PROFILE",
       "kind": "variable",
       "file": "src/js/codegen-targets.js",
-      "line": 1315
+      "line": 1339
     },
     {
       "name": "generateCode",
@@ -1050,127 +1050,127 @@
       "name": "emitPureReturn",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 143
+      "line": 142
     },
     {
       "name": "emitFnReturn",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 164
+      "line": 163
     },
     {
       "name": "emitGraphBody",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 182
+      "line": 181
     },
     {
       "name": "emitDoOnceDecls",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 225
+      "line": 224
     },
     {
       "name": "isExecFileNode",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 244
+      "line": 243
     },
     {
       "name": "exprForFileCall",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 250
+      "line": 249
     },
     {
       "name": "pushLine",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 269
+      "line": 268
     },
     {
       "name": "emitExecChain",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 277
+      "line": 276
     },
     {
       "name": "emitNode",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 307
+      "line": 306
     },
     {
       "name": "exprForInput",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 626
+      "line": 625
     },
     {
       "name": "codegenOperands",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 636
+      "line": 635
     },
     {
       "name": "exprForInputByIdx",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 640
+      "line": 639
     },
     {
       "name": "codegenCoerce",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 663
+      "line": 662
     },
     {
       "name": "exprForOutput",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 684
+      "line": 683
     },
     {
       "name": "findConnInGraph",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1308
+      "line": 1307
     },
     {
       "name": "resolveSeriesSourceForCodegen",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1318
+      "line": 1317
     },
     {
       "name": "findConnection",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1331
+      "line": 1330
     },
     {
       "name": "outIdxByName",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1335
+      "line": 1334
     },
     {
       "name": "literalize",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1339
+      "line": 1338
     },
     {
       "name": "variableCodegenLiteral",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1355
+      "line": 1354
     },
     {
       "name": "formatNumberLiteral",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1373
+      "line": 1372
     },
     {
       "name": "COMPLEXITY",
@@ -1824,25 +1824,133 @@
       "name": "uniqueName",
       "kind": "function",
       "file": "src/js/functions.js",
-      "line": 405
+      "line": 394
+    },
+    {
+      "name": "CODE_RESERVED_WORDS",
+      "kind": "variable",
+      "file": "src/js/functions.js",
+      "line": 410
+    },
+    {
+      "name": "SIGNATURE_SIDES",
+      "kind": "variable",
+      "file": "src/js/functions.js",
+      "line": 416
+    },
+    {
+      "name": "signatureName",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 421
+    },
+    {
+      "name": "fnParamName",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 426
+    },
+    {
+      "name": "isPureFunction",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 438
+    },
+    {
+      "name": "functionNodeGraphs",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 443
+    },
+    {
+      "name": "setFunctionSignature",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 451
+    },
+    {
+      "name": "setSidePins",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 487
+    },
+    {
+      "name": "updateTestValues",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 497
+    },
+    {
+      "name": "addSignaturePin",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 520
+    },
+    {
+      "name": "removeSignaturePin",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 535
+    },
+    {
+      "name": "moveSignaturePin",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 550
+    },
+    {
+      "name": "renameSignaturePin",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 564
+    },
+    {
+      "name": "retypeSignaturePin",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 586
+    },
+    {
+      "name": "setFunctionPure",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 609
+    },
+    {
+      "name": "createFunction",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 647
     },
     {
       "name": "relayoutFunctionNodes",
       "kind": "function",
       "file": "src/js/functions.js",
-      "line": 413
+      "line": 666
     },
     {
       "name": "removeFunctionCallNodes",
       "kind": "function",
       "file": "src/js/functions.js",
-      "line": 424
+      "line": 677
+    },
+    {
+      "name": "openSignatures",
+      "kind": "variable",
+      "file": "src/js/functions.js",
+      "line": 703
+    },
+    {
+      "name": "makeSignatureEditor",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 706
     },
     {
       "name": "refreshFunctionPanel",
       "kind": "function",
       "file": "src/js/functions.js",
-      "line": 450
+      "line": 794
     },
     {
       "name": "LAYOUT_VERSION",
@@ -2811,160 +2919,166 @@
       "line": 3611
     },
     {
-      "name": "placeFunctionCall",
+      "name": "promptNewFunction",
       "kind": "function",
       "file": "src/js/main.js",
       "line": 3622
     },
     {
+      "name": "placeFunctionCall",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 3633
+    },
+    {
       "name": "refreshNodeDetails",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3634
+      "line": 3645
     },
     {
       "name": "appendMathNotation",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3852
+      "line": 3873
     },
     {
       "name": "makeFileBindingControl",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3874
+      "line": 3895
     },
     {
       "name": "makeFieldRow",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3907
+      "line": 3928
     },
     {
       "name": "appendCaseEditors",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3991
+      "line": 4012
     },
     {
       "name": "makeCountControl",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4007
+      "line": 4028
     },
     {
       "name": "initCodePanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4054
+      "line": 4075
     },
     {
       "name": "openCodePanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4169
+      "line": 4190
     },
     {
       "name": "initRuntimePanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4182
+      "line": 4203
     },
     {
       "name": "initMenuBar",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4236
+      "line": 4258
     },
     {
       "name": "runMenuCommand",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4284
+      "line": 4306
     },
     {
       "name": "zoomBy",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4563
+      "line": 4585
     },
     {
       "name": "newGraphDocument",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4576
+      "line": 4598
     },
     {
       "name": "SESSION_STORAGE_KEY",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 4608
+      "line": 4630
     },
     {
       "name": "saveSessionToBrowser",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4610
+      "line": 4632
     },
     {
       "name": "maybeAutosaveSession",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4619
+      "line": 4641
     },
     {
       "name": "restoreSessionFromBrowser",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4628
+      "line": 4650
     },
     {
       "name": "initAppMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4652
+      "line": 4674
     },
     {
       "name": "initPersistAndPresets",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4692
+      "line": 4714
     },
     {
       "name": "selectedPresetId",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 4738
+      "line": 4760
     },
     {
       "name": "populatePresetSelect",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4740
+      "line": 4762
     },
     {
       "name": "openPresetFilePicker",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4775
+      "line": 4797
     },
     {
       "name": "openCustomPresetImportPicker",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4802
+      "line": 4824
     },
     {
       "name": "initTerminal",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4828
+      "line": 4850
     },
     {
       "name": "runTerminalCommand",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4854
+      "line": 4876
     },
     {
       "name": "MATHML_NS",
@@ -5274,79 +5388,79 @@
       "name": "runFunctionTests",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 230
+      "line": 232
     },
     {
       "name": "runAllTests",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 239
+      "line": 241
     },
     {
       "name": "testSummaryFor",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 264
+      "line": 266
     },
     {
       "name": "showTestPanel",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 273
+      "line": 275
     },
     {
       "name": "openTestBenchFor",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 281
+      "line": 283
     },
     {
       "name": "renderTestBench",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 290
+      "line": 292
     },
     {
       "name": "renderTestResults",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 322
+      "line": 324
     },
     {
       "name": "fuzzValueForType",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 367
+      "line": 369
     },
     {
       "name": "fuzzFunction",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 384
+      "line": 386
     },
     {
       "name": "appendTestsSection",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 438
+      "line": 440
     },
     {
       "name": "arrowSpan",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 556
+      "line": 558
     },
     {
       "name": "testValueField",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 563
+      "line": 565
     },
     {
       "name": "initTestPanel",
       "kind": "function",
       "file": "src/js/tests.js",
-      "line": 592
+      "line": 594
     },
     {
       "name": "THEME_DEFAULT_ID",

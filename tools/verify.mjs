@@ -2540,6 +2540,241 @@ if (failures === 0) {
     "growable nodes: old saves load unchanged",
   );
 }
+
+// ---- function signatures: edit, pure, new function, collapse ----
+{
+  const is = (actual, wanted, label) => {
+    const good = JSON.stringify(actual) === JSON.stringify(wanted);
+    ok(good, label);
+    if (!good) console.log("  got:", JSON.stringify(actual));
+  };
+  const json = (code) => JSON.parse(run("JSON.stringify(" + code + ")"));
+  const parity = async (wanted, label) => {
+    const played = JSON.parse(await asyncRun(`
+      await rtExecute({ graph: mainGraph, silent: false, animate: false, captureTrace: true });
+      return JSON.stringify(traceGetRun().steps.filter((s) => s.log).map((s) => s.log.text));
+    `));
+    is(played, wanted, label + ": Play output");
+    const printed = [];
+    vm.runInContext(
+      run("generateCode('javascript')"),
+      vm.createContext({ console: { log: (...a) => printed.push(a.map(String).join(" ")) } }),
+    );
+    is(printed, wanted, label + ": generated JS matches");
+    const py = runPython(run("generateCode('python')"));
+    if (py.skipped) console.log("SKIP  " + label + ": Python not installed");
+    else {
+      if (py.err) console.log("  " + String(py.err.stderr || py.err).slice(0, 800));
+      is(String(py.out).split("\n").filter(Boolean), wanted, label + ": generated Python matches");
+    }
+    const cpp = run("generateCode('cpp')");
+    ok(
+      !cpp.includes("Unsupported") &&
+        (cpp.match(/{/g) || []).length === (cpp.match(/}/g) || []).length,
+      label + ": C++ generated with balanced braces",
+    );
+  };
+
+  run(`
+    (function () {
+      variables.length = 0;
+      functions.clear();
+      mainGraph.nodes.length = 0;
+      mainGraph.connections.length = 0;
+      setCurrentGraph(mainGraph);
+      variables.push({ id: 1, name: "base", type: "number", container: "single", defaultValue: 100 });
+      const mk = (graph, type, opts, defaults) => {
+        const n = new GNode(type, 0, 0, opts || {});
+        Object.assign(n.inputDefaults, defaults || {});
+        graph.nodes.push(n);
+        return n;
+      };
+      const wire = (graph, a, ap, b, bp) => graph.connections.push(new GConnection(a.id, ap, b.id, bp));
+      const node = (graph, id) => graph.nodes.find((n) => n.id === id);
+
+      const calc = createFunction("calc");
+      addSignaturePin(calc, "in");
+      addSignaturePin(calc, "in");
+      addSignaturePin(calc, "out");
+      addSignaturePin(calc, "out");
+      renameSignaturePin(calc, "in", 1, "in");
+      renameSignaturePin(calc, "in", 2, "base");
+      renameSignaturePin(calc, "out", 1, "sum");
+      renameSignaturePin(calc, "out", 2, "diff");
+      const g = calc.graph;
+      const input = node(g, calc.inputNodeId);
+      const output = node(g, calc.outputNodeId);
+      g.connections.length = 0;
+      const body = mk(g, "print", {}, { value: "body" });
+      const add = mk(g, "add");
+      const sub = mk(g, "subtract");
+      const global = mk(g, "get_variable", { varId: 1 });
+      wire(g, input, 0, body, 0);
+      wire(g, body, 0, output, 0);
+      wire(g, input, 1, add, 0);
+      wire(g, global, 0, add, 1);
+      wire(g, input, 2, sub, 0 + 1);
+      wire(g, input, 1, sub, 0);
+      wire(g, add, 0, output, 1);
+      wire(g, sub, 0, output, 2);
+
+      const twice = createFunction("twice");
+      setFunctionPure(twice, true);
+      addSignaturePin(twice, "in");
+      addSignaturePin(twice, "out");
+      addSignaturePin(twice, "out");
+      const tg = twice.graph;
+      const dbl = mk(tg, "add");
+      const inc = mk(tg, "add", {}, { b: 1 });
+      const tin = node(tg, twice.inputNodeId);
+      const tout = node(tg, twice.outputNodeId);
+      wire(tg, tin, 0, dbl, 0);
+      wire(tg, tin, 0, dbl, 1);
+      wire(tg, tin, 0, inc, 0);
+      wire(tg, dbl, 0, tout, 0);
+      wire(tg, inc, 0, tout, 1);
+
+      const entry = mk(mainGraph, "entry");
+      const call = mk(mainGraph, "function_call", { funcId: calc.id }, { in: 10, base: 4 });
+      const pure = mk(mainGraph, "function_call", { funcId: twice.id }, { value: 7 });
+      const prints = [0, 1, 2, 3].map(() => mk(mainGraph, "print"));
+      wire(mainGraph, entry, 0, call, 0);
+      wire(mainGraph, call, 0, prints[0], 0);
+      for (let i = 0; i < 3; i++) wire(mainGraph, prints[i], 0, prints[i + 1], 0);
+      wire(mainGraph, call, 1, prints[0], 1);
+      wire(mainGraph, call, 2, prints[1], 1);
+      wire(mainGraph, pure, 0, prints[2], 1);
+      wire(mainGraph, pure, 1, prints[3], 1);
+      calc.tests = [{ id: 1, name: "t", enabled: true, inputs: { in: 1, base: 2 }, expected: { sum: 101, diff: -1 } }];
+    })()
+  `);
+  const calc = "Array.from(functions.values())[0]";
+  const call = "mainGraph.nodes.find((n) => n.type === 'function_call')";
+  const names = (pins) => pins + ".map((p) => p.name)";
+  const callWires = () =>
+    json(`mainGraph.connections.filter((c) => c.fromNodeId === ${call}.id)
+      .map((c) => ${call}.def().out[c.fromPin].name)`).sort();
+  const expected = ["body", "110", "6", "14", "8"];
+  is(
+    [json(names(calc + ".inputPins")), json(names(calc + ".outputPins"))],
+    [["exec", "in", "base"], ["exec", "sum", "diff"]],
+    "signature: pins added and renamed",
+  );
+  await parity(expected, "signature");
+
+  run(`moveSignaturePin(${calc}, "in", 1, 1); moveSignaturePin(${calc}, "out", 1, 1)`);
+  is(
+    [json(names(calc + ".inputPins")), json(names(calc + ".outputPins")), json(call + ".inputDefaults")],
+    [["exec", "base", "in"], ["exec", "diff", "sum"], { base: 4, in: 10 }],
+    "signature: reorder keeps defaults on their pins",
+  );
+  await parity(expected, "signature reorder");
+
+  run(`renameSignaturePin(${calc}, "in", 2, "first"); addSignaturePin(${calc}, "in")`);
+  is(json(calc + ".tests[0].inputs"), { base: 2, first: 1, value: 0 }, "signature: test inputs follow pins");
+  is(
+    JSON.parse(await asyncRun(`const fn = ${calc}; return JSON.stringify((await runTest(fn, fn.tests[0])).status);`)),
+    "pass",
+    "signature: golden test still passes",
+  );
+  run(`removeSignaturePin(${calc}, "in", 3)`);
+  await parity(expected, "signature rename");
+
+  run(`setFunctionPure(${calc}, true)`);
+  is(
+    [json(names(calc + ".inputPins")), json(names(calc + ".outputPins")), callWires()],
+    [["base", "first"], ["diff", "sum"], ["diff", "sum"]],
+    "signature: pure drops exec pins and keeps data wires",
+  );
+  run(`setFunctionPure(${calc}, false)`);
+  is(
+    [json(names(calc + ".inputPins")), callWires(), json(`${calc}.graph.connections.filter((c) => c.toPin === 0 && c.toNodeId === ${calc}.outputNodeId).length`)],
+    [["exec", "base", "first"], ["diff", "sum"], 1],
+    "signature: impure again restores one exec in and out",
+  );
+
+  const stable = json(`(function () {
+    const before = JSON.stringify([exportGraph().mainGraph, exportGraph().functions]);
+    importGraph(exportGraph());
+    return JSON.stringify([exportGraph().mainGraph, exportGraph().functions]) === before;
+  })()`);
+  ok(stable, "signature: save/load round-trip");
+
+  run(`removeSignaturePin(${calc}, "out", 1)`);
+  is(
+    [callWires(), json(calc + ".tests[0].expected")],
+    [["sum"], { sum: 101 }],
+    "signature: removing an output drops only its wire and expectation",
+  );
+  const beforeWires = json(`${calc}.graph.connections.length`);
+  run(`retypeSignaturePin(${calc}, "in", 1, "array")`);
+  is(
+    [json(call + ".inputDefaults.base"), beforeWires - json(`${calc}.graph.connections.length`)],
+    [[], 1],
+    "signature: retype reseeds the default and drops unfit wires",
+  );
+
+  is(
+    JSON.parse(await asyncRun(`
+      const fn = createFunction("late");
+      fn.tests = [{ id: 1, name: "t", enabled: true, inputs: {}, expected: {} }];
+      addSignaturePin(fn, "out");
+      addSignaturePin(fn, "out");
+      const two = (await runTest(fn, fn.tests[0])).status;
+      removeSignaturePin(fn, "out", 2);
+      return JSON.stringify([two, (await runTest(fn, fn.tests[0])).status, fnParamName({ inputPins: [{ name: "in_" }] }, "in")]);
+    `)),
+    ["pass", "pass", "in__"],
+    "signature: empty expectations survive new outputs; parameter names stay unique",
+  );
+
+  const collapse = JSON.parse(run(`
+    (function () {
+      functions.clear();
+      mainGraph.nodes.length = 0;
+      mainGraph.connections.length = 0;
+      setCurrentGraph(mainGraph);
+      const mk = (type, opts) => {
+        const n = new GNode(type, 0, 0, opts || {});
+        mainGraph.nodes.push(n);
+        return n;
+      };
+      const wire = (a, ap, b, bp) => mainGraph.connections.push(new GConnection(a.id, ap, b.id, bp));
+      const entry = mk("entry");
+      const branch = mk("branch");
+      const left = mk("print");
+      const right = mk("print");
+      wire(entry, 0, branch, 0);
+      wire(branch, 0, left, 0);
+      wire(branch, 1, right, 0);
+      const rejected = collapseToFunction(mainGraph, new Set([left.id, right.id]), "two");
+      const untouched = mainGraph.nodes.length === 4 && functions.size === 0;
+
+      mainGraph.nodes.length = 0;
+      mainGraph.connections.length = 0;
+      const start = mk("entry");
+      const value = mk("get_variable", { varId: 1 });
+      const say = mk("print");
+      wire(start, 0, say, 0);
+      wire(value, 0, say, 1);
+      const done = collapseToFunction(mainGraph, new Set([say.id]), "say");
+      const fn = getFunctionById(done.funcId);
+      return JSON.stringify({
+        rejected: rejected.ok === false && /at most one/.test(rejected.error),
+        untouched,
+        ins: fn.inputPins.map((p) => p.type + ":" + p.name),
+        outs: fn.outputPins.map((p) => p.type + ":" + p.name),
+      });
+    })()
+  `));
+  ok(collapse.rejected && collapse.untouched, "collapse: two exec entries are rejected");
+  is(
+    [collapse.ins, collapse.outs],
+    [["exec:exec", "number:in"], ["exec:exec"]],
+    "collapse: one exec in and out, exec first",
+  );
+  await parity(["100"], "collapse");
+}
 }
 
 console.log(

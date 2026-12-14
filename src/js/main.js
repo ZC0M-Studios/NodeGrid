@@ -3619,6 +3619,17 @@ function placeVariableNode(kind, varId) {
   selectOnly(node.id);
 }
 
+function promptNewFunction() {
+  const suggested = "Function" + (functions.size + 1);
+  const name = prompt("Function name:", suggested);
+  if (name === null) return;
+  const fn = createFunction(name || suggested);
+  openSignatures.add(fn.id);
+  enterFunctionGraph(fn.id);
+  refreshFunctionPanel();
+  saveHistoryState();
+}
+
 function placeFunctionCall(funcId) {
   const center = screenToWorld(w / 2, h / 2);
   const node = addNode("function_call", center.x - 90, center.y - 30, {
@@ -3787,6 +3798,16 @@ function refreshNodeDetails() {
     editBtn.textContent = "Open Function";
     editBtn.onclick = () => enterFunctionGraph(node.funcId);
     panel.appendChild(editBtn);
+  }
+
+  // Signature of the function this call / input / output node belongs to.
+  const signatureFn = def.isFunctionNode ? getFunctionById(node.funcId) : null;
+  if (signatureFn) {
+    const sectionLabel = document.createElement("div");
+    sectionLabel.className = "details-subheading";
+    sectionLabel.textContent = "Signature";
+    panel.appendChild(sectionLabel);
+    panel.appendChild(makeSignatureEditor(signatureFn));
   }
 
   // Dynamic pin count controls (rendered before field editors)
@@ -4227,6 +4248,7 @@ function initRuntimePanel() {
   document.getElementById("btn-clear-output").onclick = rtClearOutput;
 
   document.getElementById("btn-collapse").onclick = promptCollapseToFunction;
+  document.getElementById("btn-new-function").onclick = promptNewFunction;
 }
 
 // ============================================================

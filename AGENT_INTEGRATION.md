@@ -331,9 +331,10 @@ node's pins and the two boundary nodes inside the graph.
 
 Pin conventions and requirements:
 
-- Put the `exec` pin **first** when the function is exec-based (conventional and
-  easiest to reason about). Data pin names must be unique, non-empty, and valid
-  identifiers (they become JS parameters and object keys for multi-output returns).
+- A signature has no exec pins (pure) or exactly one `exec` pin on each side; put
+  it **first**. Data pin names must be unique, non-empty, and valid identifiers
+  (they become parameters and object keys for multi-output returns). A parameter
+  named like a keyword or variable gets a trailing `_` in generated code.
 - **Exec function:** `inputPins` and `outputPins` both contain an `exec` pin. The
   body chain starts at `function_input`'s exec output and ends at
   `function_output`'s exec input (or a `return_`). Data wired into
