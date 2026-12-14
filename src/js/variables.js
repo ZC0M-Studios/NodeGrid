@@ -484,12 +484,26 @@ function refreshVariablePanel() {
   }
 }
 
+const VARIABLE_DRAG_TYPE = "application/x-nodegroid-variable";
+
 function renderVariableRow(v) {
   const row = document.createElement("div");
   row.className = "var-row" + (isLocalVariable(v) ? " var-row-local" : "");
 
   const head = document.createElement("div");
   head.className = "var-row-head";
+
+  // A handle of its own, so the name input still selects text normally.
+  const grip = document.createElement("span");
+  grip.className = "var-grip";
+  grip.textContent = "⠿";
+  grip.title = "Drag onto the graph (Ctrl = Get, Alt = Set)";
+  grip.draggable = true;
+  grip.ondragstart = (e) => {
+    e.dataTransfer.setData(VARIABLE_DRAG_TYPE, String(v.id));
+    e.dataTransfer.effectAllowed = "all";
+  };
+  head.appendChild(grip);
 
   const container = normalizeContainer(v.container);
   const badge = document.createElement("span");

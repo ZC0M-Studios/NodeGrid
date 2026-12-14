@@ -643,23 +643,275 @@ function setFunctionPure(fn, pure) {
     );
 }
 
-// An empty, impure function: input wired straight to output.
-function createFunction(name) {
+// A registered function holding its two boundary nodes and no wires.
+function newFunctionRec(name, inputPins, outputPins) {
   const id = nextFunctionId++;
   const fn = new FunctionRec(
     id,
     uniqueFunctionName(safeFunctionName(name || "Function" + id)),
   );
-  fn.inputPins = [{ name: "exec", type: PIN_EXEC }];
-  fn.outputPins = [{ name: "exec", type: PIN_EXEC }];
+  fn.inputPins = inputPins;
+  fn.outputPins = outputPins;
   functions.set(id, fn);
   const input = new GNode("function_input", 80, 200, { funcId: id });
   const output = new GNode("function_output", 520, 200, { funcId: id });
   fn.inputNodeId = input.id;
   fn.outputNodeId = output.id;
   fn.graph.nodes.push(input, output);
-  fn.graph.connections.push(new GConnection(input.id, 0, output.id, 0));
   return fn;
+}
+
+// An empty, impure function: input wired straight to output.
+function createFunction(name) {
+  const fn = newFunctionRec(
+    name,
+    [{ name: "exec", type: PIN_EXEC }],
+    [{ name: "exec", type: PIN_EXEC }],
+  );
+  fn.graph.connections.push(
+    new GConnection(fn.inputNodeId, 0, fn.outputNodeId, 0),
+  );
+  return fn;
+}
+
+// ============================================================
+// EXPAND NODE — replace a call with a copy of the function body
+// ============================================================
+
+// Flow nodes whose memory resets on every call, which an inline copy would not.
+const PER_CALL_FLOW = new Set([
+  "do_once",
+  "do_n",
+  "flip_flop",
+  "multi_gate",
+  "gate_flow",
+]);
+
+function execWireFrom(graph, nodeId, outIdx) {
+  return graph.connections.find(
+    (c) => c.fromNodeId === nodeId && c.fromPin === outIdx,
+  );
+}
+
+// Whether exec can get from one output pin to a node. The starting node is not
+// walked through again (a loop's Break leads back to it).
+function execCanReach(graph, from, outIdx, targetId) {
+  const seen = new Set([from.id]);
+  const queue = [execWireFrom(graph, from.id, outIdx)];
+  while (queue.length) {
+    const wire = queue.pop();
+    if (!wire) continue;
+    if (wire.toNodeId === targetId) return true;
+    if (seen.has(wire.toNodeId)) continue;
+    seen.add(wire.toNodeId);
+    const node = graph.nodes.find((n) => n.id === wire.toNodeId);
+    if (!node) continue;
+    node.def().out.forEach((pin, i) => {
+      if (pin.type === PIN_EXEC)
+        queue.push(execWireFrom(graph, node.id, i));
+    });
+  }
+  return false;
+}
+
+// True when every path from this exec output ends at the function's output, so
+// whatever followed the call still runs after it is expanded.
+function alwaysReturns(fn, from, outIdx, memo) {
+  const wire = execWireFrom(fn.graph, from.id, outIdx);
+  if (!wire) return false;
+  if (wire.toNodeId === fn.outputNodeId) return true;
+  const key = wire.toNodeId + "#" + wire.toPin;
+  if (memo.has(key)) return memo.get(key);
+  memo.set(key, false); // an exec loop-back never gets there
+  const node = fn.graph.nodes.find((n) => n.id === wire.toNodeId);
+  memo.set(key, !!node && nodeAlwaysReturns(fn, node, wire.toPin, memo));
+  return memo.get(key);
+}
+
+function nodeAlwaysReturns(fn, node, toPin, memo) {
+  const def = node.def();
+  const outs = [];
+  def.out.forEach((pin, i) => {
+    if (pin.type === PIN_EXEC) outs.push(i);
+  });
+  const next = (i) => alwaysReturns(fn, node, i, memo);
+  const reaches = (i) => execCanReach(fn.graph, node, i, fn.outputNodeId);
+  if (node.fields && node.fields.disabled) {
+    const primary = def.in.findIndex((p) => p.type === PIN_EXEC);
+    return toPin === primary && outs.length > 0 && next(outs[0]);
+  }
+  if (!outs.length || node.type === "gate") return false;
+  switch (node.type) {
+    case "branch":
+    case "switch":
+    case "switch_string":
+      return outs.every(next);
+    case "forloop":
+    case "whileloop":
+    case "foreach":
+      // [body, …, completed]: returning from inside a loop cannot be inlined.
+      return !reaches(outs[0]) && next(outs[outs.length - 1]);
+    case "sequence": {
+      // Returning skips later outputs, so only the last wired one may return.
+      const wired = outs.filter((i) => execWireFrom(fn.graph, node.id, i));
+      const last = wired.pop();
+      return last !== undefined && !wired.some(reaches) && next(last);
+    }
+    default:
+      return next(outs[0]);
+  }
+}
+
+// Why a call to fn cannot be replaced by its body (null when it can).
+function expandBlocker(fn) {
+  if (variablesForGraph(fn.graph).length) return "it has local variables";
+  if (fn.graph.nodes.some((n) => n.type === "return_"))
+    return "it uses Return";
+  if (fn.graph.nodes.some((n) => PER_CALL_FLOW.has(n.type)))
+    return "it has a flow node that resets on every call";
+  if (isPureFunction(fn)) return null;
+  const input = fn.graph.nodes.find((n) => n.id === fn.inputNodeId);
+  const exec = input
+    ? input.def().out.findIndex((p) => p.type === PIN_EXEC)
+    : -1;
+  return exec !== -1 && alwaysReturns(fn, input, exec, new Map())
+    ? null
+    : "not every exec path reaches its output";
+}
+
+// Returns { ok: true, nodeIds } or { ok: false, error }.
+function expandFunctionCall(graph, call) {
+  const fn = call && getFunctionById(call.funcId);
+  if (!fn) return { ok: false, error: "The function no longer exists." };
+  const fail = (why) => ({
+    ok: false,
+    error: "Cannot expand " + fn.name + ": " + why + ".",
+  });
+  if (call.locked) return fail("the call is locked");
+  if (call.fields && call.fields.disabled) return fail("the call is bypassed");
+  const blocker = expandBlocker(fn);
+  if (blocker) return fail(blocker);
+
+  const body = fn.graph.nodes.filter(
+    (n) => n.id !== fn.inputNodeId && n.id !== fn.outputNodeId,
+  );
+  const minX = Math.min(...body.map((n) => n.x));
+  const minY = Math.min(...body.map((n) => n.y));
+  const copies = new Map(); // body node id -> its copy
+  for (const node of body) {
+    const data = serializeNode(node);
+    data.id = nextNodeId++;
+    data.x = call.x + node.x - minX;
+    data.y = call.y + node.y - minY;
+    copies.set(node.id, deserializeNode(data));
+  }
+
+  const wires = []; // { from, fromPin, to, toPin } with node objects
+  const values = []; // { node, name, value } for pins left unwired
+  const outer = (id) => graph.nodes.find((n) => n.id === id);
+  const wire = (from, fromPin, to, toPin) =>
+    wires.push({ from, fromPin, to, toPin });
+  const into = graph.connections.filter(
+    (c) => c.toNodeId === call.id && c.fromNodeId !== call.id,
+  );
+  const outOf = graph.connections.filter(
+    (c) => c.fromNodeId === call.id && c.toNodeId !== call.id,
+  );
+  const isExecIn = (pin) => call.def().in[pin].type === PIN_EXEC;
+  const isExecOut = (pin) => call.def().out[pin].type === PIN_EXEC;
+  const after = outOf.find((c) => isExecOut(c.fromPin)); // one exec wire at most
+
+  // What feeds a body data wire once the call is gone: a wire or a value.
+  const sourceOf = (c) => {
+    if (c.fromNodeId !== fn.inputNodeId)
+      return { node: copies.get(c.fromNodeId), pin: c.fromPin };
+    const given = into.find((x) => x.toPin === c.fromPin);
+    if (given) return { node: outer(given.fromNodeId), pin: given.fromPin };
+    const pin = call.def().in[c.fromPin];
+    const stored = call.inputDefaults[pin.name];
+    return { value: stored === undefined ? pin.default : stored };
+  };
+  const feed = (source, to, toPin) => {
+    if (source.node) wire(source.node, source.pin, to, toPin);
+    else
+      values.push({
+        node: to,
+        name: to.def().in[toPin].name,
+        value: source.value,
+      });
+  };
+
+  // Exec into the call now enters the first body node, or what followed it.
+  const input = fn.graph.nodes.find((n) => n.id === fn.inputNodeId);
+  if (!isPureFunction(fn)) {
+    const exec = input.def().out.findIndex((p) => p.type === PIN_EXEC);
+    const first = execWireFrom(fn.graph, fn.inputNodeId, exec);
+    const empty = first && first.toNodeId === fn.outputNodeId;
+    const to = empty
+      ? after && outer(after.toNodeId)
+      : first && copies.get(first.toNodeId);
+    const toPin = empty ? after && after.toPin : first && first.toPin;
+    if (to)
+      for (const c of into)
+        if (isExecIn(c.toPin))
+          wire(outer(c.fromNodeId), c.fromPin, to, toPin);
+  }
+
+  // Wires inside the body, and the body's way back out.
+  for (const c of fn.graph.connections) {
+    const source = fn.graph.nodes.find((n) => n.id === c.fromNodeId);
+    const exec = source.def().out[c.fromPin].type === PIN_EXEC;
+    if (c.toNodeId !== fn.outputNodeId) {
+      if (!exec) feed(sourceOf(c), copies.get(c.toNodeId), c.toPin);
+      else if (c.fromNodeId !== fn.inputNodeId)
+        wire(copies.get(c.fromNodeId), c.fromPin, copies.get(c.toNodeId), c.toPin);
+    } else if (exec && c.fromNodeId !== fn.inputNodeId && after) {
+      wire(copies.get(c.fromNodeId), c.fromPin, outer(after.toNodeId), after.toPin);
+    }
+  }
+
+  // Readers of the call's data outputs take what fed the output node.
+  const output = fn.graph.nodes.find((n) => n.id === fn.outputNodeId);
+  for (const c of outOf) {
+    if (isExecOut(c.fromPin)) continue;
+    const inner = fn.graph.connections.find(
+      (x) => x.toNodeId === fn.outputNodeId && x.toPin === c.fromPin,
+    );
+    let source;
+    if (inner) source = sourceOf(inner);
+    else {
+      const pin = output.def().in[c.fromPin];
+      const stored = output.inputDefaults[pin.name];
+      source = { value: stored === undefined ? pin.default : stored };
+    }
+    feed(source, outer(c.toNodeId), c.toPin);
+  }
+
+  const unfit = wires.some(
+    (x) =>
+      !pinTypesCompatible(x.from.def().out[x.fromPin], x.to.def().in[x.toPin]),
+  );
+  if (unfit) return fail("a wired value does not fit a pin inside it");
+
+  for (let i = graph.connections.length - 1; i >= 0; i--) {
+    const c = graph.connections[i];
+    if (c.fromNodeId === call.id || c.toNodeId === call.id)
+      graph.connections.splice(i, 1);
+  }
+  graph.nodes.splice(graph.nodes.indexOf(call), 1);
+  graph.nodes.push(...copies.values());
+  for (const x of wires)
+    graph.connections.push(
+      new GConnection(x.from.id, x.fromPin, x.to.id, x.toPin),
+    );
+  for (const v of values)
+    v.node.inputDefaults[v.name] =
+      v.value instanceof Set
+        ? new Set(v.value)
+        : v.value && typeof v.value === "object"
+          ? JSON.parse(JSON.stringify(v.value))
+          : v.value;
+  return { ok: true, nodeIds: [...copies.values()].map((n) => n.id) };
 }
 
 // Re-layout any nodes referencing a function (called when function name/pins change)

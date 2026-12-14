@@ -277,6 +277,7 @@ function initEquationPanel() {
     exportEquationFile();
   });
   wire("btn-formula-insert", insertFormulaFromPanel);
+  wire("btn-formula-function", insertFormulaAsFunction);
 
   const input = eqEl("formula-input");
   if (input) {
@@ -360,29 +361,127 @@ function equationInsertToast(count) {
   equationToast("Inserted " + count + " node" + (count === 1 ? "" : "s"));
 }
 
+// ---- formula → function ----
+
+function equationGlobalVariable(name) {
+  return variables.find((v) => v.name === name && !isLocalVariable(v)) || null;
+}
+
+// Names in a parsed formula that are not global variables, left to right.
+function formulaInputNames(ast) {
+  const names = [];
+  (function walk(n) {
+    if (!n) return;
+    if (n.kind === "ident") {
+      if (!names.includes(n.name) && !equationGlobalVariable(n.name))
+        names.push(n.name);
+      return;
+    }
+    [n.x, n.cond, n.ifTrue, n.ifFalse, n.a, n.b]
+      .concat(n.args || [])
+      .forEach(walk);
+  })(ast);
+  return names;
+}
+
+// A pure function computing the formula, with one number input per unknown name.
+function createExpressionFunction(ast) {
+  const params = formulaInputNames(ast);
+  const fn = newFunctionRec(
+    "Expression",
+    params.map((name) => ({ name, type: PIN_NUMBER })),
+    [{ name: "result", type: PIN_ANY }],
+  );
+  try {
+    const find = (id) => fn.graph.nodes.find((n) => n.id === id);
+    const input = find(fn.inputNodeId);
+    const output = find(fn.outputNodeId);
+    const globals = new Map();
+    const built = astToGraph(ast, {
+      centerX: 360,
+      centerY: 240,
+      identifier(name, newNode) {
+        const index = params.indexOf(name);
+        if (index !== -1) return { node: input, pin: index };
+        if (!globals.has(name))
+          globals.set(
+            name,
+            newNode("get_variable", {
+              varId: equationGlobalVariable(name).id,
+            }),
+          );
+        return { node: globals.get(name), pin: 0 };
+      },
+    });
+    const root = built.nodes.find((n) => n.id === built.rootNodeId) || input;
+    fn.outputPins[0].type = root.def().out[built.rootPin].type;
+    input.x = 100;
+    input.y = 200;
+    output.x = Math.max(360 - 40, ...built.nodes.map((n) => n.x)) + 260;
+    output.y = 200;
+    input.layout();
+    output.layout();
+    fn.graph.nodes.push(...built.nodes);
+    fn.graph.connections.push(
+      ...built.connections,
+      new GConnection(root.id, built.rootPin, output.id, 0),
+    );
+  } catch (e) {
+    functions.delete(fn.id);
+    throw e;
+  }
+  return fn;
+}
+
+// The parsed formula box, or null after showing why it cannot be used.
+function equationParseInput() {
+  const input = eqEl("formula-input");
+  const text = input ? String(input.value || "") : "";
+
+  equationShowFormulaError(null);
+
+  if (!text.trim()) {
+    equationShowFormulaError({ message: "Type a formula first.", index: 0 });
+    return null;
+  }
+  if (typeof parseFormula !== "function" || typeof astToGraph !== "function")
+    throw new Error("Formula parser is unavailable.");
+
+  const parsed = parseFormula(text);
+  if (!parsed || parsed.error) {
+    equationShowFormulaError(
+      parsed && parsed.error
+        ? parsed.error
+        : { message: "Could not parse the formula.", index: 0 },
+    );
+    return null;
+  }
+  return parsed.ast;
+}
+
+function insertFormulaAsFunction() {
+  try {
+    const ast = equationParseInput();
+    if (!ast) return;
+    const fn = createExpressionFunction(ast);
+    refreshFunctionPanel();
+    placeFunctionCall(fn.id);
+    saveHistoryState();
+    refreshNodeDetails();
+    equationToast("Added function " + fn.name, "ok");
+  } catch (e) {
+    equationShowFormulaError({
+      message: e && e.message ? e.message : String(e),
+      index: e && Number.isInteger(e.index) && e.index >= 0 ? e.index : 0,
+    });
+    equationToast("Insert failed", "error");
+  }
+}
+
 function insertFormulaFromPanel() {
   try {
-    const input = eqEl("formula-input");
-    const text = input ? String(input.value || "") : "";
-
-    equationShowFormulaError(null);
-
-    if (!text.trim()) {
-      equationShowFormulaError({ message: "Type a formula first.", index: 0 });
-      return;
-    }
-    if (typeof parseFormula !== "function" || typeof astToGraph !== "function")
-      throw new Error("Formula parser is unavailable.");
-
-    const parsed = parseFormula(text);
-    if (!parsed || parsed.error) {
-      equationShowFormulaError(
-        parsed && parsed.error
-          ? parsed.error
-          : { message: "Could not parse the formula.", index: 0 },
-      );
-      return;
-    }
+    const ast = equationParseInput();
+    if (!ast) return;
 
     const graph = typeof currentGraph !== "undefined" ? currentGraph : null;
     if (!graph || !Array.isArray(graph.nodes))
@@ -396,7 +495,7 @@ function insertFormulaFromPanel() {
           )
         : { x: 0, y: 0 };
 
-    const built = astToGraph(parsed.ast, {
+    const built = astToGraph(ast, {
       centerX: center.x,
       centerY: center.y,
       dx: 220,

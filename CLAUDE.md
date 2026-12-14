@@ -206,8 +206,8 @@ For the non-JavaScript targets, add the node to `codegen-targets.js` as well
 
 ## Node Categories
 
-Flow (entry, return, branch, loops, sequence, for-each, gate, do-once, switch,
-reroute), Layout (comment/group boxes), Output (print, log warn/error, clear,
+Flow (entry, return, branch, loops, sequence, for-each, gate, gate (bool),
+do-once, do-n, flip-flop, multi-gate, switch, reroute), Layout (comment/group boxes), Output (print, log warn/error, clear,
 plot), Input (time, mouse position), Constants, Math, Logic, String, Convert,
 Data (arrays + objects), Variables (get/set/validated get, container types,
 locals), Validation (`is_valid`), Functions. Each category has a unique,
@@ -215,7 +215,7 @@ configurable title color (Settings → Appearance).
 
 ## Editor Features
 
-- Pan (RMB/MMB/Space+drag), wheel-zoom, `F` fit, `Ctrl+0` reset view
+- Pan (RMB/MMB/Space+drag), wheel-zoom, `F` fit (on key release), `Ctrl+0` reset view
 - Box-select, Shift add-to-select, `Ctrl+A` select all
 - **Copy/Paste/Duplicate** (`Ctrl+C/V/D`) with connection remapping
 - **Comment/group boxes** — resizable and customizable (icon, font size,
@@ -246,6 +246,13 @@ configurable title color (Settings → Appearance).
 - **Wire cardinality** (as in UE5): exec inputs accept many wires, exec outputs
   one; data inputs one, data outputs many. Play follows exec loop-backs
   (bounded by `maxIterations`); Generate Code only warns on them
+- **Pin wires**: `Alt+click` breaks, `Ctrl+drag` moves (all or nothing);
+  variables drag from the panel onto canvas, pin or Get/Set node
+- **Keys** (`handleEditorKey`): held `B S G M F N O` + click places a node,
+  arrows nudge, `C` comment, `F2` rename, `F9` breakpoint, `PageUp`/`PageDown`,
+  `Ctrl+F` find
+- **Expand Node** (`expandFunctionCall`) inlines a call; it refuses bodies with
+  locals, `return_`, per-call flow state or exec paths that miss the output
 - **Node locking** (`Alt+L`, context menu, Edit menu) blocks move/delete
 - **Smart drag**: grid snap + edge/centre alignment guides (configurable)
 - **Align / distribute / auto-arrange** commands and shortcuts
@@ -266,7 +273,8 @@ configurable title color (Settings → Appearance).
   headless equivalent is `node tools/export-node-reference.mjs`.
 - **Trace & Replay** — timeline scrubber (forward/back), breakpoints, step
   over/into/continue (`F10`/`F11`/`F5`), watched nodes, trace-table export
-- **Equation panel** (`Ctrl+Shift+E`) — MathML/LaTeX/text, formula → nodes
+- **Equation panel** (`Ctrl+Shift+E`) — MathML/LaTeX/text, formula → nodes or a
+  pure function
 - **Complexity Lab** — heatmap + empirical Big-O scan
 - **Test Bench** — per-function golden tests, fuzz mode (`Ctrl+Shift+T`)
 - **Node bypass** — muted nodes are skipped/pass through; per-node error

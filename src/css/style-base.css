@@ -403,6 +403,12 @@ body {
   background: var(--bg-input);
 }
 
+.var-grip {
+  cursor: grab;
+  color: var(--fg-muted);
+  user-select: none;
+}
+
 .signature-editor {
   padding: 0 6px 6px;
 }

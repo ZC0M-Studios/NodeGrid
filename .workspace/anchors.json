@@ -345,13 +345,13 @@
       "uuid": "1bc16d3c-dfb4-459d-90ca-168dc32b0a05",
       "kind": "risk",
       "file": "src/js/presets.js",
-      "startLine": 586,
-      "endLine": 586,
+      "startLine": 587,
+      "endLine": 587,
       "title": "Recursive presets avoid two codegen gaps",
       "note": "Python/C++ targets emit no `global` for functions that assign globals, and repeat a call for each read of its result; keep preset functions to locals, array writes and no data outputs until fixed.",
       "hash": "5187c9b4ece7b68f1a461d70a71ffa23041c90909dbe74abc1b26e024e669bba",
       "createdAt": "2026-12-13T05:38:39.052Z",
-      "updatedAt": "2026-12-14T08:34:01.104Z"
+      "updatedAt": "2026-12-14T09:16:36.735Z"
     },
     {
       "id": 28,

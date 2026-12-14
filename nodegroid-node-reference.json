@@ -2,7 +2,7 @@
   "format": "nodegroid-node-reference",
   "version": 1,
   "saveFileVersion": 2,
-  "generatedAt": "2026-12-14T08:33:59.764Z",
+  "generatedAt": "2026-12-14T09:16:02.265Z",
   "instructions": [
     "Return exactly one JSON object that the Nodegroid web app can import via File ▸ Open Graph….",
     "Use only the node `type` strings listed in nodeTypes.",
@@ -161,6 +161,11 @@
           "name": "last",
           "type": "number",
           "default": 10
+        },
+        {
+          "index": 3,
+          "name": "break",
+          "type": "exec"
         }
       ],
       "outputs": [
@@ -178,6 +183,13 @@
           "index": 2,
           "name": "completed",
           "type": "exec"
+        }
+      ],
+      "fields": [
+        {
+          "key": "inclusive",
+          "kind": "boolean",
+          "default": false
         }
       ]
     },
@@ -305,7 +317,7 @@
     },
     {
       "type": "gate",
-      "title": "Gate",
+      "title": "Gate (bool)",
       "category": "Flow",
       "inputs": [
         {
@@ -329,8 +341,102 @@
       ]
     },
     {
+      "type": "gate_flow",
+      "title": "Gate",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "enter",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "open",
+          "type": "exec"
+        },
+        {
+          "index": 2,
+          "name": "close",
+          "type": "exec"
+        },
+        {
+          "index": 3,
+          "name": "toggle",
+          "type": "exec"
+        },
+        {
+          "index": 4,
+          "name": "start closed",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "exit",
+          "type": "exec"
+        }
+      ]
+    },
+    {
       "type": "do_once",
       "title": "Do Once",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "reset",
+          "type": "exec"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "do_n",
+      "title": "Do N",
+      "category": "Flow",
+      "inputs": [
+        {
+          "index": 0,
+          "name": "enter",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "n",
+          "type": "number",
+          "default": 1
+        },
+        {
+          "index": 2,
+          "name": "reset",
+          "type": "exec"
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "exit",
+          "type": "exec"
+        }
+      ]
+    },
+    {
+      "type": "flip_flop",
+      "title": "Flip Flop",
       "category": "Flow",
       "inputs": [
         {
@@ -342,7 +448,71 @@
       "outputs": [
         {
           "index": 0,
+          "name": "A",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "B",
+          "type": "exec"
+        },
+        {
+          "index": 2,
+          "name": "is A",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "multi_gate",
+      "title": "MultiGate",
+      "category": "Flow",
+      "dynamic": {
+        "field": "count",
+        "min": 2,
+        "max": 16,
+        "default": 2,
+        "effect": "Outputs one exec pin per count, named \"out 0\"..; each activation fires the next unused one."
+      },
+      "inputs": [
+        {
+          "index": 0,
           "name": "",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "reset",
+          "type": "exec"
+        },
+        {
+          "index": 2,
+          "name": "random",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "index": 3,
+          "name": "loop",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "index": 4,
+          "name": "start",
+          "type": "number",
+          "default": -1
+        }
+      ],
+      "outputs": [
+        {
+          "index": 0,
+          "name": "out 0",
+          "type": "exec"
+        },
+        {
+          "index": 1,
+          "name": "out 1",
           "type": "exec"
         }
       ]
@@ -4053,7 +4223,8 @@
       "There is no average node: wire array_sum (out 0) → divide.in[0] and array_length (out 0) → divide.in[1].",
       "plot_series.in[0] is y; plot_series.out[0] is series. Wire it to plot_graph.in[2] for series1.",
       "sequence.fields.count is 8 here, so its exec outputs are indices 0 through 7.",
-      "do_once runs its output chain once per Play run.",
+      "do_once runs its output chain once per Play run or function call, until its reset input is entered. do_n, flip_flop, gate_flow and multi_gate keep state the same way.",
+      "A node with several exec inputs acts on the one that was entered: wire forloop's break from inside its body to stop after the current iteration.",
       "time.out[0] is seconds; mouse_position.out[0] is x and out[1] is y."
     ]
   },

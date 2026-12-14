@@ -855,6 +855,8 @@ function astForOutputInner(ctx, node, outPinIdx) {
     }
     case "forloop":
       return mkIdent("i");
+    case "flip_flop":
+      return mkIdent("isA");
     case "foreach": {
       const itemIdx = def.out.findIndex((p) => p.name === "item");
       return mkIdent(outPinIdx === itemIdx ? "item" : "i");

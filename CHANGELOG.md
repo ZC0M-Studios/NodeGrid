@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- Flow nodes: **Do N**, **Flip Flop**, **MultiGate** and a stateful **Gate** (open/close/toggle); **reset** on Do Once; **break** and **inclusive** on For Loop. The old Gate is now **Gate (bool)**. Play, JavaScript, Python, C++ and pseudocode agree. (src/js/nodes.js, src/js/runtime.js, src/js/codegen.js, src/js/codegen-targets.js)
+- Wire and variable actions: `Alt+click` breaks a pin's wires, `Ctrl+drag` moves them, hovering a pin highlights them; variables drag from the panel onto the canvas, a pin or a Get/Set node. (src/js/main.js, src/js/variables.js, src/css/)
+- Shortcuts: hold `B S G M F N O` and click to place a node, arrows nudge, `C` comment, `F2` rename, `Ctrl+click` toggle, `F9`/`Ctrl+Shift+F9` breakpoints, `PageUp`/`PageDown` graph navigation, `Ctrl+F` find. `F` (fit) now acts on key release. (src/js/main.js)
+- Equation panel **As function** turns a formula into a pure function, and **Expand Node** inlines a function call. (src/js/equation-studio.js, src/js/formula-parser.js, src/js/functions.js, src/js/main.js, index.html, tools/verify.mjs)
 - Function signature editor in the Functions panel (**Pins**) and Inspector: add, remove, reorder, rename and retype inputs and outputs, with a **Pure** checkbox. Calls, wires, defaults and Test Bench keys follow. A **New** button creates an empty function. (src/js/functions.js, src/js/main.js, index.html, tools/verify.mjs)
 - Collapse now refuses a selection with more than one exec entry or exit, and gives an exec function exactly one of each. (src/js/functions.js)
 - Fixed generated code for functions: pins named like keywords or variables, multi-output calls and repeated calls in Python/C++/pseudocode. (src/js/codegen.js, src/js/codegen-targets.js)

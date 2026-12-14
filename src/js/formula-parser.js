@@ -662,6 +662,11 @@ function astToGraph(ast, opts) {
 
   function emitIdentifier(n) {
     const name = n.name;
+    // Callers may supply the source of every name themselves.
+    if (opts.identifier) {
+      const hit = opts.identifier(name, newNode);
+      return { node: hit.node, pin: hit.pin, depth: 0 };
+    }
     const shared = varNodes.get(name);
     if (shared) return { node: shared, pin: 0, depth: 0 };
 

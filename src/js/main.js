@@ -415,6 +415,296 @@ function removeConnectionsFrom(nodeId, pinIdx) {
   }
 }
 
+// ----- Whole-pin wire actions (Alt+click breaks, Ctrl+drag moves) -----
+function wireTouchesPin(c, pin) {
+  return pin.side === "in"
+    ? c.toNodeId === pin.nodeId && c.toPin === pin.index
+    : c.fromNodeId === pin.nodeId && c.fromPin === pin.index;
+}
+
+function connectionsAtPin(pin) {
+  return connections.filter((c) => wireTouchesPin(c, pin));
+}
+
+function breakPinWires(pin) {
+  const wires = connectionsAtPin(pin);
+  for (const c of wires) connections.splice(connections.indexOf(c), 1);
+  return wires.length;
+}
+
+// Move every wire on a pin to another pin on the same side, all or nothing.
+function movePinWires(from, to) {
+  if (from.side !== to.side) return false;
+  if (from.nodeId === to.nodeId && from.index === to.index) return false;
+  const target = getNodeById(to.nodeId);
+  const pin = target && target.def()[to.side][to.index];
+  const moving = connectionsAtPin(from);
+  if (!pin || !moving.length) return false;
+  const input = from.side === "in";
+  const fits = moving.every((c) => {
+    const otherId = input ? c.fromNodeId : c.toNodeId;
+    const other = getNodeById(otherId);
+    if (!other || otherId === to.nodeId) return false;
+    return input
+      ? pinTypesCompatible(other.def().out[c.fromPin], pin)
+      : pinTypesCompatible(pin, other.def().in[c.toPin]);
+  });
+  if (!fits) return false;
+  breakPinWires(from);
+  for (const c of moving) {
+    if (input)
+      tryConnect(c.fromNodeId, "out", c.fromPin, to.nodeId, "in", to.index);
+    else tryConnect(to.nodeId, "out", to.index, c.toNodeId, "in", c.toPin);
+  }
+  return true;
+}
+
+// ----- Variables dropped from the Variables panel -----
+function retargetVariableNode(node, varId) {
+  delete node.inputDefaults[""]; // the old type's value
+  setNodePins(currentGraph, node, () => {
+    node.varId = varId;
+  });
+  revalidateGraphConnections(currentGraph);
+}
+
+function placeSpawned(type, at) {
+  const node = addNode(type, at.x - 90, at.y - 20);
+  selectOnly(node.id);
+  saveHistoryState();
+}
+
+function placeVariableAt(type, varId, at) {
+  const node = addNode(type, at.x - 90, at.y - 20, { varId });
+  selectOnly(node.id);
+  saveHistoryState();
+  return node;
+}
+
+// Onto a data input: wired Get. Onto a Get/Set node: swap its variable.
+// Onto the canvas: Ctrl = Get, Alt = Set, otherwise ask.
+function dropVariable(v, screenX, screenY, mods) {
+  if (isLocalVariable(v) && v.graphId !== currentGraph.id) {
+    if (typeof toast === "function")
+      toast('"' + v.name + '" is local to another graph');
+    return;
+  }
+  const at = screenToWorld(screenX, screenY);
+  const pin = pinAt(at.x, at.y);
+  if (pin) {
+    const target = getNodeById(pin.nodeId);
+    const inPin = pin.side === "in" && target.def().in[pin.index];
+    if (!inPin || inPin.type === PIN_EXEC) return;
+    const get = new GNode("get_variable", target.x - 220, at.y - 20, {
+      varId: v.id,
+    });
+    if (!pinTypesCompatible(get.def().out[0], inPin)) {
+      if (typeof toast === "function")
+        toast('"' + v.name + '" does not fit that pin');
+      return;
+    }
+    nodes.push(get);
+    tryConnect(get.id, "out", 0, target.id, "in", pin.index);
+    saveHistoryState();
+    return;
+  }
+  const node = nodeAt(at.x, at.y);
+  if (node && NODE_DEFS[node.type].isVariableNode) {
+    retargetVariableNode(node, v.id);
+    refreshNodeDetails();
+    saveHistoryState();
+    return;
+  }
+  if (mods.ctrlKey || mods.metaKey) placeVariableAt("get_variable", v.id, at);
+  else if (mods.altKey) placeVariableAt("set_variable", v.id, at);
+  else {
+    const menu = document.getElementById("context-menu");
+    menu.innerHTML = "";
+    for (const [label, type] of [
+      ["Get ", "get_variable"],
+      ["Set ", "set_variable"],
+    ]) {
+      const row = document.createElement("div");
+      row.className = "context-item";
+      row.textContent = label + v.name;
+      row.onclick = () => {
+        hideContextMenu();
+        placeVariableAt(type, v.id, at);
+      };
+      menu.appendChild(row);
+    }
+    showContextMenuAt(menu, screenX, screenY);
+  }
+}
+
+canvas.addEventListener("dragover", function (e) {
+  if (!e.dataTransfer.types.includes(VARIABLE_DRAG_TYPE)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "copy";
+});
+
+canvas.addEventListener("drop", function (e) {
+  const id = e.dataTransfer.getData(VARIABLE_DRAG_TYPE);
+  if (!id) return;
+  e.preventDefault();
+  const v = getVariableById(Number(id));
+  if (v) dropVariable(v, e.clientX, e.clientY, e);
+});
+
+// ----- Keyboard commands -----
+// Hold a key and click empty canvas to drop that node.
+const SPAWN_KEYS = {
+  b: "branch",
+  s: "sequence",
+  g: "gate_flow",
+  m: "multi_gate",
+  f: "foreach",
+  n: "do_n",
+  o: "do_once",
+};
+let heldSpawn = null; // { key, used }
+
+function nudgeSelection(dx, dy) {
+  let moved = false;
+  for (const id of collectDragNodes(nodes, new Set(selectedNodeIds))) {
+    const n = getNodeById(id);
+    if (n && !n.locked) {
+      n.x += dx;
+      n.y += dy;
+      moved = true;
+    }
+  }
+  if (moved) debouncedSaveHistory();
+}
+
+function editCommentText(node) {
+  const text = prompt("Comment text:", node.fields.text || "");
+  if (text === null) return;
+  node.fields.text = text;
+  refreshNodeDetails();
+  debouncedSaveHistory();
+}
+
+// F2: comment text, or the name of the variable / function a node refers to.
+function renameSelected() {
+  const node = getNodeById(primarySelectedNodeId);
+  if (!node) return;
+  if (node.type === "comment") {
+    editCommentText(node);
+    return;
+  }
+  const base = NODE_DEFS[node.type];
+  if (base.isFunctionNode) {
+    const fn = getFunctionById(node.funcId);
+    const name = fn && prompt("Function name:", fn.name);
+    if (!name) return;
+    renameFunction(fn.id, name);
+  } else if (base.isVariableNode) {
+    const v = getVariableById(node.varId);
+    const name = v && prompt("Variable name:", v.name);
+    if (!name) return;
+    setVariableName(v.id, safeIdentifier(name));
+  } else return;
+  refreshNodeDetails();
+  saveHistoryState();
+}
+
+function findNodes(query) {
+  const q = String(query || "").toLowerCase();
+  const found = [];
+  for (const graph of allGraphs())
+    for (const node of graph.nodes) {
+      const text = [
+        node.displayTitle(),
+        node.fields.text,
+        node.fields.value,
+        graph.name,
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (text.includes(q)) found.push({ graph, node });
+    }
+  return found;
+}
+
+function jumpToNode(graph, node) {
+  if (graph !== currentGraph) {
+    graphStack.length = 1;
+    if (graph !== mainGraph) graphStack.push(graph);
+    setCurrentGraph(graph);
+  }
+  selectOnly(node.id);
+  centerViewOnWorld(node.x + node.w / 2, node.y + node.h / 2);
+}
+
+function showFindNodeMenu() {
+  const menu = document.getElementById("context-menu");
+  menu.innerHTML = "";
+  const search = document.createElement("input");
+  search.type = "text";
+  search.className = "context-search";
+  search.placeholder = "Find node…";
+  const list = document.createElement("div");
+  list.className = "context-list";
+  menu.append(search, list);
+  const go = (hit) => {
+    hideContextMenu();
+    jumpToNode(hit.graph, hit.node);
+  };
+  const render = () => {
+    list.innerHTML = "";
+    for (const hit of findNodes(search.value)) {
+      const row = document.createElement("div");
+      row.className = "context-item";
+      row.textContent = hit.node.displayTitle() + " — " + hit.graph.name;
+      row.onclick = () => go(hit);
+      list.appendChild(row);
+    }
+  };
+  search.oninput = render;
+  search.onkeydown = (e) => {
+    if (e.key === "Escape") hideContextMenu();
+    const first = e.key === "Enter" && findNodes(search.value)[0];
+    if (first) go(first);
+  };
+  render();
+  const area = editorArea();
+  showContextMenuAt(menu, (area.left + area.right) / 2 - 120, area.top + 48);
+  search.focus();
+}
+
+// Returns true when the key was one of these commands.
+function handleEditorKey(e) {
+  const mod = e.ctrlKey || e.metaKey;
+  const key = String(e.key).toLowerCase();
+  const plain = !mod && !e.altKey;
+  if (mod && !e.altKey && !e.shiftKey && key === "f") showFindNodeMenu();
+  else if (e.key === "F9") {
+    if (mod && e.shiftKey) TRACE.breakpoints.clear();
+    else for (const id of selectedNodeIds) toggleBreakpoint(id);
+  } else if (e.key === "F2") renameSelected();
+  else if (e.key === "PageUp") {
+    if (graphStack.length > 1) popGraphTo(graphStack.length - 2);
+  } else if (e.key === "PageDown") {
+    const node = getNodeById(primarySelectedNodeId);
+    if (node && node.type === "function_call") enterFunctionGraph(node.funcId);
+  } else if (plain && /^Arrow/.test(e.key) && selectedNodeIds.size) {
+    const step = e.shiftKey ? Number(getSetting("snapGridSize")) || 16 : 1;
+    nudgeSelection(
+      e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0,
+      e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0,
+    );
+  } else if (plain && key === "c") {
+    commentSelection();
+    debouncedSaveHistory();
+  } else if (plain && Object.prototype.hasOwnProperty.call(SPAWN_KEYS, key)) {
+    // F (fit) waits for key release, in case it was held to place a node.
+    if (!e.repeat) heldSpawn = { key, used: false };
+  } else return false;
+  e.preventDefault();
+  return true;
+}
+
 // ============================================================
 // HIT TESTING
 // ============================================================
@@ -767,6 +1057,7 @@ function render() {
 
   drawConnections();
   if (drag && drag.type === "wire") drawPendingWire();
+  if (drag && drag.type === "move-wires" && drag.moved) drawMovingWires();
 
   for (const n of nodes) if (n.type !== "comment") drawNode(n);
 
@@ -970,7 +1261,17 @@ function drawConnections() {
     const fromPin = fromNode.def().out[c.fromPin];
     const toPin = toNode.def().in[c.toPin];
     if (!fromPin || !toPin) continue;
+    // Wires being moved are drawn to the cursor instead.
+    if (
+      drag &&
+      drag.type === "move-wires" &&
+      drag.moved &&
+      wireTouchesPin(c, drag.pin)
+    )
+      continue;
     const isExec = fromPin.type === PIN_EXEC;
+    // Wires on the hovered pin stand out.
+    const lit = !drag && hoveredPin && wireTouchesPin(c, hoveredPin);
     const pulseRem = animate
       ? rtWirePulseRemaining(c.fromNodeId, c.fromPin, now)
       : 0;
@@ -993,8 +1294,26 @@ function drawConnections() {
         b.y,
         wirePaintForPins(fromPin, toPin),
         isExec,
+        false,
+        lit ? (isExec ? 5.5 : 4.5) : undefined,
       );
     }
+  }
+}
+
+function drawMovingWires() {
+  const input = drag.pin.side === "in";
+  for (const c of connectionsAtPin(drag.pin)) {
+    const node = getNodeById(input ? c.fromNodeId : c.toNodeId);
+    if (!node) continue;
+    const side = input ? "out" : "in";
+    const index = input ? c.fromPin : c.toPin;
+    const fixed = node.pinPos(side, index);
+    const pin = node.def()[side][index];
+    if (!fixed || !pin) continue;
+    const a = input ? fixed : mouseWorld;
+    const b = input ? mouseWorld : fixed;
+    drawWire(a.x, a.y, b.x, b.y, pinColorFor(pin), pin.type === PIN_EXEC);
   }
 }
 
@@ -1873,7 +2192,8 @@ function updateCursor() {
       drag.type === "multi-node"
     )
       return setCursor("grabbing");
-    if (drag.type === "wire") return setCursor("crosshair");
+    if (drag.type === "wire" || drag.type === "move-wires")
+      return setCursor("crosshair");
     if (drag.type === "rubberband") return setCursor("cell");
     if (drag.type === "resize-comment") return setCursor("nwse-resize");
   }
@@ -2007,6 +2327,20 @@ canvas.addEventListener("mousedown", function (e) {
 
   const pinHit = pinAt(mouseWorld.x, mouseWorld.y);
   if (pinHit) {
+    if (e.altKey) {
+      if (breakPinWires(pinHit)) saveHistoryState();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && connectionsAtPin(pinHit).length) {
+      drag = {
+        type: "move-wires",
+        pin: pinHit,
+        startScreen: { x: e.clientX, y: e.clientY },
+        moved: false,
+      };
+      updateCursor();
+      return;
+    }
     if (pinHit.side === "in") {
       const existing = connections.findIndex(
         (c) => c.toNodeId === pinHit.nodeId && c.toPin === pinHit.index,
@@ -2038,7 +2372,17 @@ canvas.addEventListener("mousedown", function (e) {
     return;
   }
 
-  const grow = e.shiftKey ? null : nodeAt(mouseWorld.x, mouseWorld.y);
+  if (heldSpawn) {
+    const under = nodeAt(mouseWorld.x, mouseWorld.y);
+    if (!under || under.type === "comment") {
+      heldSpawn.used = true;
+      placeSpawned(SPAWN_KEYS[heldSpawn.key], mouseWorld);
+      return;
+    }
+  }
+
+  const modified = e.shiftKey || e.ctrlKey || e.metaKey;
+  const grow = modified ? null : nodeAt(mouseWorld.x, mouseWorld.y);
   if (grow && grow.hitAddPin(mouseWorld.x, mouseWorld.y)) {
     selectOnly(grow.id);
     addVariadicPin(currentGraph, grow);
@@ -2047,7 +2391,7 @@ canvas.addEventListener("mousedown", function (e) {
     return;
   }
 
-  const knot = e.shiftKey
+  const knot = modified
     ? null
     : rerouteWireSourceAt(mouseWorld.x, mouseWorld.y);
   if (knot) {
@@ -2066,8 +2410,10 @@ canvas.addEventListener("mousedown", function (e) {
 
   const node = nodeAt(mouseWorld.x, mouseWorld.y);
   if (node) {
-    if (e.shiftKey) {
+    if (modified) {
       toggleSelect(node.id);
+      // Ctrl+click that deselects must not then drag the node.
+      if (!e.shiftKey && !selectedNodeIds.has(node.id)) return;
     } else if (!selectedNodeIds.has(node.id)) {
       selectOnly(node.id);
     } else {
@@ -2161,6 +2507,9 @@ window.addEventListener("mouseup", function (e) {
     } else if (drag.moved) {
       showAddNodeMenu(e.clientX, e.clientY, mouseWorld.x, mouseWorld.y, drag);
     }
+  } else if (drag.type === "move-wires") {
+    const target = drag.moved && pinAt(mouseWorld.x, mouseWorld.y);
+    if (target) movePinWires(drag.pin, target);
   } else if (drag.type === "rubberband") {
     if (drag.moved) {
       const x1 = Math.min(drag.startWorld.x, mouseWorld.x);
@@ -2245,12 +2594,7 @@ canvas.addEventListener("dblclick", function (e) {
     if (node.type === "function_call" && node.funcId) {
       enterFunctionGraph(node.funcId);
     } else if (node.type === "comment") {
-      const t = prompt("Comment text:", node.fields.text || "");
-      if (t !== null) {
-        node.fields.text = t;
-        refreshNodeDetails();
-        debouncedSaveHistory();
-      }
+      editCommentText(node);
     }
     return;
   }
@@ -2361,6 +2705,8 @@ window.addEventListener("keydown", function (e) {
 
   const settingsModal = document.getElementById("settings-modal");
   if (settingsModal && !settingsModal.classList.contains("hidden")) return;
+
+  if (handleEditorKey(e)) return;
 
   // View / organisation shortcuts (Alt-based so they do not clash with typing).
   if (e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -2474,7 +2820,7 @@ window.addEventListener("keydown", function (e) {
     clearDragGuides();
     updateCursor();
   }
-  if (e.key === "f" || e.key === "F" || e.key === "Home") {
+  if (e.key === "Home") {
     e.preventDefault();
     fitToContent();
   }
@@ -2496,6 +2842,14 @@ window.addEventListener("keyup", function (e) {
     spaceDown = false;
     updateCursor();
   }
+  if (heldSpawn && String(e.key).toLowerCase() === heldSpawn.key) {
+    if (heldSpawn.key === "f" && !heldSpawn.used) fitToContent();
+    heldSpawn = null;
+  }
+});
+// A key released while the window is away never fires keyup.
+window.addEventListener("blur", function () {
+  heldSpawn = null;
 });
 
 // ============================================================
@@ -2895,6 +3249,10 @@ function showNodeContextMenu(screenX, screenY, node) {
     items.push({
       label: "Edit Function (open)",
       action: () => enterFunctionGraph(node.funcId),
+    });
+    items.push({
+      label: "Expand Node",
+      action: () => expandCallNode(node),
     });
   }
   if (node.type === "get_variable" || node.type === "get_variable_validated") {
@@ -3630,6 +3988,21 @@ function promptNewFunction() {
   saveHistoryState();
 }
 
+// Replace a function call with a copy of the function's body.
+function expandCallNode(node) {
+  const result = expandFunctionCall(currentGraph, node);
+  if (!result.ok) {
+    alert(result.error);
+    return;
+  }
+  selectOnly(null);
+  for (const id of result.nodeIds) selectedNodeIds.add(id);
+  primarySelectedNodeId = result.nodeIds[0] || null;
+  refreshNodeDetails();
+  refreshCollapseButton();
+  saveHistoryState();
+}
+
 function placeFunctionCall(funcId) {
   const center = screenToWorld(w / 2, h / 2);
   const node = addNode("function_call", center.x - 90, center.y - 30, {
@@ -4131,13 +4504,13 @@ function initCodePanel() {
         "Camera:\n" +
         "  • RMB drag / MMB drag / Space+drag — pan\n" +
         "  • Wheel — zoom around cursor\n" +
-        "  • F or Home — fit all nodes\n" +
+        "  • F (on release) or Home — fit all nodes\n" +
         "  • Ctrl+0 — reset view\n\n" +
         "Selection:\n" +
         "  • Click a node — select\n" +
         "  • Drag empty canvas — box-select (replaces selection)\n" +
         "  • Shift+Drag empty — box-select (adds to selection)\n" +
-        "  • Shift+Click a node — toggle in selection\n" +
+        "  • Shift+Click or Ctrl+Click a node — toggle in selection\n" +
         "  • Click empty (no drag) — deselect\n" +
         "  • Ctrl+A — select all\n\n" +
         "Editing:\n" +
@@ -4151,6 +4524,13 @@ function initCodePanel() {
         "  • Esc — cancel\n" +
         "  • Right-click a data pin — Promote to Variable / disconnect / lock\n" +
         "  • Right-click a Get Variable — Convert to Validated Get\n" +
+        "  • Right-click a function call — Expand Node (inline its body)\n" +
+        "  • Alt+Click a pin — break its wires; Ctrl+Drag — move them\n" +
+        "  • Drag a variable by ⠿ onto the graph (Ctrl = Get, Alt = Set), a pin or a Get/Set\n" +
+        "  • Hold B/S/G/M/F/N/O and click — Branch, Sequence, Gate, MultiGate, For Each, Do N, Do Once\n" +
+        "  • Arrows — nudge (Shift = grid step); C — comment; F2 — rename\n" +
+        "  • Ctrl+F — find node; F9 — breakpoint (Ctrl+Shift+F9 clears all)\n" +
+        "  • PageDown / PageUp — open a function call / go back\n" +
         "  • Double-click a wire (or right-click it) — add a reroute/joint\n" +
         "  • Delete a reroute — the wire heals automatically\n" +
         "  • Drag a reroute's centre for a new wire, its rim to move it\n" +

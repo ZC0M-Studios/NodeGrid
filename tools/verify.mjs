@@ -2541,39 +2541,42 @@ if (failures === 0) {
   );
 }
 
+// ---- shared: Play / JS / Python / C++ parity of mainGraph ----
+const isSame = (actual, wanted, label) => {
+  const good = JSON.stringify(actual) === JSON.stringify(wanted);
+  ok(good, label);
+  if (!good) console.log("  got:", JSON.stringify(actual));
+};
+const json = (code) => JSON.parse(run("JSON.stringify(" + code + ")"));
+const parity = async (wanted, label) => {
+  const played = JSON.parse(await asyncRun(`
+    await rtExecute({ graph: mainGraph, silent: false, animate: false, captureTrace: true });
+    return JSON.stringify(traceGetRun().steps.filter((s) => s.log).map((s) => s.log.text));
+  `));
+  isSame(played, wanted, label + ": Play output");
+  const printed = [];
+  vm.runInContext(
+    run("generateCode('javascript')"),
+    vm.createContext({ console: { log: (...a) => printed.push(a.map(String).join(" ")) } }),
+  );
+  isSame(printed, wanted, label + ": generated JS matches");
+  const py = runPython(run("generateCode('python')"));
+  if (py.skipped) console.log("SKIP  " + label + ": Python not installed");
+  else {
+    if (py.err) console.log("  " + String(py.err.stderr || py.err).slice(0, 800));
+    isSame(String(py.out).split("\n").filter(Boolean), wanted, label + ": generated Python matches");
+  }
+  const cpp = run("generateCode('cpp')");
+  ok(
+    !cpp.includes("Unsupported") &&
+      (cpp.match(/{/g) || []).length === (cpp.match(/}/g) || []).length,
+    label + ": C++ generated with balanced braces",
+  );
+};
+
 // ---- function signatures: edit, pure, new function, collapse ----
 {
-  const is = (actual, wanted, label) => {
-    const good = JSON.stringify(actual) === JSON.stringify(wanted);
-    ok(good, label);
-    if (!good) console.log("  got:", JSON.stringify(actual));
-  };
-  const json = (code) => JSON.parse(run("JSON.stringify(" + code + ")"));
-  const parity = async (wanted, label) => {
-    const played = JSON.parse(await asyncRun(`
-      await rtExecute({ graph: mainGraph, silent: false, animate: false, captureTrace: true });
-      return JSON.stringify(traceGetRun().steps.filter((s) => s.log).map((s) => s.log.text));
-    `));
-    is(played, wanted, label + ": Play output");
-    const printed = [];
-    vm.runInContext(
-      run("generateCode('javascript')"),
-      vm.createContext({ console: { log: (...a) => printed.push(a.map(String).join(" ")) } }),
-    );
-    is(printed, wanted, label + ": generated JS matches");
-    const py = runPython(run("generateCode('python')"));
-    if (py.skipped) console.log("SKIP  " + label + ": Python not installed");
-    else {
-      if (py.err) console.log("  " + String(py.err.stderr || py.err).slice(0, 800));
-      is(String(py.out).split("\n").filter(Boolean), wanted, label + ": generated Python matches");
-    }
-    const cpp = run("generateCode('cpp')");
-    ok(
-      !cpp.includes("Unsupported") &&
-        (cpp.match(/{/g) || []).length === (cpp.match(/}/g) || []).length,
-      label + ": C++ generated with balanced braces",
-    );
-  };
+  const is = isSame;
 
   run(`
     (function () {
@@ -2774,6 +2777,382 @@ if (failures === 0) {
     "collapse: one exec in and out, exec first",
   );
   await parity(["100"], "collapse");
+}
+
+// ---- flow control: break, inclusive, reset, Flip Flop, Do N, Gate, MultiGate ----
+{
+  run(`
+    (function () {
+      variables.length = 0;
+      functions.clear();
+      mainGraph.nodes.length = 0;
+      mainGraph.connections.length = 0;
+      setCurrentGraph(mainGraph);
+      const mk = (type, fields, defaults) => {
+        const n = new GNode(type, 0, 0);
+        Object.assign(n.fields, fields || {});
+        Object.assign(n.inputDefaults, defaults || {});
+        n.layout();
+        mainGraph.nodes.push(n);
+        return n;
+      };
+      // Pins by name ("" is the plain exec pin).
+      const at = (pins, name) => typeof name === "number" ? name : pins.findIndex((q) => q.name === name);
+      const wire = (a, out, b, into) => mainGraph.connections.push(
+        new GConnection(a.id, at(a.def().out, out), b.id, at(b.def().in, into)));
+      const say = (from, out, text) => { const n = mk("print", {}, { value: text }); wire(from, out, n, 0); return n; };
+      const show = (from, out, source, pin) => { const n = mk("print"); wire(from, out, n, 0); wire(source, pin, n, 1); return n; };
+      const loop = (from, out, last, fields) => {
+        const n = mk("forloop", fields, { last });
+        wire(from, out, n, 0);
+        return n;
+      };
+      const when = (from, out, source, pin, value) => {
+        const test = mk("equals", {}, { b: value });
+        wire(source, pin, test, 0);
+        const branch = mk("branch");
+        wire(from, out, branch, 0);
+        wire(test, 0, branch, 1);
+        return branch;
+      };
+      const pair = (from, out) => { const n = mk("sequence"); wire(from, out, n, 0); return n; };
+
+      const entry = mk("entry");
+      const all = mk("sequence", { count: 8 });
+      wire(entry, 0, all, 0);
+
+      const broken = loop(all, "0", 10);
+      const s1 = pair(broken, "body");
+      wire(when(s1, "0", broken, "index", 2), "true", broken, "break");
+      show(s1, "1", broken, "index");
+      say(broken, "completed", "done");
+
+      const closed = loop(all, "1", 3, { inclusive: true });
+      wire(closed, "first", closed, "first");
+      mainGraph.connections.pop();
+      closed.inputDefaults.first = 1;
+      show(closed, "body", closed, "index");
+
+      const onceLoop = loop(all, "2", 3);
+      const s2 = pair(onceLoop, "body");
+      const once = mk("do_once");
+      wire(s2, "0", once, 0);
+      say(once, "", "once");
+      wire(when(s2, "1", onceLoop, "index", 1), "true", once, "reset");
+
+      const flipLoop = loop(all, "3", 3);
+      const flip = mk("flip_flop");
+      wire(flipLoop, "body", flip, 0);
+      say(flip, "A", "A");
+      say(flip, "B", "B");
+      show(flipLoop, "completed", flip, "is A");
+
+      const nLoop = loop(all, "4", 4);
+      const s3 = pair(nLoop, "body");
+      const times = mk("do_n", {}, { n: 2 });
+      wire(s3, "0", times, "enter");
+      say(times, "exit", "n");
+      wire(when(s3, "1", nLoop, "index", 2), "true", times, "reset");
+
+      const gateLoop = loop(all, "5", 4);
+      const s4 = pair(gateLoop, "body");
+      const gate = mk("gate_flow", {}, { "start closed": true });
+      wire(s4, "0", gate, "enter");
+      say(gate, "exit", "in");
+      const picker = mk("switch", { count: 3 });
+      wire(s4, "1", picker, 0);
+      wire(gateLoop, "index", picker, 1);
+      wire(picker, "0", gate, "open");
+      wire(picker, "2", gate, "close");
+      const s5 = pair(gateLoop, "completed");
+      wire(s5, "0", gate, "toggle");
+      wire(s5, "1", gate, "enter");
+
+      const oneLoop = loop(all, "6", 5);
+      const one = mk("multi_gate", { count: 3 });
+      wire(oneLoop, "body", one, 0);
+      ["m0", "m1", "m2"].forEach((text, i) => say(one, i, text));
+
+      const ringLoop = loop(all, "7", 4);
+      const ring = mk("multi_gate", { count: 3 }, { loop: true, start: 2 });
+      wire(ringLoop, "body", ring, 0);
+      ["k0", "k1", "k2"].forEach((text, i) => say(ring, i, text));
+      const s6 = pair(ringLoop, "completed");
+      wire(s6, "0", ring, "reset");
+      wire(s6, "1", ring, 0);
+    })()
+  `);
+  await parity(
+    [
+      "0", "1", "2", "done",
+      "1", "2", "3",
+      "once", "once",
+      "A", "B", "A", "true",
+      "n", "n", "n",
+      "in", "in", "in",
+      "m0", "m1", "m2",
+      "k2", "k0", "k1", "k2", "k2",
+    ],
+    "flow control",
+  );
+  const code = run("generateCode('javascript')");
+  ok(!code.includes("Cycle"), "flow control: break and reset wires are not reported as loops");
+  ok(!run("generateCode('pseudocode')").includes("Unsupported"), "flow control: pseudocode generated");
+  ok(
+    JSON.parse(run(`
+      (function () {
+        const before = JSON.stringify(exportGraph().mainGraph);
+        importGraph(exportGraph());
+        return JSON.stringify(JSON.stringify(exportGraph().mainGraph) === before);
+      })()
+    `)),
+    "flow control: save/load round-trip",
+  );
+
+  // Random MultiGate still fires every output once per cycle.
+  run(`{
+    const gate = new GNode("multi_gate", 0, 0);
+    gate.fields.count = 4;
+    gate.inputDefaults.random = true;
+    gate.layout();
+    mainGraph.nodes.length = 0;
+    mainGraph.connections.length = 0;
+    const entry = new GNode("entry", 0, 0);
+    const loop = new GNode("forloop", 0, 0);
+    loop.inputDefaults.last = 6;
+    mainGraph.nodes.push(entry, loop, gate);
+    mainGraph.connections.push(new GConnection(entry.id, 0, loop.id, 0), new GConnection(loop.id, 0, gate.id, 0));
+    for (let i = 0; i < 4; i++) {
+      const n = new GNode("print", 0, 0);
+      n.inputDefaults.value = "r" + i;
+      mainGraph.nodes.push(n);
+      mainGraph.connections.push(new GConnection(gate.id, i, n.id, 0));
+    }
+  }`);
+  const random = [];
+  vm.runInContext(
+    run("generateCode('javascript')"),
+    vm.createContext({ console: { log: (a) => random.push(a) } }),
+  );
+  isSame(random.slice().sort(), ["r0", "r1", "r2", "r3"], "flow control: random MultiGate uses each output once");
+
+  // Flow state is per function call.
+  run(`{
+    mainGraph.nodes.length = 0;
+    mainGraph.connections.length = 0;
+    functions.clear();
+    const fn = createFunction("first");
+    const once = new GNode("do_once", 0, 0);
+    const hello = new GNode("print", 0, 0);
+    hello.inputDefaults.value = "called";
+    fn.graph.nodes.push(once, hello);
+    fn.graph.connections.length = 0;
+    fn.graph.connections.push(new GConnection(fn.inputNodeId, 0, once.id, 0), new GConnection(once.id, 0, hello.id, 0));
+    const entry = new GNode("entry", 0, 0);
+    const a = new GNode("function_call", 0, 0, { funcId: fn.id });
+    const b = new GNode("function_call", 0, 0, { funcId: fn.id });
+    mainGraph.nodes.push(entry, a, b);
+    mainGraph.connections.push(new GConnection(entry.id, 0, a.id, 0), new GConnection(a.id, 0, b.id, 0));
+  }`);
+  await parity(["called", "called"], "flow state per call");
+}
+
+// ---- wires, variables and editor commands ----
+{
+  const got = JSON.parse(run(`
+    (function () {
+      variables.length = 0;
+      functions.clear();
+      mainGraph.nodes.length = 0;
+      mainGraph.connections.length = 0;
+      setCurrentGraph(mainGraph);
+      variables.push({ id: 1, name: "speed", type: "number", container: "single", defaultValue: 4 });
+      variables.push({ id: 2, name: "label", type: "string", container: "single", defaultValue: "go" });
+      const at = (type, x, y) => addNode(type, x, y);
+      const add = at("add", 0, 0);
+      const a = at("print", 400, 0);
+      const b = at("print", 400, 200);
+      const num = at("number_literal", -300, 0);
+      const wire = (f, fp, t, tp) => connections.push(new GConnection(f.id, fp, t.id, tp));
+      wire(add, 0, a, 1);
+      wire(add, 0, b, 1);
+      wire(num, 0, add, 0);
+      const pin = (n, side, index) => ({ nodeId: n.id, side, index });
+      const into = (n) => connections.filter((c) => c.toNodeId === n.id).length;
+      const from = (n) => connections.filter((c) => c.fromNodeId === n.id).length;
+      const out = {};
+
+      const add2 = at("add", 0, 300);
+      out.moved = [movePinWires(pin(add, "out", 0), pin(add2, "out", 0)), from(add), from(add2)];
+      out.refused = [movePinWires(pin(add2, "out", 0), pin(a, "out", 0)), movePinWires(pin(add2, "out", 0), pin(add2, "in", 0)), from(add2)];
+      out.broke = [breakPinWires(pin(add2, "out", 0)), from(add2), into(add)];
+
+      retargetVariableNode(add, 1); // not a variable node: pins stay
+      const get = addNode("get_variable", -300, 200, { varId: 1 });
+      wire(get, 0, add, 1);
+      retargetVariableNode(get, 2);
+      out.swap = [get.def().out[0].type, from(get)];
+
+      const set = addNode("set_variable", 0, 500, { varId: 1 });
+      set.inputDefaults[""] = 9;
+      retargetVariableNode(set, 2);
+      out.setValue = set.inputDefaults[""] === undefined;
+
+      const key = (name, mods) => handleEditorKey(Object.assign({ key: name, preventDefault() {} }, mods));
+      selectOnly(num.id);
+      const x = num.x;
+      key("ArrowRight");
+      key("ArrowRight", { shiftKey: true });
+      out.nudge = num.x - x;
+      num.locked = true;
+      key("ArrowRight");
+      out.locked = num.x - x;
+      key("F9");
+      out.breakpoint = isBreakpoint(num.id);
+      key("F9", { ctrlKey: true, shiftKey: true });
+      out.cleared = TRACE.breakpoints.size;
+      const comments = () => mainGraph.nodes.filter((n) => n.type === "comment").length;
+      key("c");
+      out.comment = comments();
+
+      const fn = createFunction("helper");
+      const call = addNode("function_call", 200, 700, { funcId: fn.id });
+      selectOnly(call.id);
+      key("PageDown");
+      const inside = currentGraph === fn.graph;
+      key("PageUp");
+      out.pages = [inside, currentGraph === mainGraph];
+
+      const hit = findNodes("helper (in)")[0];
+      jumpToNode(hit.graph, hit.node);
+      out.found = [currentGraph === fn.graph, selectedNodeIds.has(hit.node.id), graphStack.length];
+      popGraphTo(0);
+      out.spawn = [key("b"), heldSpawn && SPAWN_KEYS[heldSpawn.key], key("p")];
+      heldSpawn = null;
+      return JSON.stringify(out);
+    })()
+  `));
+  isSame(got.moved, [true, 0, 2], "wires: Ctrl+drag moves every wire on a pin");
+  isSame(got.refused, [false, false, 2], "wires: an unfit target moves nothing");
+  isSame(got.broke, [2, 0, 1], "wires: Alt+click breaks only that pin");
+  isSame(got.swap, ["string", 1], "variables: swapping keeps wires that still fit");
+  ok(got.setValue, "variables: swapping drops the old type's value");
+  isSame([got.nudge, got.locked], [17, 17], "keys: arrows nudge, locked nodes stay");
+  isSame([got.breakpoint, got.cleared], [true, 0], "keys: F9 and Ctrl+Shift+F9");
+  isSame(got.comment, 1, "keys: C comments the selection");
+  isSame(got.pages, [true, true], "keys: PageDown and PageUp navigate graphs");
+  isSame(got.found, [true, true, 2], "find: jumps into the graph holding the node");
+  isSame(got.spawn, [true, "branch", false], "keys: spawn keys are held, others pass");
+}
+
+// ---- expression functions and Expand Node ----
+{
+  const setup = `
+    variables.length = 0;
+    functions.clear();
+    mainGraph.nodes.length = 0;
+    mainGraph.connections.length = 0;
+    setCurrentGraph(mainGraph);
+    const at = (type, opts) => addNode(type, 0, 0, opts);
+    const wire = (f, fp, t, tp, g) => (g || mainGraph).connections.push(new GConnection(f.id, fp, t.id, tp));
+    const lit = (v) => { const n = at("number_literal"); n.fields.value = v; return n; };
+    const calls = () => mainGraph.nodes.filter((n) => n.type === "function_call");
+  `;
+  const scene = (body) => run("(function () {" + setup + body + "})()");
+
+  const made = JSON.parse(scene(`
+    variables.push({ id: 1, name: "b", type: "number", container: "single", defaultValue: 5 });
+    document.getElementById("formula-input").value = "a*x^2 + b";
+    insertFormulaAsFunction();
+    const fn = [...functions.values()][0];
+    const call = calls()[0];
+    const entry = at("entry"), print = at("print");
+    wire(lit(2), 0, call, 0);
+    wire(lit(3), 0, call, 1);
+    wire(entry, 0, print, 0);
+    wire(call, 0, print, 1);
+    return JSON.stringify([fn.inputPins.map((p) => p.name), isPureFunction(fn), fn.outputPins[0].name]);
+  `));
+  isSame(made, [["a", "x"], true, "result"], "expression: one input per unknown name, pure");
+  await parity(["23"], "expression function");
+  isSame(
+    JSON.parse(run("JSON.stringify([expandFunctionCall(mainGraph, mainGraph.nodes.find((n) => n.type === 'function_call')).ok, mainGraph.nodes.some((n) => n.type === 'function_call')])")),
+    [true, false],
+    "expand: pure call replaced by its body",
+  );
+  await parity(["23"], "expanded expression");
+
+  scene(`
+    const fn = createExpressionFunction(parseFormula("x").ast);
+    const entry = at("entry"), print = at("print"), call = at("function_call", { funcId: fn.id });
+    call.inputDefaults.x = 7;
+    wire(entry, 0, print, 0);
+    wire(call, 0, print, 1);
+    expandFunctionCall(mainGraph, call);
+  `);
+  await parity(["7"], "expand: passthrough keeps the call's value");
+
+  scene(`
+    const entry = at("entry"), one = at("print"), two = at("print"), three = at("print");
+    one.inputDefaults.value = "a";
+    two.inputDefaults.value = "b";
+    three.inputDefaults.value = "c";
+    wire(entry, 0, one, 0);
+    wire(one, 0, two, 0);
+    wire(two, 0, three, 0);
+    collapseToFunction(mainGraph, new Set([two.id]), "middle");
+  `);
+  await parity(["a", "b", "c"], "collapsed chain");
+  run("expandFunctionCall(mainGraph, mainGraph.nodes.find((n) => n.type === 'function_call'))");
+  await parity(["a", "b", "c"], "expanded chain");
+
+  scene(`
+    const fn = createFunction("pick");
+    fn.graph.connections.length = 0;
+    const input = fn.graph.nodes[0], output = fn.graph.nodes[1];
+    const branch = new GNode("branch", 200, 200), yes = new GNode("print", 300, 100), no = new GNode("print", 300, 300);
+    yes.inputDefaults.value = "yes";
+    no.inputDefaults.value = "no";
+    fn.graph.nodes.push(branch, yes, no);
+    const g = fn.graph;
+    wire(input, 0, branch, 0, g);
+    wire(branch, 0, yes, 0, g);
+    wire(branch, 1, no, 0, g);
+    wire(yes, 0, output, 0, g);
+    wire(no, 0, output, 0, g);
+    const entry = at("entry"), call = at("function_call", { funcId: fn.id }), done = at("print");
+    done.inputDefaults.value = "done";
+    wire(entry, 0, call, 0);
+    wire(call, 0, done, 0);
+    expandFunctionCall(mainGraph, call);
+  `);
+  await parity(["no", "done"], "expanded branch");
+
+  // Each shape below must be refused and leave the graph untouched.
+  const refused = (shape) => JSON.parse(scene(`
+    const fn = createFunction("f");
+    fn.graph.connections.length = 0;
+    const input = fn.graph.nodes[0], output = fn.graph.nodes[1], g = fn.graph;
+    const put = (type) => { const n = new GNode(type, 200, 200); g.nodes.push(n); return n; };
+    ` + shape + `
+    const call = at("function_call", { funcId: fn.id });
+    const before = calls().length;
+    const result = expandFunctionCall(mainGraph, call);
+    return JSON.stringify([result.ok, calls().length === before]);
+  `));
+  for (const [label, shape] of [
+    ["a dead-end branch arm", "const b = put('branch'); wire(input, 0, b, 0, g); wire(b, 0, output, 0, g);"],
+    ["a gate that can close", "const gate = put('gate'); wire(input, 0, gate, 0, g); wire(gate, 0, output, 0, g);"],
+    ["Do Once", "const d = put('do_once'); wire(input, 0, d, 0, g); wire(d, 0, output, 0, g);"],
+    ["returning from a loop body", "const l = put('forloop'); wire(input, 0, l, 0, g); wire(l, 0, output, 0, g); wire(l, 2, output, 0, g);"],
+    ["local variables", "variables.push({ id: 9, name: 'tmp', type: 'number', container: 'single', defaultValue: 0, scope: 'graph', graphId: g.id }); wire(input, 0, output, 0, g);"],
+  ])
+    isSame(refused(shape), [false, true], "expand refuses " + label);
+  isSame(
+    refused("const l = put('forloop'); wire(input, 0, l, 0, g); wire(l, 2, output, 0, g);"),
+    [true, false],
+    "expand allows a loop that returns when completed",
+  );
 }
 }
 

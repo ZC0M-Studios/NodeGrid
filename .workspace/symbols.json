@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 1158,
+  "count": 1198,
   "symbols": [
     {
       "name": "chartNum",
@@ -909,124 +909,136 @@
       "line": 33
     },
     {
+      "name": "cgHasBreak",
+      "kind": "function",
+      "file": "src/js/codegen-targets.js",
+      "line": 38
+    },
+    {
+      "name": "flowStateVars",
+      "kind": "function",
+      "file": "src/js/codegen-targets.js",
+      "line": 44
+    },
+    {
       "name": "cgInputIndex",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 37
+      "line": 64
     },
     {
       "name": "cgIn",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 42
+      "line": 69
     },
     {
       "name": "cgInByIdx",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 48
+      "line": 75
     },
     {
       "name": "cgCoerce",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 74
+      "line": 101
     },
     {
       "name": "cgOut",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 95
+      "line": 122
     },
     {
       "name": "cgOutInner",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 113
+      "line": 140
     },
     {
       "name": "cgEnsureBody",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 360
+      "line": 389
     },
     {
       "name": "cgNode",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 365
+      "line": 394
     },
     {
       "name": "returnExprForFunction",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 591
+      "line": 723
     },
     {
       "name": "cgChain",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 609
+      "line": 741
     },
     {
       "name": "cgMakeCtx",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 634
+      "line": 768
     },
     {
       "name": "cgEmitFunction",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 657
+      "line": 789
     },
     {
       "name": "cgEmitProgram",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 715
+      "line": 847
     },
     {
       "name": "cgGenerateFor",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 790
+      "line": 920
     },
     {
       "name": "cgPythonHeader",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 798
+      "line": 928
     },
     {
       "name": "PYTHON_PROFILE",
       "kind": "variable",
       "file": "src/js/codegen-targets.js",
-      "line": 865
+      "line": 1005
     },
     {
       "name": "CPP_PRELUDE",
       "kind": "variable",
       "file": "src/js/codegen-targets.js",
-      "line": 1022
+      "line": 1171
     },
     {
       "name": "cgCppType",
       "kind": "function",
       "file": "src/js/codegen-targets.js",
-      "line": 1159
+      "line": 1323
     },
     {
       "name": "CPP_PROFILE",
       "kind": "variable",
       "file": "src/js/codegen-targets.js",
-      "line": 1167
+      "line": 1331
     },
     {
       "name": "PSEUDO_PROFILE",
       "kind": "variable",
       "file": "src/js/codegen-targets.js",
-      "line": 1339
+      "line": 1515
     },
     {
       "name": "generateCode",
@@ -1065,7 +1077,7 @@
       "line": 181
     },
     {
-      "name": "emitDoOnceDecls",
+      "name": "emitStateDecls",
       "kind": "function",
       "file": "src/js/codegen.js",
       "line": 224
@@ -1074,103 +1086,103 @@
       "name": "isExecFileNode",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 243
+      "line": 247
     },
     {
       "name": "exprForFileCall",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 249
+      "line": 253
     },
     {
       "name": "pushLine",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 268
+      "line": 272
     },
     {
       "name": "emitExecChain",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 276
+      "line": 280
     },
     {
       "name": "emitNode",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 306
+      "line": 312
     },
     {
       "name": "exprForInput",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 625
+      "line": 723
     },
     {
       "name": "codegenOperands",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 635
+      "line": 733
     },
     {
       "name": "exprForInputByIdx",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 639
+      "line": 737
     },
     {
       "name": "codegenCoerce",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 662
+      "line": 760
     },
     {
       "name": "exprForOutput",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 683
+      "line": 781
     },
     {
       "name": "findConnInGraph",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1307
+      "line": 1408
     },
     {
       "name": "resolveSeriesSourceForCodegen",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1317
+      "line": 1418
     },
     {
       "name": "findConnection",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1330
+      "line": 1431
     },
     {
       "name": "outIdxByName",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1334
+      "line": 1435
     },
     {
       "name": "literalize",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1338
+      "line": 1439
     },
     {
       "name": "variableCodegenLiteral",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1354
+      "line": 1455
     },
     {
       "name": "formatNumberLiteral",
       "kind": "function",
       "file": "src/js/codegen.js",
-      "line": 1372
+      "line": 1473
     },
     {
       "name": "COMPLEXITY",
@@ -1386,31 +1398,61 @@
       "name": "toggleEquationPanel",
       "kind": "function",
       "file": "src/js/equation-studio.js",
-      "line": 300
+      "line": 301
     },
     {
       "name": "onEditorSelectionChanged",
       "kind": "function",
       "file": "src/js/equation-studio.js",
-      "line": 321
+      "line": 322
     },
     {
       "name": "equationShowFormulaError",
       "kind": "function",
       "file": "src/js/equation-studio.js",
-      "line": 332
+      "line": 333
     },
     {
       "name": "equationInsertToast",
       "kind": "function",
       "file": "src/js/equation-studio.js",
-      "line": 359
+      "line": 360
+    },
+    {
+      "name": "equationGlobalVariable",
+      "kind": "function",
+      "file": "src/js/equation-studio.js",
+      "line": 366
+    },
+    {
+      "name": "formulaInputNames",
+      "kind": "function",
+      "file": "src/js/equation-studio.js",
+      "line": 371
+    },
+    {
+      "name": "createExpressionFunction",
+      "kind": "function",
+      "file": "src/js/equation-studio.js",
+      "line": 388
+    },
+    {
+      "name": "equationParseInput",
+      "kind": "function",
+      "file": "src/js/equation-studio.js",
+      "line": 437
+    },
+    {
+      "name": "insertFormulaAsFunction",
+      "kind": "function",
+      "file": "src/js/equation-studio.js",
+      "line": 462
     },
     {
       "name": "insertFormulaFromPanel",
       "kind": "function",
       "file": "src/js/equation-studio.js",
-      "line": 363
+      "line": 481
     },
     {
       "name": "ngCsvCell",
@@ -1917,40 +1959,88 @@
       "line": 609
     },
     {
-      "name": "createFunction",
+      "name": "newFunctionRec",
       "kind": "function",
       "file": "src/js/functions.js",
       "line": 647
     },
     {
+      "name": "createFunction",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 665
+    },
+    {
+      "name": "PER_CALL_FLOW",
+      "kind": "variable",
+      "file": "src/js/functions.js",
+      "line": 682
+    },
+    {
+      "name": "execWireFrom",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 690
+    },
+    {
+      "name": "execCanReach",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 698
+    },
+    {
+      "name": "alwaysReturns",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 719
+    },
+    {
+      "name": "nodeAlwaysReturns",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 731
+    },
+    {
+      "name": "expandBlocker",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 766
+    },
+    {
+      "name": "expandFunctionCall",
+      "kind": "function",
+      "file": "src/js/functions.js",
+      "line": 783
+    },
+    {
       "name": "relayoutFunctionNodes",
       "kind": "function",
       "file": "src/js/functions.js",
-      "line": 666
+      "line": 918
     },
     {
       "name": "removeFunctionCallNodes",
       "kind": "function",
       "file": "src/js/functions.js",
-      "line": 677
+      "line": 929
     },
     {
       "name": "openSignatures",
       "kind": "variable",
       "file": "src/js/functions.js",
-      "line": 703
+      "line": 955
     },
     {
       "name": "makeSignatureEditor",
       "kind": "function",
       "file": "src/js/functions.js",
-      "line": 706
+      "line": 958
     },
     {
       "name": "refreshFunctionPanel",
       "kind": "function",
       "file": "src/js/functions.js",
-      "line": 794
+      "line": 1046
     },
     {
       "name": "LAYOUT_VERSION",
@@ -2409,676 +2499,790 @@
       "line": 408
     },
     {
-      "name": "nodeAt",
+      "name": "wireTouchesPin",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 422
+      "line": 419
     },
     {
-      "name": "commentResizeHandleHit",
+      "name": "connectionsAtPin",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 440
+      "line": 425
     },
     {
-      "name": "commentResizeAt",
+      "name": "breakPinWires",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 448
+      "line": 429
     },
     {
-      "name": "pinAt",
+      "name": "movePinWires",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 461
+      "line": 436
     },
     {
-      "name": "wireTargetAt",
+      "name": "retargetVariableNode",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 463
+    },
+    {
+      "name": "placeSpawned",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 471
+    },
+    {
+      "name": "placeVariableAt",
       "kind": "function",
       "file": "src/js/main.js",
       "line": 477
     },
     {
+      "name": "dropVariable",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 486
+    },
+    {
+      "name": "SPAWN_KEYS",
+      "kind": "variable",
+      "file": "src/js/main.js",
+      "line": 556
+    },
+    {
+      "name": "heldSpawn",
+      "kind": "variable",
+      "file": "src/js/main.js",
+      "line": 565
+    },
+    {
+      "name": "nudgeSelection",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 567
+    },
+    {
+      "name": "editCommentText",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 580
+    },
+    {
+      "name": "renameSelected",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 589
+    },
+    {
+      "name": "findNodes",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 612
+    },
+    {
+      "name": "jumpToNode",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 630
+    },
+    {
+      "name": "showFindNodeMenu",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 640
+    },
+    {
+      "name": "handleEditorKey",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 677
+    },
+    {
+      "name": "nodeAt",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 712
+    },
+    {
+      "name": "commentResizeHandleHit",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 730
+    },
+    {
+      "name": "commentResizeAt",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 738
+    },
+    {
+      "name": "pinAt",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 751
+    },
+    {
+      "name": "wireTargetAt",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 767
+    },
+    {
       "name": "connectionAt",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 495
+      "line": 785
     },
     {
       "name": "distanceToSegment",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 534
+      "line": 824
     },
     {
       "name": "rerouteZoneAt",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 546
+      "line": 836
     },
     {
       "name": "rerouteWireSourceAt",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 554
+      "line": 844
     },
     {
       "name": "commentBodyAllowsWire",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 564
+      "line": 854
     },
     {
       "name": "bezierPoint",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 568
+      "line": 858
     },
     {
       "name": "selectOnly",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 595
+      "line": 885
     },
     {
       "name": "toggleSelect",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 607
+      "line": 897
     },
     {
       "name": "deleteSelected",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 623
+      "line": 913
     },
     {
       "name": "clipboard",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 644
+      "line": 934
     },
     {
       "name": "PROTECTED_NODE_TYPES",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 646
+      "line": 936
     },
     {
       "name": "copySelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 652
+      "line": 942
     },
     {
       "name": "pasteFromClipboard",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 687
+      "line": 977
     },
     {
       "name": "duplicateSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 739
+      "line": 1029
     },
     {
       "name": "render",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 749
+      "line": 1039
     },
     {
       "name": "commentStyle",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 806
+      "line": 1097
     },
     {
       "name": "drawComment",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 822
+      "line": 1113
     },
     {
       "name": "drawCommentResizeHandle",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 880
+      "line": 1171
     },
     {
       "name": "drawCommentSelectionOverlay",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 897
+      "line": 1188
     },
     {
       "name": "drawBackground",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 907
+      "line": 1198
     },
     {
       "name": "drawConnections",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 959
+      "line": 1250
+    },
+    {
+      "name": "drawMovingWires",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 1304
     },
     {
       "name": "wirePaintForPins",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1003
+      "line": 1322
     },
     {
       "name": "drawPendingWire",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1012
+      "line": 1331
     },
     {
       "name": "resolveWirePaint",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1058
+      "line": 1377
     },
     {
       "name": "drawWire",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1070
+      "line": 1389
     },
     {
       "name": "drawRubberband",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1088
+      "line": 1407
     },
     {
       "name": "drawNode",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1121
+      "line": 1440
     },
     {
       "name": "drawAddPinRow",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1342
+      "line": 1661
     },
     {
       "name": "drawPinRow",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1359
+      "line": 1678
     },
     {
       "name": "drawPin",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1410
+      "line": 1729
     },
     {
       "name": "hasConnection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1474
+      "line": 1793
     },
     {
       "name": "isHoveredPin",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1482
+      "line": 1801
     },
     {
       "name": "pinTypeToFieldKind",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1490
+      "line": 1809
     },
     {
       "name": "formatFieldText",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1495
+      "line": 1814
     },
     {
       "name": "roundRectPath",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1502
+      "line": 1821
     },
     {
       "name": "editorArea",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1528
+      "line": 1847
     },
     {
       "name": "editorCenter",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1532
+      "line": 1851
     },
     {
       "name": "drawZoomBadge",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1537
+      "line": 1856
     },
     {
       "name": "minimapState",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 1565
+      "line": 1884
     },
     {
       "name": "drawMinimap",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1567
+      "line": 1886
     },
     {
       "name": "minimapWorldAt",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1663
+      "line": 1982
     },
     {
       "name": "centerViewOnWorld",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1674
+      "line": 1993
     },
     {
       "name": "drawErrorTooltip",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1681
+      "line": 2000
     },
     {
       "name": "drawLiveTooltip",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1706
+      "line": 2025
     },
     {
       "name": "DRAG_THRESHOLD",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 1763
+      "line": 2082
     },
     {
       "name": "clearDragGuides",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1765
+      "line": 2084
     },
     {
       "name": "snapPointForNode",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1772
+      "line": 2091
     },
     {
       "name": "drawAlignmentGuides",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1842
+      "line": 2161
     },
     {
       "name": "setCursor",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1865
+      "line": 2184
     },
     {
       "name": "updateCursor",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 1868
+      "line": 2187
     },
     {
       "name": "isNativeContextMenuTarget",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2220
+      "line": 2569
     },
     {
       "name": "zoomLimits",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2270
+      "line": 2614
     },
     {
       "name": "ZOOM_MIN",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 2276
+      "line": 2620
     },
     {
       "name": "resetView",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2308
+      "line": 2652
     },
     {
       "name": "fitToContent",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2315
+      "line": 2659
     },
     {
       "name": "showAddNodeMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2505
+      "line": 2859
     },
     {
       "name": "showNodeContextMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2861
+      "line": 3215
     },
     {
       "name": "showPinContextMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 2980
+      "line": 3338
     },
     {
       "name": "showConnectionContextMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3055
+      "line": 3413
     },
     {
       "name": "insertRerouteIntoConnection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3113
+      "line": 3471
     },
     {
       "name": "pinTypeToVariableType",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3137
+      "line": 3495
     },
     {
       "name": "promotedVariableBaseName",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3144
+      "line": 3502
     },
     {
       "name": "promotePinToVariable",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3157
+      "line": 3515
     },
     {
       "name": "toggleValidatedGet",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3256
+      "line": 3614
     },
     {
       "name": "toggleNodeLock",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3281
+      "line": 3639
     },
     {
       "name": "toggleLockSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3289
+      "line": 3647
     },
     {
       "name": "alignmentTargets",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3305
+      "line": 3663
     },
     {
       "name": "alignSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3311
+      "line": 3669
     },
     {
       "name": "distributeSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3332
+      "line": 3690
     },
     {
       "name": "autoArrangeSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3367
+      "line": 3725
     },
     {
       "name": "toggleSnapToGrid",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3449
+      "line": 3807
     },
     {
       "name": "showContextMenuAt",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3457
+      "line": 3815
     },
     {
       "name": "hideContextMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3473
+      "line": 3831
     },
     {
       "name": "promptCollapseToFunction",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3488
+      "line": 3846
     },
     {
       "name": "commentSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3512
+      "line": 3870
     },
     {
       "name": "ungroupSelection",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3542
+      "line": 3900
     },
     {
       "name": "refreshCollapseButton",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3557
+      "line": 3915
     },
     {
       "name": "libraryRefreshFn",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 3571
+      "line": 3929
     },
     {
       "name": "initLibraryPanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3573
+      "line": 3931
     },
     {
       "name": "placeVariableNode",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3611
+      "line": 3969
     },
     {
       "name": "promptNewFunction",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3622
+      "line": 3980
+    },
+    {
+      "name": "expandCallNode",
+      "kind": "function",
+      "file": "src/js/main.js",
+      "line": 3992
     },
     {
       "name": "placeFunctionCall",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3633
+      "line": 4006
     },
     {
       "name": "refreshNodeDetails",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3645
+      "line": 4018
     },
     {
       "name": "appendMathNotation",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3873
+      "line": 4246
     },
     {
       "name": "makeFileBindingControl",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3895
+      "line": 4268
     },
     {
       "name": "makeFieldRow",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 3928
+      "line": 4301
     },
     {
       "name": "appendCaseEditors",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4012
+      "line": 4385
     },
     {
       "name": "makeCountControl",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4028
+      "line": 4401
     },
     {
       "name": "initCodePanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4075
+      "line": 4448
     },
     {
       "name": "openCodePanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4190
+      "line": 4570
     },
     {
       "name": "initRuntimePanel",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4203
+      "line": 4583
     },
     {
       "name": "initMenuBar",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4258
+      "line": 4638
     },
     {
       "name": "runMenuCommand",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4306
+      "line": 4686
     },
     {
       "name": "zoomBy",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4585
+      "line": 4965
     },
     {
       "name": "newGraphDocument",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4598
+      "line": 4978
     },
     {
       "name": "SESSION_STORAGE_KEY",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 4630
+      "line": 5010
     },
     {
       "name": "saveSessionToBrowser",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4632
+      "line": 5012
     },
     {
       "name": "maybeAutosaveSession",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4641
+      "line": 5021
     },
     {
       "name": "restoreSessionFromBrowser",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4650
+      "line": 5030
     },
     {
       "name": "initAppMenu",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4674
+      "line": 5054
     },
     {
       "name": "initPersistAndPresets",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4714
+      "line": 5094
     },
     {
       "name": "selectedPresetId",
       "kind": "variable",
       "file": "src/js/main.js",
-      "line": 4760
+      "line": 5140
     },
     {
       "name": "populatePresetSelect",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4762
+      "line": 5142
     },
     {
       "name": "openPresetFilePicker",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4797
+      "line": 5177
     },
     {
       "name": "openCustomPresetImportPicker",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4824
+      "line": 5204
     },
     {
       "name": "initTerminal",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4850
+      "line": 5230
     },
     {
       "name": "runTerminalCommand",
       "kind": "function",
       "file": "src/js/main.js",
-      "line": 4876
+      "line": 5256
     },
     {
       "name": "MATHML_NS",
@@ -3468,55 +3672,55 @@
       "name": "mathCurrentGraph",
       "kind": "function",
       "file": "src/js/mathnotation.js",
-      "line": 895
+      "line": 897
     },
     {
       "name": "mathNotationForNode",
       "kind": "function",
       "file": "src/js/mathnotation.js",
-      "line": 901
+      "line": 903
     },
     {
       "name": "mathASTForNode",
       "kind": "function",
       "file": "src/js/mathnotation.js",
-      "line": 908
+      "line": 910
     },
     {
       "name": "mathIsMetaNode",
       "kind": "function",
       "file": "src/js/mathnotation.js",
-      "line": 931
+      "line": 933
     },
     {
       "name": "mathResolveNodes",
       "kind": "function",
       "file": "src/js/mathnotation.js",
-      "line": 936
+      "line": 938
     },
     {
       "name": "mathNodeLabel",
       "kind": "function",
       "file": "src/js/mathnotation.js",
-      "line": 968
+      "line": 970
     },
     {
       "name": "mathASTForSelection",
       "kind": "function",
       "file": "src/js/mathnotation.js",
-      "line": 981
+      "line": 983
     },
     {
       "name": "mathEquationForSelection",
       "kind": "function",
       "file": "src/js/mathnotation.js",
-      "line": 1028
+      "line": 1030
     },
     {
       "name": "wrapMathElement",
       "kind": "function",
       "file": "src/js/mathnotation.js",
-      "line": 1038
+      "line": 1040
     },
     {
       "name": "NODE_REFERENCE_VERSION",
@@ -3582,43 +3786,43 @@
       "name": "nodeReferenceJSONText",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 344
+      "line": 345
     },
     {
       "name": "nodeRefMdCell",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 352
+      "line": 353
     },
     {
       "name": "nodeRefMdPinTable",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 356
+      "line": 357
     },
     {
       "name": "nodeRefMdFieldTable",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 375
+      "line": 376
     },
     {
       "name": "buildNodeReferenceMarkdown",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 395
+      "line": 396
     },
     {
       "name": "downloadNodeReferenceJSON",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 552
+      "line": 553
     },
     {
       "name": "downloadNodeReferenceMarkdown",
       "kind": "function",
       "file": "src/js/node-reference.js",
-      "line": 561
+      "line": 562
     },
     {
       "name": "PIN_EXEC",
@@ -3840,247 +4044,253 @@
       "name": "defaultForPinType",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1591
+      "line": 1657
     },
     {
       "name": "defaultForPin",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1600
+      "line": 1666
+    },
+    {
+      "name": "ngPickGate",
+      "kind": "function",
+      "file": "src/js/nodes.js",
+      "line": 1686
     },
     {
       "name": "getNodeDef",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1619
+      "line": 1702
     },
     {
       "name": "buildVariableDef",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1635
+      "line": 1718
     },
     {
       "name": "categoryColorMap",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1698
+      "line": 1781
     },
     {
       "name": "categoryColorForName",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1707
+      "line": 1790
     },
     {
       "name": "categoryColor",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1712
+      "line": 1795
     },
     {
       "name": "graphOwningNode",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1722
+      "line": 1805
     },
     {
       "name": "nodeOwningGraph",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1735
+      "line": 1818
     },
     {
       "name": "variadicList",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1745
+      "line": 1828
     },
     {
       "name": "variadicCount",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1750
+      "line": 1833
     },
     {
       "name": "buildVariadicDef",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1757
+      "line": 1840
     },
     {
       "name": "variadicInputs",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1770
+      "line": 1853
     },
     {
       "name": "switchStartIndex",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1792
+      "line": 1875
     },
     {
       "name": "switchDefaultTail",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1798
+      "line": 1881
     },
     {
       "name": "nextCaseName",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1804
+      "line": 1887
     },
     {
       "name": "canAddPin",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1810
+      "line": 1893
     },
     {
       "name": "canRemovePin",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1816
+      "line": 1899
     },
     {
       "name": "setNodePins",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1828
+      "line": 1911
     },
     {
       "name": "addVariadicPin",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1871
+      "line": 1954
     },
     {
       "name": "removeVariadicPin",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1889
+      "line": 1972
     },
     {
       "name": "numBin",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1910
+      "line": 1993
     },
     {
       "name": "PLOT_PALETTE",
       "kind": "variable",
       "file": "src/js/nodes.js",
-      "line": 1923
+      "line": 2006
     },
     {
       "name": "defaultPlotColor",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1928
+      "line": 2011
     },
     {
       "name": "plotPresetOptions",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1931
+      "line": 2014
     },
     {
       "name": "getPlotSeriesCount",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1935
+      "line": 2018
     },
     {
       "name": "mathBin",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1939
+      "line": 2022
     },
     {
       "name": "mathUnary",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1953
+      "line": 2036
     },
     {
       "name": "cmp",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1963
+      "line": 2046
     },
     {
       "name": "nextNodeId",
       "kind": "variable",
       "file": "src/js/nodes.js",
-      "line": 1981
+      "line": 2064
     },
     {
       "name": "setNextNodeId",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 1982
+      "line": 2065
     },
     {
       "name": "GNode",
       "kind": "class",
       "file": "src/js/nodes.js",
-      "line": 1986
+      "line": 2069
     },
     {
       "name": "GConnection",
       "kind": "class",
       "file": "src/js/nodes.js",
-      "line": 2191
+      "line": 2274
     },
     {
       "name": "rectContains",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2206
+      "line": 2289
     },
     {
       "name": "nodeFullyInsideComment",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2215
+      "line": 2298
     },
     {
       "name": "collectNodesInsideComment",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2221
+      "line": 2304
     },
     {
       "name": "collectDragNodes",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2241
+      "line": 2324
     },
     {
       "name": "commentFontSize",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2258
+      "line": 2341
     },
     {
       "name": "commentTitleHeight",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2263
+      "line": 2346
     },
     {
       "name": "normalizeCommentFields",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2269
+      "line": 2352
     },
     {
       "name": "getNodeCategories",
       "kind": "function",
       "file": "src/js/nodes.js",
-      "line": 2289
+      "line": 2372
     },
     {
       "name": "WORKSPACE_STORAGE_KEY",
@@ -4674,127 +4884,127 @@
       "name": "_get",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 135
+      "line": 136
     },
     {
       "name": "_set",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 139
+      "line": 140
     },
     {
       "name": "_comment",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 143
+      "line": 144
     },
     {
       "name": "presetHelloWorld",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 160
+      "line": 161
     },
     {
       "name": "presetSumToN",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 174
+      "line": 175
     },
     {
       "name": "presetFizzBuzz",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 231
+      "line": 232
     },
     {
       "name": "presetQuadratic",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 308
+      "line": 309
     },
     {
       "name": "presetDistance",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 425
+      "line": 426
     },
     {
       "name": "presetBinarySearch",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 500
+      "line": 501
     },
     {
       "name": "presetQuicksort",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 587
+      "line": 588
     },
     {
       "name": "presetDijkstra",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 708
+      "line": 709
     },
     {
       "name": "PRESETS",
       "kind": "variable",
       "file": "src/js/presets.js",
-      "line": 835
+      "line": 836
     },
     {
       "name": "CUSTOM_PRESETS_KEY",
       "kind": "variable",
       "file": "src/js/presets.js",
-      "line": 886
+      "line": 887
     },
     {
       "name": "getCustomPresets",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 888
+      "line": 889
     },
     {
       "name": "saveCustomPreset",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 899
+      "line": 900
     },
     {
       "name": "renameCustomPreset",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 917
+      "line": 918
     },
     {
       "name": "deleteCustomPreset",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 928
+      "line": 929
     },
     {
       "name": "exportCustomPresetsJSON",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 934
+      "line": 935
     },
     {
       "name": "importCustomPresetsData",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 938
+      "line": 939
     },
     {
       "name": "getPresetById",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 963
+      "line": 964
     },
     {
       "name": "loadPresetById",
       "kind": "function",
       "file": "src/js/presets.js",
-      "line": 967
+      "line": 968
     },
     {
       "name": "RUNTIME",
@@ -4878,157 +5088,163 @@
       "name": "pulseAndYield",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 332
+      "line": 334
     },
     {
       "name": "rtPushLoop",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 345
+      "line": 347
     },
     {
       "name": "rtPopLoop",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 356
+      "line": 358
+    },
+    {
+      "name": "rtFlowState",
+      "kind": "function",
+      "file": "src/js/runtime.js",
+      "line": 365
     },
     {
       "name": "execNode",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 362
+      "line": 370
     },
     {
       "name": "rtInvokeFunction",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 707
+      "line": 775
     },
     {
       "name": "resolveSeriesSource",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 763
+      "line": 831
     },
     {
       "name": "evalInput",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 780
+      "line": 848
     },
     {
       "name": "evalInputByIdx",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 789
+      "line": 857
     },
     {
       "name": "evalOutput",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 815
+      "line": 883
     },
     {
       "name": "rtOperands",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 839
+      "line": 907
     },
     {
       "name": "evalOutputActive",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 843
+      "line": 911
     },
     {
       "name": "rtParseCsv",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1318
+      "line": 1388
     },
     {
       "name": "rtFileArgs",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1325
+      "line": 1395
     },
     {
       "name": "rtSetFileResult",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1331
+      "line": 1401
     },
     {
       "name": "rtReadTextFile",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1338
+      "line": 1408
     },
     {
       "name": "rtReadNode",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1356
+      "line": 1426
     },
     {
       "name": "rtSaveFile",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1365
+      "line": 1435
     },
     {
       "name": "deepCloneValue",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1371
+      "line": 1441
     },
     {
       "name": "rtMakeLocalScope",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1386
+      "line": 1456
     },
     {
       "name": "rtVariableStore",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1396
+      "line": 1466
     },
     {
       "name": "rtReadVariable",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1413
+      "line": 1483
     },
     {
       "name": "rtWriteVariable",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1420
+      "line": 1490
     },
     {
       "name": "rtHash32",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1428
+      "line": 1498
     },
     {
       "name": "rtMulberry32",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1437
+      "line": 1507
     },
     {
       "name": "rtRandomUnit",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1448
+      "line": 1518
     },
     {
       "name": "formatVal",
       "kind": "function",
       "file": "src/js/runtime.js",
-      "line": 1468
+      "line": 1538
     },
     {
       "name": "SETTINGS_STORAGE_KEY",
@@ -6333,16 +6549,22 @@
       "line": 456
     },
     {
+      "name": "VARIABLE_DRAG_TYPE",
+      "kind": "variable",
+      "file": "src/js/variables.js",
+      "line": 487
+    },
+    {
       "name": "renderVariableRow",
       "kind": "function",
       "file": "src/js/variables.js",
-      "line": 487
+      "line": 489
     },
     {
       "name": "initVariablesPanel",
       "kind": "function",
       "file": "src/js/variables.js",
-      "line": 616
+      "line": 630
     },
     {
       "name": "ROOT",
@@ -6799,6 +7021,24 @@
       "kind": "function",
       "file": "tools/verify.mjs",
       "line": 279
+    },
+    {
+      "name": "isSame",
+      "kind": "variable",
+      "file": "tools/verify.mjs",
+      "line": 2545
+    },
+    {
+      "name": "json",
+      "kind": "variable",
+      "file": "tools/verify.mjs",
+      "line": 2550
+    },
+    {
+      "name": "parity",
+      "kind": "variable",
+      "file": "tools/verify.mjs",
+      "line": 2551
     },
     {
       "name": "ROOT",

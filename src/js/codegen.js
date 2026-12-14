@@ -124,7 +124,7 @@ function emitFunctionBody(ctxOut, fn) {
   const inDef = fnInputNode.def();
   const execOutIdx = inDef.out.findIndex((p) => p.type === PIN_EXEC);
   if (execOutIdx !== -1) {
-    emitDoOnceDecls(ctx, fn.graph);
+    emitStateDecls(ctx, fn.graph);
     emitExecChain(ctx, fnInputNode, execOutIdx);
   } else {
     // Pure function: no exec — synthesize a single return statement built from output pins
@@ -215,28 +215,32 @@ function emitGraphBody(ctxOut, graph, indent, isMain) {
     }
     if (scopedVars.length) ctx.out.lines.push("");
   }
-  emitDoOnceDecls(ctx, graph);
+  emitStateDecls(ctx, graph);
   emitExecChain(ctx, entry, 0);
 }
 
-// Do Once nodes need a persistent flag, and file nodes a result slot, declared
-// in the enclosing scope so reads outside a loop or branch can still see them.
-function emitDoOnceDecls(ctx, graph) {
-  let emitted = false;
+// Flow nodes need persistent state, and file nodes a result slot, declared in
+// the enclosing scope so reads outside a loop or branch can still see them.
+function emitStateDecls(ctx, graph) {
+  const before = ctx.out.lines.length;
   for (const n of graph.nodes) {
-    if (isExecFileNode(graph, n)) {
-      const initial = {};
-      for (const key of FILE_OUTPUT_KEYS[n.type])
-        if (key) initial[key] = FILE_OUTPUT_DEFAULTS[key];
-      pushLine(ctx, "let _file_" + n.id + " = " + JSON.stringify(initial) + ";");
-      emitted = true;
-    }
-    if (n.type === "do_once") {
-      pushLine(ctx, "let _once_" + n.id + " = false;");
-      emitted = true;
-    }
+    if (!isExecFileNode(graph, n)) continue;
+    const initial = {};
+    for (const key of FILE_OUTPUT_KEYS[n.type])
+      if (key) initial[key] = FILE_OUTPUT_DEFAULTS[key];
+    pushLine(ctx, "let _file_" + n.id + " = " + JSON.stringify(initial) + ";");
   }
-  if (emitted) ctx.out.lines.push("");
+  for (const v of flowStateVars(graph)) {
+    // The MultiGate pick is only a variable in targets without `switch`.
+    if (v.name.startsWith("_pick_")) continue;
+    if (v.kind === "list") pushLine(ctx, "const " + v.name + " = [];");
+    else
+      pushLine(
+        ctx,
+        "let " + v.name + " = " + (v.kind === "bool" ? "false" : "0") + ";",
+      );
+  }
+  if (ctx.out.lines.length !== before) ctx.out.lines.push("");
 }
 
 // Writers always run on the exec chain; readers only when their exec is wired.
@@ -282,17 +286,19 @@ function emitExecChain(ctx, fromNode, fromOutPinIdx) {
     const node = ctx.nodesById.get(conn.toNodeId);
     if (!node) break;
 
-    if (ctx.visitingExec.has(node.id)) {
+    // Keyed by input pin: a Reset or Break wired from downstream is no loop.
+    const key = node.id + "#" + conn.toPin;
+    if (ctx.visitingExec.has(key)) {
       ctx.out.warnings.push(
         "Cycle detected in exec flow at node " + node.id + "; stopping.",
       );
       break;
     }
-    ctx.visitingExec.add(node.id);
-    path.push(node.id);
+    ctx.visitingExec.add(key);
+    path.push(key);
 
     const def = node.def();
-    const stop = emitNode(ctx, node);
+    const stop = emitNode(ctx, node, conn.toPin);
 
     if (stop) break;
 
@@ -300,12 +306,92 @@ function emitExecChain(ctx, fromNode, fromOutPinIdx) {
     if (nextOutIdx === -1) break;
     conn = findConnInGraph(ctx.graph, node.id, "out", nextOutIdx);
   }
-  for (const id of path) ctx.visitingExec.delete(id);
+  for (const key of path) ctx.visitingExec.delete(key);
 }
 
-function emitNode(ctx, node) {
-  if (node.fields && node.fields.disabled) return false;
+function emitNode(ctx, node, toPin) {
+  const inDef = node.def().in;
+  const entered = inDef[toPin] ? inDef[toPin].name : "";
+  // A muted node passes its primary input through; Reset, Break etc. stop.
+  if (node.fields && node.fields.disabled)
+    return toPin !== inDef.findIndex((p) => p.type === PIN_EXEC);
+
+  // An indented block holding one exec output's chain.
+  const body = (outName) => {
+    ctx.indent++;
+    emitExecChain(ctx, node, outIdxByName(node, outName));
+    ctx.indent--;
+  };
+
   switch (node.type) {
+    case "do_n": {
+      const count = "_count_" + node.id;
+      if (entered === "reset") {
+        pushLine(ctx, count + " = 0;");
+        return true;
+      }
+      pushLine(ctx, "if (" + count + " < " + exprForInput(ctx, node, "n") + ") {");
+      ctx.indent++;
+      pushLine(ctx, count + "++;");
+      emitExecChain(ctx, node, outIdxByName(node, "exit"));
+      ctx.indent--;
+      pushLine(ctx, "}");
+      return true;
+    }
+    case "flip_flop": {
+      const isA = "_flip_" + node.id;
+      pushLine(ctx, isA + " = !" + isA + ";");
+      pushLine(ctx, "if (" + isA + ") {");
+      body("A");
+      pushLine(ctx, "} else {");
+      body("B");
+      pushLine(ctx, "}");
+      return true;
+    }
+    case "gate_flow": {
+      const init = "_gateSet_" + node.id;
+      const open = "_gateOpen_" + node.id;
+      const closed = exprForInput(ctx, node, "start closed");
+      pushLine(
+        ctx,
+        "if (!" + init + ") { " + init + " = true; " + open + " = !(" + closed + "); }",
+      );
+      if (entered === "open") pushLine(ctx, open + " = true;");
+      else if (entered === "close") pushLine(ctx, open + " = false;");
+      else if (entered === "toggle") pushLine(ctx, open + " = !" + open + ";");
+      else {
+        pushLine(ctx, "if (" + open + ") {");
+        body("exit");
+        pushLine(ctx, "}");
+      }
+      return true;
+    }
+    case "multi_gate": {
+      const used = "_used_" + node.id;
+      if (entered === "reset") {
+        pushLine(ctx, used + ".length = 0;");
+        return true;
+      }
+      ctx.out.helpers.add("ngPickGate");
+      const outs = node.def().out;
+      const args = [used, outs.length]
+        .concat(["random", "loop", "start"].map((n) => exprForInput(ctx, node, n)))
+        .concat("Math.random");
+      pushLine(ctx, "switch (ngPickGate(" + args.join(", ") + ")) {");
+      ctx.indent++;
+      outs.forEach((_, i) => {
+        if (!findConnInGraph(ctx.graph, node.id, "out", i)) return;
+        pushLine(ctx, "case " + i + ": {");
+        ctx.indent++;
+        emitExecChain(ctx, node, i);
+        pushLine(ctx, "break;");
+        ctx.indent--;
+        pushLine(ctx, "}");
+      });
+      ctx.indent--;
+      pushLine(ctx, "}");
+      return true;
+    }
     case "return_": {
       const val = exprForInput(ctx, node, "value");
       pushLine(ctx, "return " + val + ";");
@@ -427,6 +513,10 @@ function emitNode(ctx, node) {
     }
     case "do_once": {
       const flag = "_once_" + node.id;
+      if (entered === "reset") {
+        pushLine(ctx, flag + " = false;");
+        return true;
+      }
       const def = node.def();
       const outIdx = def.out.findIndex((p) => p.type === PIN_EXEC);
       pushLine(ctx, "if (!" + flag + ") {");
@@ -479,10 +569,17 @@ function emitNode(ctx, node) {
       return true;
     }
     case "forloop": {
+      const broken = "_brk_" + node.id;
+      if (entered === "break") {
+        pushLine(ctx, broken + " = true;");
+        return true;
+      }
       const first = exprForInput(ctx, node, "first");
       const last = exprForInput(ctx, node, "last");
       const idxVar = "i_" + node.id;
+      const breakable = cgHasBreak(ctx.graph, node);
       ctx.forIndexVars.set(node.id, idxVar);
+      if (breakable) pushLine(ctx, broken + " = false;");
       pushLine(
         ctx,
         "for (let " +
@@ -491,7 +588,7 @@ function emitNode(ctx, node) {
           first +
           "; " +
           idxVar +
-          " < " +
+          (node.fields.inclusive ? " <= " : " < ") +
           last +
           "; " +
           idxVar +
@@ -499,6 +596,7 @@ function emitNode(ctx, node) {
       );
       ctx.indent++;
       emitExecChain(ctx, node, outIdxByName(node, "body"));
+      if (breakable) pushLine(ctx, "if (" + broken + ") break;");
       ctx.indent--;
       pushLine(ctx, "}");
       emitExecChain(ctx, node, outIdxByName(node, "completed"));
@@ -1218,6 +1316,9 @@ function exprForOutput(ctx, node, outPinIdx) {
       }
       break;
     }
+    case "flip_flop":
+      result = "_flip_" + node.id;
+      break;
     case "forloop": {
       const indexOutIdx = outIdxByName(node, "index");
       result =

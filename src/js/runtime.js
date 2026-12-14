@@ -294,8 +294,10 @@ async function execChain(graph, fromNode, fromOutPinIdx, env) {
 
     // Bypassed/muted nodes are skipped; flow follows the primary exec output.
     if (node.fields && node.fields.disabled) {
+      // Only the primary input passes through; Reset, Break and the like stop.
+      const primary = def.in.findIndex((p) => p.type === PIN_EXEC);
       const skipIdx = def.out.findIndex((p) => p.type === PIN_EXEC);
-      if (skipIdx === -1) break;
+      if (skipIdx === -1 || conn.toPin !== primary) break;
       conn = findConnInGraph(graph, node.id, "out", skipIdx);
       continue;
     }
@@ -307,7 +309,7 @@ async function execChain(graph, fromNode, fromOutPinIdx, env) {
     await pulseAndYield(node);
     let result;
     try {
-      result = await execNode(graph, node, env);
+      result = await execNode(graph, node, env, conn.toPin);
       node.__lastError = null;
     } catch (err) {
       node.__lastError = err && err.message ? err.message : String(err);
@@ -359,7 +361,16 @@ function rtPopLoop(frame) {
   if (typeof traceLoopDone === "function") traceLoopDone(frame);
 }
 
-async function execNode(graph, node, env) {
+// State a flow node keeps for the rest of this run or function call.
+function rtFlowState(env, node, init) {
+  env.flow = env.flow || Object.create(null);
+  return env.flow[node.id] || (env.flow[node.id] = init());
+}
+
+async function execNode(graph, node, env, toPin) {
+  // Name of the exec input that was entered.
+  const pin = node.def().in[toPin];
+  const entered = pin ? pin.name : "";
   switch (node.type) {
     case "return_": {
       const val = evalInput(graph, node, "value", env);
@@ -435,18 +446,26 @@ async function execNode(graph, node, env) {
       return "branched";
     }
     case "forloop": {
+      const state = rtFlowState(env, node, () => ({ broken: false }));
+      if (entered === "break") {
+        state.broken = true;
+        return "stop";
+      }
       const first = Number(evalInput(graph, node, "first", env)) || 0;
       const last = Number(evalInput(graph, node, "last", env)) || 0;
+      const inclusive = !!node.fields.inclusive;
       env.forIndex = env.forIndex || Object.create(null);
       const bodyIdx = outIdxByName(node, "body");
       const frame = rtPushLoop(node, "for");
+      state.broken = false;
       try {
-        for (let i = first; i < last; i++) {
+        for (let i = first; inclusive ? i <= last : i < last; i++) {
           if (RUNTIME.abortRequested) return "stop";
           env.forIndex[node.id] = i;
           frame.iterations++;
           await execChain(graph, node, bodyIdx, env);
           if (env.__returned) return "stop";
+          if (state.broken) break;
         }
       } finally {
         rtPopLoop(frame);
@@ -535,10 +554,59 @@ async function execNode(graph, node, env) {
       return evalInput(graph, node, "open", env) ? null : "stop";
     }
     case "do_once": {
-      env.__once = env.__once || Object.create(null);
-      if (env.__once[node.id]) return "stop";
-      env.__once[node.id] = true;
+      const state = rtFlowState(env, node, () => ({ done: false }));
+      if (entered === "reset") {
+        state.done = false;
+        return "stop";
+      }
+      if (state.done) return "stop";
+      state.done = true;
       return null;
+    }
+    case "do_n": {
+      const state = rtFlowState(env, node, () => ({ count: 0 }));
+      if (entered === "reset") {
+        state.count = 0;
+        return "stop";
+      }
+      const n = Number(evalInput(graph, node, "n", env)) || 0;
+      if (!(state.count < n)) return "stop";
+      state.count++;
+      return null;
+    }
+    case "flip_flop": {
+      const state = rtFlowState(env, node, () => ({ isA: false }));
+      state.isA = !state.isA;
+      await execChain(graph, node, outIdxByName(node, state.isA ? "A" : "B"), env);
+      return "branched";
+    }
+    case "gate_flow": {
+      const state = rtFlowState(env, node, () => ({
+        open: !evalInput(graph, node, "start closed", env),
+      }));
+      if (entered === "open") state.open = true;
+      else if (entered === "close") state.open = false;
+      else if (entered === "toggle") state.open = !state.open;
+      else return state.open ? null : "stop";
+      return "stop";
+    }
+    case "multi_gate": {
+      const state = rtFlowState(env, node, () => ({ used: [] }));
+      if (entered === "reset") {
+        state.used.length = 0;
+        return "stop";
+      }
+      const picked = ngPickGate(
+        state.used,
+        node.def().out.length,
+        !!evalInput(graph, node, "random", env),
+        !!evalInput(graph, node, "loop", env),
+        Number(evalInput(graph, node, "start", env)),
+        () => rtRandomUnit(node),
+      );
+      if (picked < 0) return "stop";
+      await execChain(graph, node, picked, env);
+      return "branched";
     }
     case "array_push": {
       const arr = evalInput(graph, node, "array", env);
@@ -1191,6 +1259,8 @@ function evalOutputActive(graph, node, outPinIdx, env) {
         ? isValidVariableValue(value)
         : value !== null && value !== undefined;
     }
+    case "flip_flop":
+      return !!(env.flow && env.flow[node.id] && env.flow[node.id].isA);
     case "forloop": {
       const indexOutIdx = outIdxByName(node, "index");
       if (outPinIdx === indexOutIdx) {

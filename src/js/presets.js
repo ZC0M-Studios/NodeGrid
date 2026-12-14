@@ -119,11 +119,12 @@ function _op(b, type, x, y, args, opts) {
   const def = NODE_DEFS[type].variadic
     ? getNodeDef({ type, fields: (opts && opts.fields) || {} })
     : NODE_DEFS[type];
+  // Exec inputs can follow data ones (For Loop's break), so index by pin.
   const pins = def.in.filter((p) => p.type !== PIN_EXEC);
-  const offset = def.in.length - pins.length;
   args.forEach((arg, i) => {
-    if (Array.isArray(arg)) _wire(b, arg[0], arg[1], n, i + offset);
-    else if (arg && typeof arg === "object") _wire(b, arg, 0, n, i + offset);
+    const index = def.in.indexOf(pins[i]);
+    if (Array.isArray(arg)) _wire(b, arg[0], arg[1], n, index);
+    else if (arg && typeof arg === "object") _wire(b, arg, 0, n, index);
     else {
       n.inputDefaults = n.inputDefaults || {};
       n.inputDefaults[pins[i].name] = arg;

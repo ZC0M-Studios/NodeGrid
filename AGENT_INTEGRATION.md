@@ -397,13 +397,15 @@ Inputs `[exec, condition]`; outputs `[true, false]`. Evaluates `condition`; runs
 
 ### 8.3 `forloop` — counted loop
 
-Inputs `[exec, first, last]`; outputs `[body, index, completed]`.
+Inputs `[exec, first, last, break]`; outputs `[body, index, completed]`.
 
-- Runs `i` from `first` **inclusive** to `last` **exclusive** (`i < last`).
+- Runs `i` from `first` **inclusive** to `last` **exclusive** (`i < last`), or
+  through `last` when `fields.inclusive` is true.
+- Wiring a body node into `break` (in 3) ends the loop; `completed` still runs.
 - `body` executes once per iteration, including the whole downstream chain.
 - `index` (out 1) exposes the current `i` **inside** the body.
 - `completed` (out 2) runs once after the loop.
-- To iterate `1..n`, wire `last = n + 1` (see §12.3).
+- To iterate `1..n`, set `fields.inclusive` or wire `last = n + 1` (see §12.3).
 
 ### 8.4 `whileloop` — condition loop
 
@@ -446,12 +448,20 @@ Operators with a `dynamic` entry (`add`, `multiply`, `min`, `max`, `and`, `or`,
 `xor`, `concat`) take `fields.count` inputs named `a`, `b`, `c`… (2–26).
 `array_create` (Make Array) takes 0–32 inputs named `"0"`, `"1"`…
 
-### 8.8 `gate` and `do_once`
+### 8.8 Gates and stateful flow
 
-- `gate`: inputs `[exec, open]`, output `[exec]`. `open = false` stops the chain;
-  `open = true` (default) continues.
-- `do_once`: input `[exec]`, output `[exec]`. The first time that node is reached in
-  a run it continues; later hits stop the chain. State is per node id per run.
+- `gate` (Gate (bool)): inputs `[exec, open]`, output `[exec]`. `open = false` stops
+  the chain; `open = true` (default) continues.
+- `gate_flow` (Gate): inputs `[enter, open, close, toggle, start closed]`, output
+  `[exit]`. Only `enter` continues, and only while open.
+- `do_once`: inputs `[exec, reset]`, output `[exec]`. Passes once until reset.
+- `do_n`: inputs `[enter, n, reset]`, output `[exit]`. Passes `n` times until reset.
+- `flip_flop`: input `[exec]`; outputs `[A, B, is A]`. Alternates, starting at A.
+- `multi_gate`: inputs `[in, reset, random, loop, start]`; outputs `"out 0"`…
+  (`fields.count` 2–16). Each hit fires the next unused output; `start` of -1 means
+  the first (or a random one). Without `loop`, it stops after all have fired.
+
+State is per node, and lasts for one run of the main graph or one function call.
 
 ### 8.9 `return_`
 
@@ -467,6 +477,8 @@ the main graph it stops the run.
   read; it is not part of an exec chain.
 - `function_output` reached on an exec chain ends the function immediately, returning
   the values currently wired into its data inputs.
+- The editor's **Expand Node** replaces a call with copies of the body nodes; the
+  saved graph then has no `function_call` for it.
 - Recursion is allowed up to Settings ▸ Execution ▸ Max call depth (default 64).
 
 ### 8.11 Variables
@@ -594,7 +606,7 @@ design terminating loops and base cases instead.
 | Plot is empty | `plot_series` wired to the wrong series index, or no exec reaches `plot_graph` | Series 1 is `toPin: 2`; wire exec into `plot_graph` input 0. |
 | Only one branch of a fork runs | Several wires leave one exec output | Exec fan-out is not supported; use `sequence`/`branch` and one wire per exec output. |
 | Loop never ends | `whileloop` condition never changes | Mutate state in the body; prefer `forloop`. |
-| `forloop` runs one fewer iteration | `last` is exclusive | Wire `last = n + 1`. |
+| `forloop` runs one fewer iteration | `last` is exclusive | Set `fields.inclusive` or wire `last = n + 1`. |
 
 ---
 
@@ -656,6 +668,7 @@ Inputs:
 | 0 | (exec) | `exec` |  |
 | 1 | first | `number` | `0` |
 | 2 | last | `number` | `10` |
+| 3 | break | `exec` |  |
 
 Outputs:
 
@@ -664,6 +677,12 @@ Outputs:
 | 0 | body | `exec` |  |
 | 1 | index | `number` |  |
 | 2 | completed | `exec` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `inclusive` | boolean | `false` |  |
 
 #### `whileloop` — While Loop
 
@@ -734,7 +753,7 @@ Outputs:
 | 2 | index | `number` |  |
 | 3 | completed | `exec` |  |
 
-#### `gate` — Gate
+#### `gate` — Gate (bool)
 
 Inputs:
 
@@ -749,7 +768,56 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | (exec) | `exec` |  |
 
+#### `gate_flow` — Gate
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | enter | `exec` |  |
+| 1 | open | `exec` |  |
+| 2 | close | `exec` |  |
+| 3 | toggle | `exec` |  |
+| 4 | start closed | `boolean` | `false` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | exit | `exec` |  |
+
 #### `do_once` — Do Once
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | reset | `exec` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+
+#### `do_n` — Do N
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | enter | `exec` |  |
+| 1 | n | `number` | `1` |
+| 2 | reset | `exec` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | exit | `exec` |  |
+
+#### `flip_flop` — Flip Flop
 
 Inputs:
 
@@ -761,7 +829,30 @@ Outputs:
 
 | Index | Name | Type | Default |
 | --- | --- | --- | --- |
+| 0 | A | `exec` |  |
+| 1 | B | `exec` |  |
+| 2 | is A | `boolean` |  |
+
+#### `multi_gate` — MultiGate
+
+Dynamic: `fields.count` (min 2, max 16, default 2). Outputs one exec pin per count, named "out 0"..; each activation fires the next unused one.
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
 | 0 | (exec) | `exec` |  |
+| 1 | reset | `exec` |  |
+| 2 | random | `boolean` | `false` |
+| 3 | loop | `boolean` | `false` |
+| 4 | start | `number` | `-1` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | out 0 | `exec` |  |
+| 1 | out 1 | `exec` |  |
 
 #### `switch` — Switch on Int
 
@@ -2709,6 +2800,311 @@ Array average (there is no average node): `array_sum` out 0 → `divide` in 0; `
 Array slice: `array` → in 0, `start` → in 1, `end` → in 2. Leave them unwired and set `inputDefaults: { start: 0, end: 0 }`.
 
 Plot a value over time: `plot_series` in 0 ← the value; `plot_series` out 0 → `plot_graph` in 2 (series1); `time` out 0 → `plot_graph` in 1 (x); exec → `plot_graph` in 0.
+Charts: set `fields.preset` (bar, pie, heatmap, …) and `fields.chart` (tab name) on `plot_graph` or `plot_data`. `plot_data.data` accepts numbers, [x,y], [x,y,size], {category: value}, {category: [values]} and {x,open,high,low,close}.
+
+## Example nodes
+
+These objects can be pasted into `mainGraph.nodes`. Ids are local to this example.
+
+```json
+[
+  {
+    "id": 1,
+    "type": "entry",
+    "x": 80,
+    "y": 100
+  },
+  {
+    "id": 2,
+    "type": "time",
+    "x": 80,
+    "y": 200
+  },
+  {
+    "id": 3,
+    "type": "mouse_position",
+    "x": 80,
+    "y": 280
+  },
+  {
+    "id": 4,
+    "type": "whileloop",
+    "x": 420,
+    "y": 100,
+    "inputDefaults": {
+      "condition": true
+    }
+  },
+  {
+    "id": 5,
+    "type": "sequence",
+    "x": 640,
+    "y": 100,
+    "fields": {
+      "count": 8
+    }
+  },
+  {
+    "id": 6,
+    "type": "do_once",
+    "x": 860,
+    "y": 100
+  },
+  {
+    "id": 7,
+    "type": "branch",
+    "x": 1060,
+    "y": 100,
+    "inputDefaults": {
+      "condition": false
+    }
+  },
+  {
+    "id": 8,
+    "type": "array_push",
+    "x": 1060,
+    "y": 260
+  },
+  {
+    "id": 9,
+    "type": "array_slice",
+    "x": 1260,
+    "y": 380,
+    "inputDefaults": {
+      "start": 0,
+      "end": 0
+    }
+  },
+  {
+    "id": 10,
+    "type": "array_length",
+    "x": 1460,
+    "y": 380
+  },
+  {
+    "id": 11,
+    "type": "array_sum",
+    "x": 1460,
+    "y": 460
+  },
+  {
+    "id": 12,
+    "type": "plot_series",
+    "x": 1660,
+    "y": 300,
+    "fields": {
+      "label": "Series",
+      "color": "#00dc82",
+      "style": "line"
+    },
+    "inputDefaults": {
+      "y": 0
+    }
+  },
+  {
+    "id": 13,
+    "type": "plot_graph",
+    "x": 1860,
+    "y": 200,
+    "fields": {
+      "seriesCount": 3
+    },
+    "inputDefaults": {
+      "x": 0
+    }
+  },
+  {
+    "id": 14,
+    "type": "set_variable",
+    "x": 1260,
+    "y": 100,
+    "inputDefaults": {
+      "value": 0
+    },
+    "varId": 1
+  },
+  {
+    "id": 15,
+    "type": "get_variable",
+    "x": 860,
+    "y": 380,
+    "varId": 1
+  },
+  {
+    "id": 16,
+    "type": "divide",
+    "x": 1660,
+    "y": 460,
+    "inputDefaults": {
+      "a": 0,
+      "b": 0
+    }
+  },
+  {
+    "id": 17,
+    "type": "number_literal",
+    "x": 1660,
+    "y": 540,
+    "fields": {
+      "value": 2
+    }
+  }
+]
+```
+
+Example connections (matching node ids above):
+
+```json
+[
+  {
+    "fromNodeId": 1,
+    "fromPin": 0,
+    "toNodeId": 4,
+    "toPin": 0
+  },
+  {
+    "fromNodeId": 4,
+    "fromPin": 0,
+    "toNodeId": 5,
+    "toPin": 0
+  },
+  {
+    "fromNodeId": 5,
+    "fromPin": 0,
+    "toNodeId": 6,
+    "toPin": 0
+  },
+  {
+    "fromNodeId": 6,
+    "fromPin": 0,
+    "toNodeId": 7,
+    "toPin": 0
+  },
+  {
+    "fromNodeId": 5,
+    "fromPin": 1,
+    "toNodeId": 14,
+    "toPin": 0
+  },
+  {
+    "fromNodeId": 2,
+    "fromPin": 0,
+    "toNodeId": 14,
+    "toPin": 1
+  },
+  {
+    "fromNodeId": 15,
+    "fromPin": 0,
+    "toNodeId": 8,
+    "toPin": 1
+  },
+  {
+    "fromNodeId": 2,
+    "fromPin": 0,
+    "toNodeId": 8,
+    "toPin": 2
+  },
+  {
+    "fromNodeId": 15,
+    "fromPin": 0,
+    "toNodeId": 9,
+    "toPin": 0
+  },
+  {
+    "fromNodeId": 2,
+    "fromPin": 0,
+    "toNodeId": 9,
+    "toPin": 1
+  },
+  {
+    "fromNodeId": 3,
+    "fromPin": 0,
+    "toNodeId": 9,
+    "toPin": 2
+  },
+  {
+    "fromNodeId": 9,
+    "fromPin": 0,
+    "toNodeId": 10,
+    "toPin": 0
+  },
+  {
+    "fromNodeId": 15,
+    "fromPin": 0,
+    "toNodeId": 11,
+    "toPin": 0
+  },
+  {
+    "fromNodeId": 11,
+    "fromPin": 0,
+    "toNodeId": 16,
+    "toPin": 0
+  },
+  {
+    "fromNodeId": 10,
+    "fromPin": 0,
+    "toNodeId": 16,
+    "toPin": 1
+  },
+  {
+    "fromNodeId": 16,
+    "fromPin": 0,
+    "toNodeId": 12,
+    "toPin": 0
+  },
+  {
+    "fromNodeId": 12,
+    "fromPin": 0,
+    "toNodeId": 13,
+    "toPin": 2
+  },
+  {
+    "fromNodeId": 2,
+    "fromPin": 0,
+    "toNodeId": 13,
+    "toPin": 1
+  },
+  {
+    "fromNodeId": 5,
+    "fromPin": 2,
+    "toNodeId": 13,
+    "toPin": 0
+  }
+]
+```
+
+Example variables:
+
+```json
+[
+  {
+    "id": 1,
+    "name": "values",
+    "type": "any",
+    "defaultValue": null
+  }
+]
+```
+
+Wiring notes:
+
+- get_variable out[0] is typed `any` here because variable 1 is `any`; `any` connects to array pins.
+- array_slice unwired start/end use inputDefaults.start/inputDefaults.end. Wiring them uses toPin 1 and toPin 2.
+- There is no average node: wire array_sum (out 0) → divide.in[0] and array_length (out 0) → divide.in[1].
+- plot_series.in[0] is y; plot_series.out[0] is series. Wire it to plot_graph.in[2] for series1.
+- sequence.fields.count is 8 here, so its exec outputs are indices 0 through 7.
+- do_once runs its output chain once per Play run or function call, until its reset input is entered. do_n, flip_flop, gate_flow and multi_gate keep state the same way.
+- A node with several exec inputs acts on the one that was entered: wire forloop's break from inside its body to stop after the current iteration.
+- time.out[0] is seconds; mouse_position.out[0] is x and out[1] is y.
+
+## Notes
+
+- There is no `array_average` node type. Use array_sum ÷ array_length, or define a user function.
+- Variable types are number, string, boolean, and any; `container` adds array/set/map semantics (e.g. number+array = number[]).
+- Variables with scope="graph" are local to that graph/function and cannot be referenced from other graphs.
+- Use `is_valid` to test a nullable value; it returns a boolean and never throws on null/undefined.
+- Nodes with a `dynamic` entry have field-driven pins, so set those fields before computing pin indices.
+- The titles shown in the editor are not type strings; always use the `type` value from nodeTypes.
 
 ---
 

@@ -120,6 +120,7 @@ Inputs:
 | 0 | (exec) | `exec` |  |
 | 1 | first | `number` | `0` |
 | 2 | last | `number` | `10` |
+| 3 | break | `exec` |  |
 
 Outputs:
 
@@ -128,6 +129,12 @@ Outputs:
 | 0 | body | `exec` |  |
 | 1 | index | `number` |  |
 | 2 | completed | `exec` |  |
+
+Fields:
+
+| Key | Kind | Default | Options |
+| --- | --- | --- | --- |
+| `inclusive` | boolean | `false` |  |
 
 #### `whileloop` — While Loop
 
@@ -198,7 +205,7 @@ Outputs:
 | 2 | index | `number` |  |
 | 3 | completed | `exec` |  |
 
-#### `gate` — Gate
+#### `gate` — Gate (bool)
 
 Inputs:
 
@@ -213,7 +220,56 @@ Outputs:
 | --- | --- | --- | --- |
 | 0 | (exec) | `exec` |  |
 
+#### `gate_flow` — Gate
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | enter | `exec` |  |
+| 1 | open | `exec` |  |
+| 2 | close | `exec` |  |
+| 3 | toggle | `exec` |  |
+| 4 | start closed | `boolean` | `false` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | exit | `exec` |  |
+
 #### `do_once` — Do Once
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+| 1 | reset | `exec` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | (exec) | `exec` |  |
+
+#### `do_n` — Do N
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | enter | `exec` |  |
+| 1 | n | `number` | `1` |
+| 2 | reset | `exec` |  |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | exit | `exec` |  |
+
+#### `flip_flop` — Flip Flop
 
 Inputs:
 
@@ -225,7 +281,30 @@ Outputs:
 
 | Index | Name | Type | Default |
 | --- | --- | --- | --- |
+| 0 | A | `exec` |  |
+| 1 | B | `exec` |  |
+| 2 | is A | `boolean` |  |
+
+#### `multi_gate` — MultiGate
+
+Dynamic: `fields.count` (min 2, max 16, default 2). Outputs one exec pin per count, named "out 0"..; each activation fires the next unused one.
+
+Inputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
 | 0 | (exec) | `exec` |  |
+| 1 | reset | `exec` |  |
+| 2 | random | `boolean` | `false` |
+| 3 | loop | `boolean` | `false` |
+| 4 | start | `number` | `-1` |
+
+Outputs:
+
+| Index | Name | Type | Default |
+| --- | --- | --- | --- |
+| 0 | out 0 | `exec` |  |
+| 1 | out 1 | `exec` |  |
 
 #### `switch` — Switch on Int
 
@@ -2460,7 +2539,8 @@ Wiring notes:
 - There is no average node: wire array_sum (out 0) → divide.in[0] and array_length (out 0) → divide.in[1].
 - plot_series.in[0] is y; plot_series.out[0] is series. Wire it to plot_graph.in[2] for series1.
 - sequence.fields.count is 8 here, so its exec outputs are indices 0 through 7.
-- do_once runs its output chain once per Play run.
+- do_once runs its output chain once per Play run or function call, until its reset input is entered. do_n, flip_flop, gate_flow and multi_gate keep state the same way.
+- A node with several exec inputs acts on the one that was entered: wire forloop's break from inside its body to stop after the current iteration.
 - time.out[0] is seconds; mouse_position.out[0] is x and out[1] is y.
 
 ## Notes

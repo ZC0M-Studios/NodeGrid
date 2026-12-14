@@ -34,6 +34,33 @@ function cgSafeName(name) {
   return String(name || "x").replace(/[^A-Za-z0-9_]/g, "_");
 }
 
+// Is this For Loop's break input wired?
+function cgHasBreak(graph, node) {
+  const idx = node.def().in.findIndex((p) => p.name === "break");
+  return !!findConnInGraph(graph, node.id, "in", idx);
+}
+
+// Variables a graph's flow nodes keep between activations (all generators).
+function flowStateVars(graph) {
+  const vars = [];
+  const add = (name, kind) => vars.push({ name, kind });
+  for (const n of graph.nodes) {
+    if (n.type === "do_once") add("_once_" + n.id, "bool");
+    else if (n.type === "forloop" && cgHasBreak(graph, n))
+      add("_brk_" + n.id, "bool");
+    else if (n.type === "flip_flop") add("_flip_" + n.id, "bool");
+    else if (n.type === "do_n") add("_count_" + n.id, "number");
+    else if (n.type === "gate_flow") {
+      add("_gateSet_" + n.id, "bool");
+      add("_gateOpen_" + n.id, "bool");
+    } else if (n.type === "multi_gate") {
+      add("_used_" + n.id, "list");
+      add("_pick_" + n.id, "number");
+    }
+  }
+  return vars;
+}
+
 function cgInputIndex(node, name) {
   const def = node.def();
   return def.in.findIndex((p) => p.name === name && p.type !== PIN_EXEC);
@@ -158,6 +185,8 @@ function cgOutInner(ctx, node, outIdx) {
       return P.isValid(inp("object"));
     case "forloop":
       return ctx.forIndexVars.get(node.id) || "0";
+    case "flip_flop":
+      return "_flip_" + node.id;
     case "foreach": {
       const itemIdx = outIdxByName(node, "item");
       const indexIdx = outIdxByName(node, "index");
@@ -362,13 +391,96 @@ function cgEnsureBody(ctx, before) {
 }
 
 // ---- statements ----
-function cgNode(ctx, node) {
+function cgNode(ctx, node, toPin) {
   const P = ctx.profile;
   const inp = (name) => cgIn(ctx, node, name);
+  const inDef = node.def().in;
+  const entered = inDef[toPin] ? inDef[toPin].name : "";
+  const primary = inDef.findIndex((p) => p.type === PIN_EXEC);
 
-  if (node.fields && node.fields.disabled) return false;
+  // A muted node passes its primary input through; Reset, Break etc. stop.
+  if (node.fields && node.fields.disabled) return toPin !== primary;
+
+  const flag = (name) => name + node.id;
+  const set = (name, value) => cgPush(ctx, P.assign(name, value));
+  const isTrue = (value) => P.raw(P.boolLit(value));
+  // An indented block holding one exec output's chain.
+  const body = (outIdx) => {
+    ctx.indent++;
+    const before = ctx.out.lines.length;
+    cgChain(ctx, node, outIdx);
+    cgEnsureBody(ctx, before);
+    ctx.indent--;
+  };
+  const when = (cond, run) => {
+    cgPush(ctx, P.ifOpen(cond));
+    run();
+    cgPush(ctx, P.blockClose("if"));
+  };
 
   switch (node.type) {
+    case "do_n": {
+      const count = flag("_count_");
+      if (entered === "reset") {
+        set(count, P.num(0));
+        return true;
+      }
+      when(P.bin("lt", P.raw(count), inp("n")), () => {
+        ctx.indent++;
+        set(count, P.bin("add", P.raw(count), P.num(1)));
+        cgChain(ctx, node, outIdxByName(node, "exit"));
+        ctx.indent--;
+      });
+      return true;
+    }
+    case "flip_flop": {
+      const isA = flag("_flip_");
+      set(isA, P.un("not", P.raw(isA)));
+      when(P.raw(isA), () => {
+        body(outIdxByName(node, "A"));
+        cgPush(ctx, P.elseOpen());
+        body(outIdxByName(node, "B"));
+      });
+      return true;
+    }
+    case "gate_flow": {
+      const init = flag("_gateSet_");
+      const open = flag("_gateOpen_");
+      when(P.un("not", P.raw(init)), () => {
+        ctx.indent++;
+        set(init, isTrue(true));
+        set(open, P.un("not", P.raw(inp("start closed"))));
+        ctx.indent--;
+      });
+      if (entered === "open") set(open, isTrue(true));
+      else if (entered === "close") set(open, isTrue(false));
+      else if (entered === "toggle") set(open, P.un("not", P.raw(open)));
+      else when(P.raw(open), () => body(outIdxByName(node, "exit")));
+      return true;
+    }
+    case "multi_gate": {
+      const used = flag("_used_");
+      const picked = flag("_pick_");
+      if (entered === "reset") {
+        cgPush(ctx, P.clearList(used));
+        return true;
+      }
+      const outs = node.def().out;
+      set(
+        picked,
+        P.pickGate(used, outs.length, inp("random"), inp("loop"), inp("start")),
+      );
+      let first = true;
+      outs.forEach((_, i) => {
+        if (!findConnInGraph(ctx.graph, node.id, "out", i)) return;
+        const cond = P.bin("eq", P.raw(picked), P.num(i));
+        cgPush(ctx, first ? P.ifOpen(cond) : P.elseIfOpen(cond));
+        first = false;
+        body(i);
+      });
+      if (!first) cgPush(ctx, P.blockClose("if"));
+      return true;
+    }
     case "print":
       cgPush(ctx, P.print(inp("value")));
       return false;
@@ -432,12 +544,28 @@ function cgNode(ctx, node) {
       return true;
     }
     case "forloop": {
+      const broken = flag("_brk_");
+      if (entered === "break") {
+        set(broken, isTrue(true));
+        return true;
+      }
       const idxVar = "i_" + node.id;
+      const breakable = cgHasBreak(ctx.graph, node);
       ctx.forIndexVars.set(node.id, idxVar);
-      cgPush(ctx, P.forOpen(idxVar, inp("first"), inp("last")));
+      if (breakable) set(broken, isTrue(false));
+      cgPush(
+        ctx,
+        P.forOpen(idxVar, inp("first"), inp("last"), !!node.fields.inclusive),
+      );
       ctx.indent++;
       const forBody = ctx.out.lines.length;
       cgChain(ctx, node, outIdxByName(node, "body"));
+      if (breakable)
+        when(P.raw(broken), () => {
+          ctx.indent++;
+          cgPush(ctx, P.breakLoop());
+          ctx.indent--;
+        });
       cgEnsureBody(ctx, forBody);
       ctx.indent--;
       cgPush(ctx, P.blockClose("for"));
@@ -523,13 +651,17 @@ function cgNode(ctx, node) {
       return true;
     }
     case "do_once": {
-      const flag = "_once_" + node.id;
-      cgPush(ctx, P.ifOpen(P.un("not", P.raw(flag))));
-      ctx.indent++;
-      cgPush(ctx, P.assign(flag, P.raw(P.boolLit(true))));
-      cgChain(ctx, node, node.def().out.findIndex((p) => p.type === PIN_EXEC));
-      ctx.indent--;
-      cgPush(ctx, P.blockClose("if"));
+      const done = flag("_once_");
+      if (entered === "reset") {
+        set(done, isTrue(false));
+        return true;
+      }
+      when(P.un("not", P.raw(done)), () => {
+        ctx.indent++;
+        set(done, isTrue(true));
+        cgChain(ctx, node, node.def().out.findIndex((p) => p.type === PIN_EXEC));
+        ctx.indent--;
+      });
       return true;
     }
     case "function_call": {
@@ -614,13 +746,15 @@ function cgChain(ctx, fromNode, fromOutIdx) {
   while (conn) {
     const node = ctx.nodesById.get(conn.toNodeId);
     if (!node) break;
-    if (ctx.visitingExec.has(node.id)) {
+    // Keyed by input pin: a Reset or Break wired from downstream is no loop.
+    const key = node.id + "#" + conn.toPin;
+    if (ctx.visitingExec.has(key)) {
       cgWarn(ctx, "Cycle in exec flow at node " + node.id + ".");
       break;
     }
-    ctx.visitingExec.add(node.id);
-    path.push(node.id);
-    const stop = cgNode(ctx, node);
+    ctx.visitingExec.add(key);
+    path.push(key);
+    const stop = cgNode(ctx, node, conn.toPin);
     if (stop) break;
 
     const def = node.def();
@@ -628,7 +762,7 @@ function cgChain(ctx, fromNode, fromOutIdx) {
     if (nextIdx === -1) break;
     conn = findConnInGraph(ctx.graph, node.id, "out", nextIdx);
   }
-  for (const id of path) ctx.visitingExec.delete(id);
+  for (const key of path) ctx.visitingExec.delete(key);
 }
 
 function cgMakeCtx(out, graph, indent, profile, fnContext) {
@@ -646,9 +780,7 @@ function cgMakeCtx(out, graph, indent, profile, fnContext) {
     foreachItemVars: new Map(),
     visitingExec: new Set(),
     visitingExpr: new Set(),
-    onceFlags: graph.nodes
-      .filter((n) => n.type === "do_once")
-      .map((n) => "_once_" + n.id),
+    flowVars: flowStateVars(graph),
     returnPlanned: false,
   };
 }
@@ -773,9 +905,7 @@ function cgEmitProgram(profile) {
         ),
       );
     }
-    for (const flag of ctx.onceFlags) {
-      cgPush(ctx, profile.decl(flag, profile.boolLit(false), PIN_BOOLEAN));
-    }
+    for (const line of profile.localDecls(ctx)) cgPush(ctx, line);
     const bodyStart = out.lines.length;
     cgChain(ctx, entry, 0);
     if (out.lines.length === bodyStart) cgPush(ctx, profile.emptyBody());
@@ -852,6 +982,16 @@ function cgPythonHeader(warnings) {
     "def _ngchar(s, i):",
     "    s = _ngfmt(s); i = int(i)",
     '    return s[i] if 0 <= i < len(s) else ""',
+    "def _ngpick(used, count, is_random, loop, start):",
+    "    if len(used) >= count:",
+    "        if not loop: return -1",
+    "        used.clear()",
+    "    pick = math.floor(start)",
+    "    if not 0 <= pick < count or pick in used:",
+    "        free = [i for i in range(count) if i not in used]",
+    "        pick = random.choice(free) if is_random else free[0]",
+    "    used.append(pick)",
+    "    return pick",
     "",
   ];
   if (warnings.length) {
@@ -993,7 +1133,13 @@ const PYTHON_PROFILE = {
   elseIfOpen: (c) => "elif " + c + ":",
   elseOpen: () => "else:",
   whileOpen: (c) => "while " + c + ":",
-  forOpen: (v, a, b) => "for " + v + " in range(int(" + a + "), int(" + b + ")):",
+  forOpen: (v, a, b, inclusive) =>
+    "for " + v + " in range(int(" + a + "), " +
+    (inclusive ? "math.floor(" + b + ") + 1" : "int(" + b + ")") + "):",
+  breakLoop: () => "break",
+  clearList: (name) => name + ".clear()",
+  pickGate: (used, count, random, loop, start) =>
+    "_ngpick(" + [used, count, random, loop, start].join(", ") + ")",
   foreachOpen: (arr, item, idx, id) => [
     "_arr" + id + " = " + arr,
     "for " + idx + ", " + item + " in enumerate(_arr" + id + "):",
@@ -1007,7 +1153,10 @@ const PYTHON_PROFILE = {
   mainOpen: () => "def main():",
   mainClose: () => "main()",
   emptyBody: () => "pass",
-  localDecls: (ctx) => ctx.onceFlags.map((f) => f + " = False"),
+  localDecls: (ctx) =>
+    ctx.flowVars.map(
+      (v) => v.name + " = " + { bool: "False", number: "0", list: "[]" }[v.kind],
+    ),
   castInt: (x) => "int(" + x + ")",
   arrayPush: (a, x) => a + ".append(" + x + ")",
   arraySet: (a, i, x) => "if 0 <= int(" + i + ") < len(" + a + "): " + a + "[int(" + i + ")] = " + x,
@@ -1154,6 +1303,21 @@ static double _ngLerp(double a, double b, double t) { return a + (b - a) * t; }
 static double _ngMap(double v, double imin, double imax, double omin, double omax) {
   return omin + (omax - omin) * ((v - imin) / (imax - imin));
 }
+static int _ngPick(std::vector<int>& used, int count, bool isRandom, bool loop, double start) {
+  if ((int)used.size() >= count) {
+    if (!loop) return -1;
+    used.clear();
+  }
+  auto taken = [&](int i) { return std::find(used.begin(), used.end(), i) != used.end(); };
+  int pick = (int)std::floor(start);
+  if (pick < 0 || pick >= count || taken(pick)) {
+    std::vector<int> open;
+    for (int i = 0; i < count; i++) if (!taken(i)) open.push_back(i);
+    pick = open[isRandom ? (int)(_ngRand() * open.size()) % open.size() : 0];
+  }
+  used.push_back(pick);
+  return pick;
+}
 `;
 
 function cgCppType(pinType) {
@@ -1297,7 +1461,12 @@ const CPP_PROFILE = {
   elseIfOpen: (c) => "} else if (" + c + ") {",
   elseOpen: () => "} else {",
   whileOpen: (c) => "while (" + c + ") {",
-  forOpen: (v, a, b) => "for (double " + v + " = " + a + "; " + v + " < " + b + "; " + v + " += 1) {",
+  forOpen: (v, a, b, inclusive) =>
+    "for (double " + v + " = " + a + "; " + v + (inclusive ? " <= " : " < ") + b + "; " + v + " += 1) {",
+  breakLoop: () => "break;",
+  clearList: (name) => name + ".clear();",
+  pickGate: (used, count, random, loop, start) =>
+    "_ngPick(" + [used, count, random, loop, start].join(", ") + ")",
   foreachOpen: (arr, item, idx, id) => [
     "auto _arr" + id + " = " + arr + ";",
     "for (size_t " + idx + " = 0; " + idx + " < _arr" + id + ".size(); ++" + idx + ") {",
@@ -1323,7 +1492,14 @@ const CPP_PROFILE = {
   mainOpen: () => "int main() {",
   mainClose: () => "return 0;\n}",
   emptyBody: () => ";",
-  localDecls: (ctx) => ctx.onceFlags.map((f) => "bool " + f + " = false;"),
+  localDecls: (ctx) =>
+    ctx.flowVars.map((v) =>
+      v.kind === "list"
+        ? "std::vector<int> " + v.name + ";"
+        : v.kind === "bool"
+          ? "bool " + v.name + " = false;"
+          : "double " + v.name + " = 0;",
+    ),
   castInt: (x) => "((int)(" + x + "))",
   arrayPush: (a, x) => a + ".push_back(" + x + ");",
   arraySet: (a, i, x) =>
@@ -1443,7 +1619,12 @@ const PSEUDO_PROFILE = {
   elseIfOpen: (c) => "ELSE IF " + c + " THEN",
   elseOpen: () => "ELSE",
   whileOpen: (c) => "WHILE " + c + " DO",
-  forOpen: (v, a, b) => "FOR " + v + " = " + a + " TO (" + b + ") - 1 DO",
+  forOpen: (v, a, b, inclusive) =>
+    "FOR " + v + " = " + a + " TO " + (inclusive ? b : "(" + b + ") - 1") + " DO",
+  breakLoop: () => "BREAK",
+  clearList: (name) => "CLEAR " + name,
+  pickGate: (used, count, random, loop, start) =>
+    "NEXT_OUTPUT(" + [used, count, random, loop, start].join(", ") + ")",
   foreachOpen: (arr, item, idx) => [
     "SET " + idx + " = 0",
     "FOR EACH " + item + " AT " + idx + " IN " + arr + " DO",
@@ -1460,7 +1641,11 @@ const PSEUDO_PROFILE = {
   mainOpen: () => "BEGIN",
   mainClose: () => "END",
   emptyBody: () => "# (empty)",
-  localDecls: (ctx) => ctx.onceFlags.map((f) => "SET " + f + " = false"),
+  localDecls: (ctx) =>
+    ctx.flowVars.map(
+      (v) =>
+        "SET " + v.name + " = " + { bool: "false", number: "0", list: "[]" }[v.kind],
+    ),
   castInt: (x) => "INT(" + x + ")",
   arrayPush: (a, x) => "PUSH " + a + ", " + x,
   arraySet: (a, i, x) => "SET " + a + "[" + i + "] = " + x,

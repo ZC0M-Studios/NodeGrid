@@ -411,11 +411,15 @@ const NODE_DEFS = {
       { name: "", type: PIN_EXEC },
       { name: "first", type: PIN_NUMBER, default: 0 },
       { name: "last", type: PIN_NUMBER, default: 10 },
+      { name: "break", type: PIN_EXEC },
     ],
     out: [
       { name: "body", type: PIN_EXEC },
       { name: "index", type: PIN_NUMBER },
       { name: "completed", type: PIN_EXEC },
+    ],
+    fields: [
+      { key: "inclusive", label: "Inclusive", kind: "boolean", default: false },
     ],
   },
   whileloop: {
@@ -473,7 +477,7 @@ const NODE_DEFS = {
     ],
   },
   gate: {
-    title: "Gate",
+    title: "Gate (bool)",
     category: "Flow",
     color: "#4CAF50",
     in: [
@@ -482,12 +486,74 @@ const NODE_DEFS = {
     ],
     out: [{ name: "", type: PIN_EXEC }],
   },
+  gate_flow: {
+    title: "Gate",
+    category: "Flow",
+    color: "#4CAF50",
+    in: [
+      { name: "enter", type: PIN_EXEC },
+      { name: "open", type: PIN_EXEC },
+      { name: "close", type: PIN_EXEC },
+      { name: "toggle", type: PIN_EXEC },
+      { name: "start closed", type: PIN_BOOLEAN, default: false },
+    ],
+    out: [{ name: "exit", type: PIN_EXEC }],
+  },
   do_once: {
     title: "Do Once",
     category: "Flow",
     color: "#4CAF50",
-    in: [{ name: "", type: PIN_EXEC }],
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "reset", type: PIN_EXEC },
+    ],
     out: [{ name: "", type: PIN_EXEC }],
+  },
+  do_n: {
+    title: "Do N",
+    category: "Flow",
+    color: "#4CAF50",
+    in: [
+      { name: "enter", type: PIN_EXEC },
+      { name: "n", type: PIN_NUMBER, default: 1 },
+      { name: "reset", type: PIN_EXEC },
+    ],
+    out: [{ name: "exit", type: PIN_EXEC }],
+  },
+  flip_flop: {
+    title: "Flip Flop",
+    category: "Flow",
+    color: "#4CAF50",
+    in: [{ name: "", type: PIN_EXEC }],
+    out: [
+      { name: "A", type: PIN_EXEC },
+      { name: "B", type: PIN_EXEC },
+      { name: "is A", type: PIN_BOOLEAN },
+    ],
+  },
+  multi_gate: {
+    title: "MultiGate",
+    category: "Flow",
+    color: "#4CAF50",
+    in: [
+      { name: "", type: PIN_EXEC },
+      { name: "reset", type: PIN_EXEC },
+      { name: "random", type: PIN_BOOLEAN, default: false },
+      { name: "loop", type: PIN_BOOLEAN, default: false },
+      { name: "start", type: PIN_NUMBER, default: -1 },
+    ],
+    out: [],
+    variadic: {
+      side: "out",
+      field: "count",
+      label: "Outputs",
+      min: 2,
+      max: 16,
+      default: 2,
+      pin: (i) => ({ name: "out " + i, type: PIN_EXEC }),
+      effect:
+        "Outputs one exec pin per count, named \"out 0\"..; each activation fires the next unused one.",
+    },
   },
   switch: {
     title: "Switch on Int",
@@ -1613,6 +1679,23 @@ function defaultForPin(pinOrType, containerOverride) {
   if (desc.container === CONTAINER_SET) return new Set();
   if (desc.container === CONTAINER_MAP) return {};
   return defaultForPinType(type);
+}
+
+// MultiGate's choice of output, or -1 when all have fired and it doesn't loop.
+// Self-contained: its source is copied into generated JavaScript.
+function ngPickGate(used, count, isRandom, loop, start, random) {
+  if (used.length >= count) {
+    if (!loop) return -1;
+    used.length = 0;
+  }
+  let pick = Math.floor(start);
+  if (!(pick >= 0 && pick < count) || used.includes(pick)) {
+    const free = [];
+    for (let i = 0; i < count; i++) if (!used.includes(i)) free.push(i);
+    pick = free[isRandom ? Math.floor(random() * free.length) : 0];
+  }
+  used.push(pick);
+  return pick;
 }
 
 // Dynamic def lookup — function/variable nodes have per-instance pin layouts.
